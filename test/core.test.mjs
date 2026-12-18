@@ -100,6 +100,7 @@ test('неподдерживаемые узлы дерева', () => {
   reject('data initial', bad => { bad.data[0].initial.from_input = 'input_event' })
   reject('result', bad => { bad.ends.result = 'Phase' })
   reject('fork reads', bad => { bad.states[0].reads = ['phase'] })
+  reject('duplicate masks missing read', bad => { bad.states[0].reads = ['phase','phase'] })
   reject('fork reads', bad => { bad.states[0].reads.push('other') })
   reject('else row renumbered', bad => { bad.states[0].rows.splice(0, 4) })
   reject('else not last', bad => { bad.states[0].rows.unshift({n: 0, event: {kind: 'now'}, else: true, to: 'Reject'}) })

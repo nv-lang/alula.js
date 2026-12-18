@@ -15,7 +15,6 @@ export function load(machine) {
 
   const types = readTypes(machine.types)
   const fields = readInput(machine, types)
-  const readsAll = new Set(fields.keys())
 
   exact(machine.ends, ['result','rows'], 'ends')
   const result = machine.ends.result
@@ -55,7 +54,8 @@ export function load(machine) {
     return {test, name: answers.get(row.to)}
   })
   // Чтения состояния выводятся из условий: объявленные должны совпадать.
-  requireShape(fork.reads.length === reads.size && fork.reads.every(key => reads.has(key)),
+  requireShape(fork.reads.length === reads.size && new Set(fork.reads).size === reads.size &&
+    fork.reads.every(key => reads.has(key)),
     'initial reads')
 
   const names = [...fields.keys()]
