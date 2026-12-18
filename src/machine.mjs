@@ -1,0 +1,68 @@
+import {exact, index, list, requireShape, text} from './shape.mjs'
+import {checkValue, readInput, readTypes, variant} from './types.mjs'
+import {condition} from './condition.mjs'
+
+// Загружает дерево machine/2 профиля Kanban и возвращает функцию решения.
+export function load(machine) {
+  exact(machine, ['kind','alula_version','machine','revision','title','types','input',
+    'data','parties','initial','states','ends'], 'root')
+  requireShape(machine.kind === 'machine' && machine.alula_version === '0.34', 'kind and version')
+  text(machine.machine, 'machine')
+  requireShape(Number.isSafeInteger(machine.revision) && machine.revision >= 1 &&
+    typeof machine.title === 'string', 'revision and title')
+  list(machine.parties, 'parties')
+  requireShape(!machine.parties.length, 'no parties')
+
+  const types = readTypes(machine.types)
+  const fields = readInput(machine, types)
+  const readsAll = new Set(fields.keys())
+
+  exact(machine.ends, ['result','rows'], 'ends')
+  const result = machine.ends.result
+  requireShape(types.has(result) && [...fields.values()].every(f => f.type !== result) &&
+    new Set([...fields.values()].map(f => f.type)).size === fields.size, 'result type')
+
+  const states = index(machine.states, 'states', null)
+  list(machine.ends.rows, 'ends.rows', false)
+  const answers = new Map()
+  for (const row of machine.ends.rows) {
+    exact(row, ['state','n','when','answer'], 'ends row')
+    const end = states.get(row.state)
+    exact(end, ['name','kind','reads'], 'end ' + row.state)
+    exact(row.when, ['op','value'], 'ends row when')
+    exact(row.answer, ['kind','value'], 'ends row answer')
+    requireShape(end.kind === 'end' && Array.isArray(end.reads) && !end.reads.length &&
+      row.n === 1 && row.when.op === 'lit' && row.when.value === true &&
+      row.answer.kind === 'answer' && !answers.has(row.state), 'ends row ' + row.state)
+    answers.set(row.state, variant(row.answer.value, result, types, 'ends row answer'))
+  }
+  requireShape(answers.size === states.size - 1, 'every other state is an end')
+
+  const fork = states.get(machine.initial)
+  exact(fork, ['name','kind','reads','rows'], 'initial state')
+  requireShape(fork.kind === 'fork' && Array.isArray(fork.reads), 'initial state kind')
+  list(fork.rows, 'initial rows', false)
+  const reads = new Set()
+  const rules = fork.rows.map((row, i) => {
+    const last = i === fork.rows.length - 1
+    exact(row, ['n','event',last ? 'else' : 'cond','to'], 'fork row')
+    exact(row.event, ['kind'], 'fork row event')
+    requireShape(row.event.kind === 'now' && row.n === i + 1 && answers.has(row.to) &&
+      (!last || row.else === true), 'fork row ' + row.n)
+    if (last) return {test: () => true, name: answers.get(row.to)}
+    const [test, used] = condition(row.cond, fields, types)
+    for (const key of used) reads.add(key)
+    return {test, name: answers.get(row.to)}
+  })
+  // Чтения состояния выводятся из условий: объявленные должны совпадать.
+  requireShape(fork.reads.length === reads.size && fork.reads.every(key => reads.has(key)),
+    'initial reads')
+
+  const names = [...fields.keys()]
+  return input => {
+    exact(input, names, 'input')
+    for (const [key, {type}] of fields) checkValue(input[key], type, types, 'input ' + key)
+    // Первое совпавшее условие; последняя строка — «иначе».
+    return { $variant: result, name: rules.find(rule => rule.test(input)).name }
+  }
+}
