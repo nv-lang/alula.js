@@ -19,7 +19,7 @@ const reject = (label, make) => {
 }
 
 test('export', () => {
-  assert.deepEqual(Object.keys(publicApi).sort(), ['load','start'])
+  assert.deepEqual(Object.keys(publicApi).sort(), ['load','loadDecision','start'])
   assert.equal(typeof load(tree), 'function')
   assert.deepEqual(start('Todo','Start'), {
     phase: {$variant: 'Phase', name: 'Todo'},

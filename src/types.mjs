@@ -12,12 +12,12 @@ export function readTypes(node) {
   return types
 }
 
-// Вход: два поля перечислений; данные зеркалят их из входа.
-export function readInput(machine, types) {
+// Вход: поля перечислений; данные зеркалят их из входа.
+export function readInput(machine, types, named = false) {
   exact(machine.input, ['fields'], 'input')
   const fields = index(machine.input.fields, 'input.fields', ['name','type'])
   const data = index(machine.data, 'data', ['name','type','initial'])
-  requireShape(fields.size === 2 && data.size === 2, 'two fields and data')
+  requireShape(fields.size === data.size && (named || fields.size === 2), 'matching input and data')
   for (const [key, f] of fields) {
     exact(f, ['name','type'], 'field ' + key)
     const d = data.get(key)

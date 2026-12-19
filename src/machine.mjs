@@ -4,6 +4,15 @@ import {condition} from './condition.mjs'
 
 // Загружает дерево machine/2 профиля Kanban и возвращает функцию решения.
 export function load(machine) {
+  return compile(machine, false)
+}
+
+// Named enum inputs for decision tables. The existing load() profile remains strict.
+export function loadDecision(machine) {
+  return compile(machine, true)
+}
+
+function compile(machine, named) {
   const versionKeys = Object.hasOwn(machine, 'alula_version') ? ['alula_version'] : []
   exact(machine, ['kind',...versionKeys,'machine','revision','title','types','input',
     'data','parties','initial','states','ends'], 'root')
@@ -15,12 +24,12 @@ export function load(machine) {
   requireShape(!machine.parties.length, 'no parties')
 
   const types = readTypes(machine.types)
-  const fields = readInput(machine, types)
+  const fields = readInput(machine, types, named)
 
   exact(machine.ends, ['result','rows'], 'ends')
   const result = machine.ends.result
   requireShape(types.has(result) && [...fields.values()].every(f => f.type !== result) &&
-    new Set([...fields.values()].map(f => f.type)).size === fields.size, 'result type')
+    (named || new Set([...fields.values()].map(f => f.type)).size === fields.size), 'result type')
 
   const states = index(machine.states, 'states', null)
   list(machine.ends.rows, 'ends.rows', false)
@@ -64,9 +73,13 @@ export function load(machine) {
   // Only one fork is supported. All its targets have already been validated.
   requireShape(reached.size === answers.size, 'unreachable end')
   const names = [...fields.keys()]
+  const schema = [...fields].map(([key, field]) => [key, field.type])
   return input => {
     exact(input, names, 'input')
-    for (const [key, {type}] of fields) checkValue(input[key], type, types, 'input ' + key)
+    if (named) {
+      input = Object.fromEntries(schema.map(([key, type]) => [key, {$variant:type, name:input[key]}]))
+    }
+    for (const [key, type] of schema) checkValue(input[key], type, types, 'input ' + key)
     // Первое совпавшее условие; последняя строка — «иначе».
     return { $variant: result, name: rules.find(rule => rule.test(input)).name }
   }

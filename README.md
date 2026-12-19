@@ -35,3 +35,25 @@ unconditional string answers. The host supplies human input. There is
 no request transport, counter lifecycle, wait addressing, clock, replay
 log or durable snapshot restore. The CLI test also advances time and
 pumps events. JS compares the unchanged snapshots at those checkpoints.
+
+## Named decision inputs
+
+Use `loadDecision(tree)` for a single decision fork with one or more enum
+fields. Fields may share an enum type. Pass a plain object with the exact
+field names and case names from the compiled tree. The result retains its
+typed wire representation.
+
+```js
+import {loadDecision} from 'alula'
+const decide = loadDecision(taskTree)
+decide({phase: 'Todo', input_event: 'Start'}) // {$variant: 'Decision', name: 'InProgress'}
+```
+
+| Feature | Alula machine role | Host role |
+|---|---|---|
+| Decision | Evaluate ordered fork rows and return a typed end value | Supply named enum cases |
+| Quorum | Select a verdict from counts encoded as enum cases | Validate role identity, deduplicate votes and commit effects |
+
+Each field must be mirrored in data. The existing condition and terminal
+restrictions still apply. The result enum must be distinct from input types.
+The original `load` and `start` contract remains available for typed Kanban input.
