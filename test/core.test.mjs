@@ -121,3 +121,30 @@ test('неподдерживаемые узлы дерева', () => {
   assert.throws(() => load(null), TypeError)
   assert.throws(() => load('machine'), TypeError)
 })
+
+test('вложенные or, and и != учитывают оба поля и фиксируются при load', () => {
+  const copy = structuredClone(tree)
+  const rows = copy.states[0].rows
+  const {left, right} = rows[0].cond
+  right.op = '!='
+  rows[0].cond = {op: 'or', left: rows[1].cond.left, right: {op: 'and', left, right}}
+  // Только правая ветвь вложенного and читает событие.
+  for (const row of rows.slice(1, -1)) row.cond = row.cond.left
+  const run = load(copy)
+  rows[0].cond.op = 'and'
+  right.op = '=='
+  assert.deepEqual(run(start('Todo', 'Start')), decision('Deny'))
+  assert.deepEqual(run(start('Todo', 'Complete')), decision('InProgress'))
+  assert.deepEqual(run(start('InProgress', 'Start')), decision('InProgress'))
+})
+
+test('or проверяет также недостижимую ветвь при load', () => {
+  for (const change of [{type: 'Phase'}, {name: 'Missing'}, {fields: {}}]) {
+    reject(JSON.stringify(change), bad => {
+      const row = bad.states[0].rows[0]
+      const {left, right} = row.cond
+      const always = {op: 'or', left, right: {...left, op: '!='}}
+      row.cond = {op: 'or', left: always, right: {...right, op: '!=', right: {...right.right, ...change}}}
+    })
+  }
+})

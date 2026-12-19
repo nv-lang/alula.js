@@ -7,6 +7,8 @@
     "Todo Start": "InProgress", "Todo Complete": "Deny", "Todo Return": "Deny", "Todo Reopen": "Deny", "InProgress Start": "Deny", "InProgress Complete": "Done", "InProgress Return": "Todo", "InProgress Reopen": "Deny", "Done Start": "Deny", "Done Complete": "Deny", "Done Return": "Deny", "Done Reopen": "InProgress"
   },
   "accepted": {
+    "row-cond-op-ne": ["Deny", "Deny", "Deny", "Deny", "InProgress", "Done", "Todo", "Deny", "InProgress", "Deny", "Deny", "InProgress"],
+    "row-cond-op-or": ["InProgress", "InProgress", "InProgress", "InProgress", "InProgress", "Done", "Todo", "Deny", "InProgress", "Deny", "Deny", "InProgress"],
     "cond-phase-row-1": ["Deny", "Deny", "Deny", "Deny", "Deny", "Done", "Todo", "Deny", "InProgress", "Deny", "Deny", "InProgress"],
     "cond-phase-row-2": ["InProgress", "Deny", "Deny", "Deny", "Deny", "Deny", "Todo", "Deny", "Deny", "Done", "Deny", "InProgress"],
     "cond-phase-row-3": ["InProgress", "Deny", "Todo", "Deny", "Deny", "Done", "Deny", "Deny", "Deny", "Deny", "Deny", "InProgress"],

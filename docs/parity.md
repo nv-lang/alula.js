@@ -10,8 +10,8 @@ decision of its own and no fallback import. The reference is Nova-Alula 0.34.1.
 |---|---|
 | `kanban-matrix.json` | the 12 pairs (3 phases × 4 events) and the decision of each one: `Todo Start`, `InProgress Complete`, `InProgress Return`, `Done Reopen` are allowed, the other 8 are `Deny` |
 | `codec-cases.json` | 25 values of one input field: 2 accepted (the plain value, the value with `fields: {}`), 23 rejected (another variant type, an unknown case, a key more, `fields` with a key, `null` or an array, the typed-contract form `{"case","fields"}`, a bare string, a number, `null`, an array, a deleted field). Every case also runs as its twin on the second field |
-| `mutations.json` | 75 changes of the tree, one per line, by a path in the fixture: 14 accepted (the decisions of all 12 pairs, 2 of them equivalent to the fixture) and 61 rejected (`why: nova` — `alula 0.34.1 check` refuses the tree too; `why: profile` — Nova accepts the tree, the profile does not) |
-| `nova-reference.json` | what Nova answered: the tool and its build, the SHA-256 of the fixture tree, the 12 answers, the answers for the 14 accepted mutants, the ids of the 30 trees `alula check` refuses, the ids of the 23 values `alula run` refuses |
+| `mutations.json` | 75 changes of the tree, one per line, by a path in the fixture: 16 accepted (the decisions of all 12 pairs, 2 of them equivalent to the fixture) and 59 rejected (`why: nova` — `alula 0.34.1 check` refuses the tree too; `why: profile` — Nova accepts the tree, the profile does not) |
+| `nova-reference.json` | what Nova answered: the tool and its build, the SHA-256 of the fixture tree, the 12 answers, the answers for the 16 accepted mutants, the ids of the 30 trees `alula check` refuses, the ids of the 23 values `alula run` refuses |
 
 ## What the tests check
 
@@ -48,12 +48,17 @@ that tag with Nova Oracle `oracle-v0.1.15` (`2f7a5f279756398d2e557f8d05f75e74e64
   (SHA-256 `fed5079c…a211b`); `alula check fixtures/kanban/task.json` is `ok`.
 - 12 test files of one `start` step each: all 12 answers equal `kanban-matrix.json`, in the same
   `{"$variant":"Decision","name":…}` form.
-- The 14 accepted mutants: `alula run` agrees on all 12 pairs of each one. One expectation written by
+- Compiling `текущая_фаза != Фаза.План \|\| команда == Событие.Начать` in the first
+  table row produces binary `or` with `!=` and `==` children. Each comparison has a
+  field name on the left and a variant of its declared enum on the right. Both branches
+  contribute to `reads`. The two operator mutations were checked separately with
+  `alula 0.34.1 check` and `run` on all 12 pairs using a local 0.34.1 binary.
+- The 16 accepted mutants: `alula run` agrees on all 12 pairs of each one. One expectation written by
   hand was wrong (`cond-event-row-2`), Nova corrected it.
-- The 61 rejected mutants: `alula check` refuses 30, with the messages of the table checks (a
+- The 59 rejected mutants: `alula check` refuses 30, with the messages of the table checks (a
   condition or `else`, not both; the state is declared twice; the end has no row; the number of the
-  row is used twice; the type is not declared; `alula_version` 0.35; …). The other 31 are trees Nova
-  accepts and the profile does not (`why: profile`): actions on a row, `or`, `!=`, a literal for a
+  row is used twice; the type is not declared; `alula_version` 0.35; …). The other 29 are trees Nova
+  accepts and the profile does not (`why: profile`): actions on a row, a literal for a
   condition, a comparison with a variant of another type or an unknown case, a transition to the
   fork itself, `else` without `true`, `restart`, `entry`, `reads` naming no field, rows or `reads` on
   an end, a `refusal` answer, `alula_version` 0.33, the sections `primitives`, `signals`,
@@ -96,4 +101,4 @@ each one by a separate case.
   party, not for the party itself.
 - The checks 1 (a new object on every call), 2 (the tree is read at `load`), 5 and 10 are read from
   the README and the prototype, not from a written contract.
-- Node 24. The reference was taken once; the tests compare the data with it, they do not run Nova.
+- Node 24. The reference is stored offline; the tests compare the data with it, they do not run Nova.
