@@ -1,0 +1,27 @@
+{
+  "tool": "alula 0.34.1 (Алула 0.34)",
+  "source": "nv-lang/nova-alula v0.34.1 (1fc9f25c92fe1a2775a21489368696701e80167e)",
+  "built_with": "Nova Oracle oracle-v0.1.15 (2f7a5f279756398d2e557f8d05f75e74e64f3f09)",
+  "tree_sha256": "fed5079cbd9a4e27a05b804f88bbea47df36acba4965fb94a0ec1211770a211b",
+  "pairs": {
+    "Todo Start": "InProgress", "Todo Complete": "Deny", "Todo Return": "Deny", "Todo Reopen": "Deny", "InProgress Start": "Deny", "InProgress Complete": "Done", "InProgress Return": "Todo", "InProgress Reopen": "Deny", "Done Start": "Deny", "Done Complete": "Deny", "Done Return": "Deny", "Done Reopen": "InProgress"
+  },
+  "accepted": {
+    "cond-phase-row-1": ["Deny", "Deny", "Deny", "Deny", "Deny", "Done", "Todo", "Deny", "InProgress", "Deny", "Deny", "InProgress"],
+    "cond-phase-row-2": ["InProgress", "Deny", "Deny", "Deny", "Deny", "Deny", "Todo", "Deny", "Deny", "Done", "Deny", "InProgress"],
+    "cond-phase-row-3": ["InProgress", "Deny", "Todo", "Deny", "Deny", "Done", "Deny", "Deny", "Deny", "Deny", "Deny", "InProgress"],
+    "cond-event-row-4": ["InProgress", "Deny", "Deny", "Deny", "Deny", "Done", "Todo", "Deny", "Deny", "Deny", "InProgress", "Deny"],
+    "dest-row-1": ["Todo", "Deny", "Deny", "Deny", "Deny", "Done", "Todo", "Deny", "Deny", "Deny", "Deny", "InProgress"],
+    "dest-swap-rows-2-3": ["InProgress", "Deny", "Deny", "Deny", "Deny", "Todo", "Done", "Deny", "Deny", "Deny", "Deny", "InProgress"],
+    "dest-row-4": ["InProgress", "Deny", "Deny", "Deny", "Deny", "Done", "Todo", "Deny", "Deny", "Deny", "Deny", "Todo"],
+    "cond-event-row-2": ["InProgress", "Deny", "Deny", "Deny", "Deny", "Deny", "Done", "Deny", "Deny", "Deny", "Deny", "InProgress"],
+    "cond-duplicate-row-3": ["InProgress", "Deny", "Deny", "Deny", "Deny", "Done", "Deny", "Deny", "Deny", "Deny", "Deny", "InProgress"],
+    "answer-queue-to-done": ["InProgress", "Deny", "Deny", "Deny", "Deny", "Done", "Done", "Deny", "Deny", "Deny", "Deny", "InProgress"],
+    "answer-work-to-done": ["Done", "Deny", "Deny", "Deny", "Deny", "Done", "Todo", "Deny", "Deny", "Deny", "Deny", "Done"],
+    "answer-reject-to-todo": ["InProgress", "Todo", "Todo", "Todo", "Todo", "Done", "Todo", "Todo", "Todo", "Todo", "Todo", "InProgress"],
+    "and-swap-row-1": ["InProgress", "Deny", "Deny", "Deny", "Deny", "Done", "Todo", "Deny", "Deny", "Deny", "Deny", "InProgress"],
+    "and-swap-row-3": ["InProgress", "Deny", "Deny", "Deny", "Deny", "Done", "Todo", "Deny", "Deny", "Deny", "Deny", "InProgress"]
+  },
+  "refused": ["row-event-wait", "row-event-signal", "row-event-now-extra", "row-cond-call", "row-cond-name-unknown", "row-to-unknown", "row-n-shift", "row-else-not-last", "row-else-cond", "fork-missing", "initial-end", "initial-unknown", "end-duplicate", "end-row-missing", "end-row-when-false", "end-row-when-name", "result-not-variant", "version-035", "root-kind", "root-format", "field-unknown-type", "field-extra", "data-missing", "type-case-fields", "type-case-duplicate", "type-case-extra", "type-missing", "end-answer-kind", "end-row-duplicate", "cond-name-datum"],
+  "codec_refused": ["other-variant-type", "result-variant-type", "unknown-case", "other-type-case", "case-lower", "variant-lower", "no-variant-tag", "no-name", "extra-key", "fields-extra", "fields-null", "fields-array", "contract-form", "contract-form-bare", "contract-and-variant", "bare-name", "number", "boolean", "null", "array", "name-number", "name-empty", "removed", "other-variant-type", "result-variant-type", "unknown-case", "other-type-case", "case-lower", "variant-lower", "no-variant-tag", "no-name", "extra-key", "fields-extra", "fields-null", "fields-array", "contract-form", "contract-form-bare", "contract-and-variant", "bare-name", "number", "boolean", "null", "array", "name-number", "name-empty", "removed"]
+}
