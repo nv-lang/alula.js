@@ -83,17 +83,15 @@ each one by a separate case.
 
 ## Limits and open points
 
-- The suite ran on the prototype, not on `src/index.mjs`: that file is absent in the branch where the
-  tests were written.
-- Nova refuses a tree with an end no row reaches (`the state Finish cannot be reached from Choose`).
-  The profile has no such check and accepts the tree. Two mutants of that kind (`rows[1].to = Queue`,
-  `rows[4].to = Finish`) are left out of the data: whether alula-js must refuse them is not decided
-  here. `initial-end` is the one case of the kind that is asserted, by the keys of the state.
+- The integrated suite runs on the packaged interpreter. The mutation data above
+  were first collected with the prototype.
+- Additional cases in `test/compat.test.mjs` cover the omitted version (0.34)
+  and unreachable Finish and Reject ends. Nova-Alula 0.34.1 accepts the
+  first tree and rejects the latter two. In the single-fork profile each end
+  needs an incoming edge. No attempt is made to prove guard satisfiability.
 - `alula check` does not compare the types of a condition and of an answer: `row-cond-variant-type`,
   `row-cond-variant-unknown`, `row-cond-cross-field`, `end-answer-type`, `end-answer-unknown` and
   `field-order` pass there and are rejected by the profile alone.
-- The schema of 0.34 says an absent `alula_version` means 0.34; the prototype refuses the tree
-  without it. Not asserted (`version-033` and `version-035` are).
 - `root-party` is marked `profile`: Nova refused that mutant only for the missing counter of the
   party, not for the party itself.
 - The checks 1 (a new object on every call), 2 (the tree is read at `load`), 5 and 10 are read from

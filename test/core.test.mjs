@@ -42,7 +42,10 @@ test('переходы берутся из дерева, не прошиты', (
   const other = structuredClone(tree)
   ;[other.states[0].rows[1].to, other.states[0].rows[2].to] = ['Queue', 'Work'] // обмен
   other.states[0].rows[4].to = 'Finish'                    // иначе -> Done
+  assert.throws(() => load(other), TypeError) // Redirecting else orphaned Reject.
+  other.states[0].rows[3].to = 'Reject'
   const run = load(other)
+  assert.deepEqual(run(start('Done','Reopen')), decision('Deny'))
   assert.deepEqual(run(start('InProgress','Complete')), decision('Todo'))
   assert.deepEqual(run(start('InProgress','Return')), decision('InProgress'))
   assert.deepEqual(run(start('Todo','Start')), decision('InProgress')) // строка 1 раньше «иначе»

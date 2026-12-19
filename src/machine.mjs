@@ -4,9 +4,10 @@ import {condition} from './condition.mjs'
 
 // Загружает дерево machine/2 профиля Kanban и возвращает функцию решения.
 export function load(machine) {
-  exact(machine, ['kind','alula_version','machine','revision','title','types','input',
+  const versionKeys = Object.hasOwn(machine, 'alula_version') ? ['alula_version'] : []
+  exact(machine, ['kind',...versionKeys,'machine','revision','title','types','input',
     'data','parties','initial','states','ends'], 'root')
-  requireShape(machine.kind === 'machine' && machine.alula_version === '0.34', 'kind and version')
+  requireShape(machine.kind === 'machine' && (!versionKeys.length || machine.alula_version === '0.34'), 'kind and version')
   text(machine.machine, 'machine')
   requireShape(Number.isSafeInteger(machine.revision) && machine.revision >= 1 &&
     typeof machine.title === 'string', 'revision and title')
@@ -41,6 +42,7 @@ export function load(machine) {
   exact(fork, ['name','kind','reads','rows'], 'initial state')
   requireShape(fork.kind === 'fork' && Array.isArray(fork.reads), 'initial state kind')
   list(fork.rows, 'initial rows', false)
+  const reached = new Set()
   const reads = new Set()
   const rules = fork.rows.map((row, i) => {
     const last = i === fork.rows.length - 1
@@ -48,6 +50,7 @@ export function load(machine) {
     exact(row.event, ['kind'], 'fork row event')
     requireShape(row.event.kind === 'now' && row.n === i + 1 && answers.has(row.to) &&
       (!last || row.else === true), 'fork row ' + row.n)
+    reached.add(row.to)
     if (last) return {test: () => true, name: answers.get(row.to)}
     const [test, used] = condition(row.cond, fields, types)
     for (const key of used) reads.add(key)
@@ -58,6 +61,8 @@ export function load(machine) {
     fork.reads.every(key => reads.has(key)),
     'initial reads')
 
+  // Only one fork is supported. All its targets have already been validated.
+  requireShape(reached.size === answers.size, 'unreachable end')
   const names = [...fields.keys()]
   return input => {
     exact(input, names, 'input')
