@@ -1,0 +1,8 @@
+{"kind":"test","machine":"Move","name":"move","start_at":1000,"steps":[
+{"do":"feed","event":{"kind":"start"},"expect":{"state":"Ready"}},
+{"do":"feed","event":{"kind":"signal","name":"drop","input":"7"},"expect":{"state":"Waiting","data":{"pending":"7"}}},
+{"do":"advance","ms":60000,"expect":{"state":"Waiting"}},
+{"do":"pump","expect":{"state":"Waiting"}},
+{"do":"feed","event":{"kind":"signal","name":"cancel"},"expect":{"state":"Ready","data":{"pending":""}}},
+{"do":"feed","event":{"kind":"signal","name":"drop","input":"8"},"expect":{"state":"Waiting"}},
+{"do":"feed","event":{"kind":"signal","name":"confirm"},"expect":{"state":"Applied","outcome":"answer:8"}}]}
