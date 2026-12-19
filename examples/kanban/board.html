@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanban — пример Алулы в браузере</title>
+<link rel="stylesheet" href="./board.css">
+<h1>Доска</h1>
+<p>Фокус — стрелками, команды — клавишами на карточке или кнопками, отмена — <kbd>Alt</kbd>+<kbd>Z</kbd>.</p>
+<div class="toolbar">
+  <button id="undo" type="button">Отменить</button>
+  <span role="status" id="status"></span>
+</div>
+<main id="board" class="board"></main>
+<script type="module">
+import {createBoard, EVENTS, PHASES} from './board.mjs'
+
+const LABELS = {
+  Todo: 'План', InProgress: 'Процесс', Done: 'Готово',
+  Start: 'Начать', Complete: 'Завершить', Return: 'Вернуть', Reopen: 'Открыть'
+}
+const KEYS = {KeyS: 'Start', KeyC: 'Complete', KeyR: 'Return', KeyO: 'Reopen'}
+const ARROWS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}
+const tasks = [
+  {id: 'clicks', title: 'Счётчик кликов', phase: 'Todo'},
+  {id: 'theme', title: 'Тёмная тема', phase: 'Todo'},
+  {id: 'search', title: 'Поиск по доске', phase: 'InProgress'},
+  {id: 'login', title: 'Вход по ссылке', phase: 'Done'}
+]
+
+const boardEl = document.querySelector('#board')
+const undoEl = document.querySelector('#undo')
+const statusEl = document.querySelector('#status')
+let timer
+
+const board = createBoard({tasks, onChange: render})
+
+function report(error) {
+  statusEl.textContent = `Ошибка исполнителя: ${error.message}`
+}
+function title(id) {
+  return board.view.cards.find(card => card.id === id).title
+}
+function announce(view) {
+  const text = !view.focus ? 'Карточек нет' : view.highlight?.kind === 'denied'
+    ? `Отказ: «${title(view.highlight.task)}» — ${LABELS[view.highlight.event]}`
+    : `Фокус: «${title(view.focus)}» (${LABELS[view.focus.phase]})`
+  if (statusEl.textContent !== text) statusEl.textContent = text
+}
+function cardEl(card, view) {
+  const el = document.createElement('li')
+  el.className = 'card'
+  el.dataset.task = card.id
+  el.tabIndex = card.id === view.focus ? 0 : -1
+  if (view.highlight?.task === card.id) el.dataset.highlight = view.highlight.kind
+  if (view.highlight?.kind === 'denied' && view.highlight.task === card.id) {
+    el.setAttribute('aria-invalid', 'true')
+  }
+  el.append(document.createElement('h3'))
+  el.firstChild.textContent = card.title
+  const actions = document.createElement('div')
+  for (const event of EVENTS) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.tabIndex = -1
+    button.dataset.event = event
+    button.textContent = LABELS[event]
+    actions.append(button)
+  }
+  el.append(actions)
+  return el
+}
+function columnEl(ids, column, view) {
+  const cards = new Map(view.cards.map(card => [card.id, card]))
+  const section = document.createElement('section')
+  section.className = 'column'
+  const heading = document.createElement('h2')
+  heading.textContent = `${LABELS[PHASES[column]]} (${ids.length})`
+  const list = document.createElement('ul')
+  list.append(...ids.map(id => cardEl(cards.get(id), view)))
+  section.append(heading, list)
+  return section
+}
+function render() {
+  const view = board.view
+  const refocus = boardEl.contains(document.activeElement)
+  boardEl.replaceChildren(...view.lanes.map((ids, column) => columnEl(ids, column, view)))
+  if (refocus) boardEl.querySelector(`[data-task="${CSS.escape(view.focus)}"]`)?.focus()
+  undoEl.disabled = view.history === 0
+  undoEl.textContent = `Отменить (${view.history})`
+  announce(view)
+  clearTimeout(timer)
+  if (view.highlight) timer = setTimeout(() => board.clearHighlight(), 1500)
+}
+function act(task, event) {
+  board.send(task, event).catch(report)
+}
+
+boardEl.addEventListener('focusin', event => board.setFocus(event.target.closest('.card').dataset.task))
+boardEl.addEventListener('click', event => {
+  const button = event.target.closest('button[data-event]')
+  if (button) act(button.closest('.card').dataset.task, button.dataset.event)
+})
+boardEl.addEventListener('keydown', event => {
+  const card = event.target.closest('.card')
+  if (!card) return
+  if (event.altKey && event.code === 'KeyZ') board.undo().catch(report)
+  else if (KEYS[event.code] && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    act(card.dataset.task, KEYS[event.code])
+  } else if (ARROWS[event.key]) board.moveFocus(...ARROWS[event.key])
+  else return
+  event.preventDefault()
+})
+undoEl.addEventListener('click', () => board.undo().catch(report))
+render()
+</script>
+</html>
