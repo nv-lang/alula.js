@@ -1,0 +1,18 @@
+{
+  "machine": "Task",
+  "tree": "../../fixtures/kanban/task.json",
+  "pairs": [
+    { "phase": "Todo",       "event": "Start",    "decision": "InProgress" },
+    { "phase": "Todo",       "event": "Complete", "decision": "Deny" },
+    { "phase": "Todo",       "event": "Return",   "decision": "Deny" },
+    { "phase": "Todo",       "event": "Reopen",   "decision": "Deny" },
+    { "phase": "InProgress", "event": "Start",    "decision": "Deny" },
+    { "phase": "InProgress", "event": "Complete", "decision": "Done" },
+    { "phase": "InProgress", "event": "Return",   "decision": "Todo" },
+    { "phase": "InProgress", "event": "Reopen",   "decision": "Deny" },
+    { "phase": "Done",       "event": "Start",    "decision": "Deny" },
+    { "phase": "Done",       "event": "Complete", "decision": "Deny" },
+    { "phase": "Done",       "event": "Return",   "decision": "Deny" },
+    { "phase": "Done",       "event": "Reopen",   "decision": "InProgress" }
+  ]
+}

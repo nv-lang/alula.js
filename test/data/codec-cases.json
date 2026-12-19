@@ -1,0 +1,33 @@
+{
+  "tree": "../../fixtures/kanban/task.json",
+  "field": "phase",
+  "note": "a case replaces the field `phase` of the input; `remove` deletes the field. Every case also runs as its twin on `input_event` (Phase <-> InputEvent, Todo <-> Start). A rejected value throws; an accepted one gives the decision of its pair",
+  "cases": [
+    { "id": "plain", "value": { "$variant": "Phase", "name": "Todo" }, "accept": true },
+    { "id": "empty-fields", "value": { "$variant": "Phase", "name": "Todo", "fields": {} }, "accept": true },
+
+    { "id": "other-variant-type", "value": { "$variant": "InputEvent", "name": "Start" }, "accept": false },
+    { "id": "result-variant-type", "value": { "$variant": "Decision", "name": "Todo" }, "accept": false },
+    { "id": "unknown-case", "value": { "$variant": "Phase", "name": "Unknown" }, "accept": false },
+    { "id": "other-type-case", "value": { "$variant": "Phase", "name": "Start" }, "accept": false },
+    { "id": "case-lower", "value": { "$variant": "Phase", "name": "todo" }, "accept": false },
+    { "id": "variant-lower", "value": { "$variant": "phase", "name": "Todo" }, "accept": false },
+    { "id": "no-variant-tag", "value": { "name": "Todo" }, "accept": false },
+    { "id": "no-name", "value": { "$variant": "Phase" }, "accept": false },
+    { "id": "extra-key", "value": { "$variant": "Phase", "name": "Todo", "note": 1 }, "accept": false },
+    { "id": "fields-extra", "value": { "$variant": "Phase", "name": "Todo", "fields": { "extra": 1 } }, "accept": false },
+    { "id": "fields-null", "value": { "$variant": "Phase", "name": "Todo", "fields": null }, "accept": false },
+    { "id": "fields-array", "value": { "$variant": "Phase", "name": "Todo", "fields": [] }, "accept": false },
+    { "id": "contract-form", "value": { "case": "Todo", "fields": {} }, "accept": false },
+    { "id": "contract-form-bare", "value": { "case": "Todo" }, "accept": false },
+    { "id": "contract-and-variant", "value": { "$variant": "Phase", "name": "Todo", "case": "Todo", "fields": {} }, "accept": false },
+    { "id": "bare-name", "value": "Todo", "accept": false },
+    { "id": "number", "value": 0, "accept": false },
+    { "id": "boolean", "value": true, "accept": false },
+    { "id": "null", "value": null, "accept": false },
+    { "id": "array", "value": [ { "$variant": "Phase", "name": "Todo" } ], "accept": false },
+    { "id": "name-number", "value": { "$variant": "Phase", "name": 0 }, "accept": false },
+    { "id": "name-empty", "value": { "$variant": "Phase", "name": "" }, "accept": false },
+    { "id": "removed", "remove": true, "accept": false }
+  ]
+}
