@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {load, loadDecision} from '../src/index.mjs'
+import {MAX_DATA_DEPTH, MAX_DATA_SHARE, dataOnlyCopy} from '../src/shape.mjs'
 import {resume, session, sessionProfile} from '../src/session.mjs'
 
 const fixture = path => JSON.parse(readFileSync(new URL('../fixtures/' + path, import.meta.url)))
@@ -182,13 +183,109 @@ function deepFreeze(value) {
   return value
 }
 
+// A chain of n containers; the outermost one is the root (level 1).
+function chain(n, leaf = null) {
+  let node = leaf
+  for (let i = 0; i < n; i++) node = {child: node}
+  return node
+}
+const depthError = e => e instanceof TypeError && e.message.includes('data depth')
+const budgetError = e => e instanceof TypeError && e.message.includes('shared data budget')
+
 test('very deep data is a TypeError, not a RangeError', () => {
   let node = {}
   for (let i = 0; i < 2000; i++) node = {child: node}
   const deep = structuredClone(move)
   deep.title = 'x'
   deep.extraDeep = node
-  assert.throws(() => session(deep), e => e instanceof TypeError && e.message.includes('depth'))
+  assert.throws(() => session(deep), depthError)
+})
+
+test('64 container levels are accepted and 65 are rejected, primitives do not count', () => {
+  assert.equal(MAX_DATA_DEPTH, 64)
+  assert.deepEqual(dataOnlyCopy(chain(64)), chain(64))
+  assert.throws(() => dataOnlyCopy(chain(65)), e => depthError(e) && e.message.includes('$.child'))
+  assert.throws(() => dataOnlyCopy(chain(5000)), e => depthError(e) && !(e instanceof RangeError))
+  // Primitives at the bottom are not containers: level 64 holding values is still fine.
+  // chain(62, last): last is level 63, its list level 64, the values primitives.
+  const last = {}
+  const full = chain(62, last)
+  last.list = ['a', 1, true, null]
+  assert.deepEqual(dataOnlyCopy(full), full)
+  // One container below level 64 is one too many, also inside an array.
+  const over = chain(63, {list: []})
+  assert.throws(() => dataOnlyCopy(over), e => depthError(e) && e.message.endsWith('.list'))
+  assert.deepEqual(dataOnlyCopy(move), move, 'the Move fixture is far below the limit')
+})
+
+test('a shared subtree is checked by its longest use, whatever the key order', () => {
+  // `shared` has 40 container levels; it is used right below `holder` and at the bottom of a chain.
+  const shared = chain(40)
+  for (const order of [['near', 'far'], ['far', 'near']]) {
+    const build = far => {
+      const tree = structuredClone(move)
+      tree.holder = Object.fromEntries(order.map(key => [key, key === 'near' ? shared : chain(far, shared)]))
+      return tree
+    }
+    // holder is level 2: near use ends at level 42, far use at 3 + far + 39.
+    for (const far of [0, 10, 22]) {
+      assert.deepEqual(dataOnlyCopy(build(far)).holder.near, shared, order.join() + ' ' + far)
+    }
+    for (const far of [23, 24, 60]) {
+      assert.throws(() => dataOnlyCopy(build(far)),
+        e => depthError(e) && e.message.includes('$.holder.far'), order.join() + ' ' + far)
+      assert.throws(() => session(build(far)), depthError, order.join() + ' ' + far)
+    }
+  }
+  // A high subtree alone is fine; the same subtree used from deeper is not.
+  assert.deepEqual(dataOnlyCopy({a: shared, b: shared}), {a: shared, b: shared})
+  assert.throws(() => dataOnlyCopy({a: shared, b: chain(25, shared)}), depthError)
+  assert.throws(() => dataOnlyCopy({a: chain(25, shared), b: shared}), depthError)
+  // Sharing also applies to arrays.
+  const rows = [{n: 1}, {n: 2}]
+  assert.deepEqual(dataOnlyCopy({a: rows, b: rows}), {a: rows, b: rows})
+})
+
+test('a small graph that would expand hugely is stopped by the sharing budget', () => {
+  assert.equal(MAX_DATA_SHARE, 1048576)
+  // Weight of `leaf`: 1 + key 4 + 1 + 999 characters = 1005.
+  const leaf = {text: 'x'.repeat(999)}
+  const fan = count => ({refs: Array.from({length: count}, () => ({leaf}))})
+  assert.throws(() => dataOnlyCopy(fan(2000)), e => budgetError(e) && e.message.includes('$.refs['))
+  assert.throws(() => dataOnlyCopy(fan(1045)), budgetError)
+  const allowed = fan(1044)
+  assert.deepEqual(dataOnlyCopy(allowed), allowed, 'the last reference inside the budget is kept')
+  const tree = structuredClone(move)
+  tree.fan = fan(2000)
+  assert.throws(() => session(tree), budgetError)
+  const input = {phase: 'Todo', input_event: 'Start'}
+  input.fan = fan(2000)
+  assert.throws(() => loadDecision(task)(input), e => budgetError(e) && e.message.includes('$.fan'))
+  const point = session(move).checkpoint()
+  point.fan = fan(2000)
+  assert.throws(() => resume(move, point), e => budgetError(e) && e.message.includes('$.fan'))
+  // The shared literal of the machine itself stays within the budget.
+  const literal = {op: 'lit', value: ''}
+  const legit = structuredClone(move)
+  legit.data[0].initial.expr = literal
+  legit.states[1].rows[1].actions[0].value = literal
+  assert.deepEqual(session(legit).snapshot(), ready)
+})
+
+test('plain JSON without shared objects is not limited by the sharing budget', () => {
+  // Far more than the budget in total, but every object is referenced once.
+  const wide = structuredClone(move)
+  wide.title = 't'.repeat(1200000)
+  const rows = Array.from({length: 3000}, (_, i) => ({n: i, text: 'y'.repeat(1000)}))
+  wide.rows = rows
+  assert.deepEqual(dataOnlyCopy(wide).rows, rows)
+  const plain = structuredClone(move)
+  plain.title = wide.title
+  const run = session(plain)
+  assert.deepEqual(run.snapshot(), ready)
+  assert.equal(run.feed('drop', 'z'.repeat(1100000)).data.pending.length, 1100000)
+  const fromJson = JSON.parse(JSON.stringify({rows}))
+  assert.deepEqual(dataOnlyCopy(fromJson).rows, rows)
 })
 
 test('a __proto__ key is an ordinary key and deep equal arrays stay arrays', () => {
