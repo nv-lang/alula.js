@@ -59,10 +59,11 @@ function expression(expr, data, reads, binding = null) {
   exact(expr, ['op','name'], 'name expression')
   const name = text(expr.name, 'expression name')
   requireShape(expr.op === 'name', 'expression op')
-  if (name === binding) return input => input
+  // Expressions receive the data of the instance they run in, never the compiled copy.
+  if (name === binding) return (_values, input) => input
   requireShape(data.has(name), 'unknown datum')
   reads.add(name)
-  return () => data.get(name)
+  return values => values.get(name)
 }
 
 function checkReads(state, reads) {
@@ -117,15 +118,28 @@ function readAppeal(state, states, signals, data) {
       const {target} = action
       requireShape(action.do === 'assign' && data.has(target), 'assignment target')
       const value = expression(action.value, data, reads, binding)
-      assignments.push(input => data.set(target, value(input)))
+      assignments.push((values, input) => values.set(target, value(values, input)))
     }
-    rows.set(event.name, {to, assignments})
+    rows.set(event.name, {n: row.n, to, assignments})
   }
   checkReads(state, reads)
   return rows
 }
 
-export function session(tree) {
+// Public name of the lifecycle profile carried by every checkpoint.
+export const sessionProfile = 'alula/session/1'
+
+// Canonical JSON text of a validated tree: object keys are sorted, array order is kept.
+function canonical(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
+  if (value !== null && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}'
+  }
+  return JSON.stringify(value)
+}
+
+// The whole tree is compiled into plain values; no reference to it survives.
+function compile(tree) {
   const version = Object.hasOwn(tree, 'alula_version')
   exact(tree, ['kind',...(version ? ['alula_version'] : []),'machine','revision','title',
     'data','parties','initial','states','ends'], 'root')
@@ -143,29 +157,80 @@ export function session(tree) {
     if (!answers.has(name)) appeals.set(name, readAppeal(item, states, signals, data))
   }
 
-  let state = tree.initial
-  requireShape(appeals.has(state), 'initial appeal')
-  const reached = new Set([state])
+  const initial = tree.initial
+  requireShape(appeals.has(initial), 'initial appeal')
+  const reached = new Set([initial])
   for (const name of reached) {
     for (const row of appeals.get(name)?.values() ?? []) reached.add(row.to)
   }
   requireShape(reached.size === states.size, 'unreachable state')
+  const names = [...data.keys()]
+  const model = {signals, appeals, answers, names, initial, values: data}
+  model.tree = canonical(tree)
+  return model
+}
+
+function open(model, state, data) {
+  const {signals, appeals, answers} = model
 
   function snapshot() {
-    return {state, data: Object.fromEntries(data), answer: answers.get(state)?.() ?? null}
+    return {state, data: Object.fromEntries(data), answer: answers.get(state)?.(data) ?? null}
   }
 
-  function feed(name, input) {
+  // The single validation and row-selection path shared by feed() and transition().
+  function apply(name, input) {
     const signal = signals.get(name)
     requireShape(signal && (signal.field === null ? input === undefined : typeof input === 'string'),
       'signal or input')
     const row = appeals.get(state)?.get(name)
     if (row) {
-      for (const assign of row.assignments) assign(input)
+      for (const assign of row.assignments) assign(data, input)
       state = row.to
     }
+    return row ?? null
+  }
+
+  function feed(name, input) {
+    apply(name, input)
     return snapshot()
   }
 
-  return {feed, snapshot}
+  // A row is applied when the tree really selects it, even when it stays in the same state.
+  function transition(name, input) {
+    const from = state
+    const row = apply(name, input)
+    return {status: row ? 'applied' : 'ignored', from, row: row?.n ?? null, snapshot: snapshot()}
+  }
+
+  // Portable form of this session: the tree is bound as canonical JSON text.
+  function checkpoint() {
+    return {profile: sessionProfile, tree: model.tree, state, data: Object.fromEntries(data)}
+  }
+
+  return {feed, snapshot, transition, checkpoint}
+}
+
+export function session(tree) {
+  const model = compile(tree)
+  return open(model, model.initial, new Map(model.values))
+}
+
+// Restores a session from a checkpoint of the same tree. The checkpoint is host data:
+// this checks compatibility only, not authenticity or reachability of the saved state.
+export function resume(tree, checkpoint) {
+  exact(checkpoint, ['profile','tree','state','data'], 'checkpoint')
+  requireShape(checkpoint.profile === sessionProfile, 'checkpoint profile')
+  const model = compile(tree)
+  requireShape(typeof checkpoint.tree === 'string' && checkpoint.tree === model.tree,
+    'checkpoint tree')
+  const {state, data} = checkpoint
+  requireShape(typeof state === 'string' && (model.appeals.has(state) || model.answers.has(state)),
+    'checkpoint state')
+  exact(data, model.names, 'checkpoint data')
+  const values = new Map()
+  for (const name of model.names) {
+    requireShape(typeof data[name] === 'string', 'checkpoint data ' + name)
+    values.set(name, data[name])
+  }
+  return open(model, state, values)
 }
