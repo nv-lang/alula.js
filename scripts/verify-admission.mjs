@@ -1,0 +1,50 @@
+// Strict cross-project gate. Write a single JSON value only after a full
+// native and JS pass. No implicit fixture, version negotiation or skips.
+import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {readFileSync,readdirSync} from 'node:fs'
+import {join,resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {loadDecision} from 'alula'
+import {assertContract} from 'alula/contract'
+import {admissionInterface} from './admission-interface.mjs'
+
+const source = process.env.ALULA_SRC
+const cli = process.env.ALULA_CLI
+assert.ok(source && cli, 'ALULA_SRC and ALULA_CLI are required')
+const here = fileURLToPath(new URL('../test/admission/',import.meta.url))
+const pin = '93b67fc734161699f83925cdd6ec5821d8a3f4b3'
+const example = join(resolve(source),'examples','admission')
+const data = join(here,'fixtures')
+const inputs = dir=>readdirSync(dir).filter(n=>/\.alula\.(md|test\.json)$/.test(n)).sort()
+const files = inputs(data)
+assert.equal(files.length,8)
+assert.deepEqual(inputs(example),files,'Unexpected admission corpus')
+for (const name of files) {
+  const lf = path=>readFileSync(path,'utf8').replaceAll('\r\n','\n')
+  assert.equal(lf(join(example,name)),lf(join(data,name)),'Admission source mismatch at '+name)
+}
+
+const run = spawnSync(process.execPath,['--test','--test-reporter=tap',join(here,'admission.test.mjs')],{
+  env:{...process.env,ALULA_CLI_035:cli},encoding:'utf8',timeout:90000,maxBuffer:2**20
+})
+assert.equal(run.status,0,run.error?.message ?? (run.stderr+run.stdout).slice(-2500))
+const report = run.stdout.replaceAll('\r','')
+for (const expected of ['tests 6','pass 6','skipped 0','fail 0','cancelled 0','todo 0'])
+  assert.ok(report.split('\n').includes('# '+expected),'Incomplete Admission check: '+expected)
+const decide = assertContract(loadDecision(JSON.parse(readFileSync(join(data,'choose.json')))),admissionInterface())
+const {profile,machine,revision,alula_version} = decide.describe()
+const decisions = ['Empty','Waiting'].flatMap(backlog=>['Available','Full'].map(capacity=>{
+  const {row,end,result} = decide.explain({backlog,capacity})
+  return {backlog,capacity,row,end,result}
+}))
+const refusals = {}
+for (const [name,input,native] of [
+  ['missingCapacity',{backlog:'Waiting'},'refusal:NoResult'],
+  ['extra',{backlog:'Waiting',capacity:'Full',allowed:true},'Defer']
+]) {
+  assert.throws(()=>decide(input),TypeError)
+  refusals[name]={js:'TypeError',native}
+}
+console.log(JSON.stringify({profile,machine,revision,alula_version,corpus:pin,decisions,refusals,
+  splitAdmission:{js:'unsupported',native:'Reserve'},native:{passed:6,total:6}}))

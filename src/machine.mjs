@@ -17,7 +17,11 @@ function compile(machine, named) {
   const versionKeys = Object.hasOwn(machine, 'alula_version') ? ['alula_version'] : []
   exact(machine, ['kind',...versionKeys,'machine','revision','title','types','input',
     'data','parties','initial','states','ends'], 'root')
-  requireShape(machine.kind === 'machine' && (!versionKeys.length || machine.alula_version === '0.34'), 'kind and version')
+  // 0.35 preserves the enum-only fork representation. All the structural
+  // checks below still apply. Keep the earlier typed loader on its own profile.
+  const supported = !versionKeys.length || machine.alula_version === '0.34' ||
+    (named && machine.alula_version === '0.35')
+  requireShape(machine.kind === 'machine' && supported, 'kind and version')
   text(machine.machine, 'machine')
   requireShape(Number.isSafeInteger(machine.revision) && machine.revision >= 1 &&
     typeof machine.title === 'string', 'revision and title')
