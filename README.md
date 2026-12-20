@@ -19,6 +19,27 @@ checkpoint and the native test runner restarts its own instance. Both
 implementations check state, pending data and the answer against the same
 fixture rules. Each checkpoint format stays local to its implementation.
 
+## Inspect the application interface
+
+Call `describe()` on the result of `loadDecision(tree)` or on a
+`loadSession(tree)` factory before using it. The nested records and
+arrays are frozen. The method is non-enumerable. Existing calls to
+`load`, `start`, `session` and `resume` keep their API.
+
+```js
+import {loadDecision} from 'alula'
+
+const decide = loadDecision(tree)
+const spec = decide.describe()
+if (spec.profile !== 'alula/decision/1' || spec.machine !== 'Task' ||
+    spec.ends.result !== 'Decision') throw TypeError('Unexpected decision')
+const fields = spec.input.fields.map(({name,type}) => [name,type])
+```
+
+Check all expected fields, variants and signals in your host. The example
+shows where to start. The name and revision alone cannot establish
+compatibility. See [описание интерфейса машины](docs/describe.ru.md).
+
 ## Local sessions
 
 For many instances of the same machine, import `loadSession` from

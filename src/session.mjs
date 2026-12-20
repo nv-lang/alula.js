@@ -1,4 +1,4 @@
-import {dataOnlyCopy, exact, index, list, requireShape, text} from './shape.mjs'
+import {dataOnlyCopy, describeMachine, exact, index, list, requireShape, text} from './shape.mjs'
 
 function literal(expr) {
   exact(expr, ['op','value'], 'string literal')
@@ -235,11 +235,15 @@ function restore(model, saved) {
 // Only the compiled metadata and initial values are shared. Each open
 // owns its cursor and its own map of the profile's string values.
 export function loadSession(tree) {
-  const model = compile(dataOnlyCopy(tree))
-  return Object.freeze({
+  const checked = dataOnlyCopy(tree)
+  const model = compile(checked)
+  const contract = describeMachine(checked,sessionProfile)
+  const factory = {
     create: () => open(model, model.initial, new Map(model.values)),
     resume: saved => restore(model, saved),
-  })
+  }
+  Object.defineProperty(factory,'describe',{value:() => contract})
+  return Object.freeze(factory)
 }
 
 export function session(tree) {

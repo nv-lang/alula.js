@@ -1,4 +1,4 @@
-import {dataOnlyCopy, exact, index, list, requireShape, text} from './shape.mjs'
+import {dataOnlyCopy, describeMachine, exact, index, list, requireShape, text} from './shape.mjs'
 import {checkValue, readInput, readTypes, variant} from './types.mjs'
 import {condition} from './condition.mjs'
 
@@ -94,6 +94,10 @@ function compile(machine, named) {
   if (named) decide.explain = input => {
     const rule = select(input)
     return {fork: forkName, row: rule.n, end: rule.to, result: {$variant: result, name: rule.name}}
+  }
+  if (named) {
+    const contract = describeMachine(machine,'alula/decision/1')
+    Object.defineProperty(decide,'describe',{value:() => contract})
   }
   return decide
 }
