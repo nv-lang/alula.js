@@ -60,7 +60,13 @@ excluded from the package. The final JSON line includes its SHA-256.
 
 Call `describe()` on the result of `loadDecision(tree)` or on a
 `loadSession(tree)` factory before using it. The nested records and
-arrays are frozen. The method is non-enumerable. Existing calls to
+arrays are frozen. A session factory also lists the names and types of its
+data in `describe().data`. Values remain private to each session. Pass an
+explicit `data` list to `assertContract` when reading those names from a
+snapshot. An empty list requires a session with no data. Omitting this
+requirement preserves existing contracts.
+
+The method is non-enumerable. Existing calls to
 `load`, `start`, `session` and `resume` keep their API.
 
 ```js

@@ -16,6 +16,7 @@ for (const key of ['ALULA_CLI','ALULA_CLI_035']) {
   assert.ok(env[key],key+' is required for package verification')
   env[key]=realpathSync(resolve(env[key]))
 }
+const installedTests=36
 const sample=['describe.test.mjs','package.test.mjs','contract.test.mjs','admission','native-session']
 const space=mkdtempSync(join(tmpdir(),'alula installed '))
 const app=join(space,'consumer')
@@ -60,10 +61,10 @@ try {
   for (const suite of sample)
     cpSync(join(root,'test',suite),join(app,'test',suite),{recursive:true})
   const report=node(app,['--test','--test-reporter=tap']).split(/\r?\n/)
-  for (const line of ['tests 35','pass 35','fail 0','cancelled 0','skipped 0','todo 0'])
+  for (const line of ['tests '+installedTests,'pass '+installedTests,'fail 0','cancelled 0','skipped 0','todo 0'])
     assert.ok(report.includes('# '+line),'Incomplete installed suite: '+line+'\n'+report.slice(-9).join('\n'))
   console.log(JSON.stringify({archive:basename(first),sha256:createHash('sha256').update(bytes).digest('hex'),
-    identicalBuilds:2,tests:35,skipped:0}))
+    identicalBuilds:2,tests:installedTests,skipped:0}))
 } finally {
   rmSync(space,{recursive:true,force:true})
 }

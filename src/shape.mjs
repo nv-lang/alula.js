@@ -121,11 +121,11 @@ export function index(items, detail, keys = ['name']) {
   return map
 }
 
-// Project the already checked copy. Never expose rules, answers, data or a
+// Project the already checked copy. Never expose rules, answers, data values or a
 // checkpoint binding. Freezing only fresh public records keeps the input mutable.
-export function describeMachine(tree, profile) {
-  const fields = record => Object.hasOwn(record,'fields')
-    ? record.fields.map(({name,type}) => ({name,type})) : []
+export function describeMachine(tree, profile, sessionData) {
+  const field = ({name,type}) => ({name,type})
+  const fields = record => Object.hasOwn(record,'fields') ? record.fields.map(field) : []
   const variants = Object.hasOwn(tree,'types') ? tree.types.variants : []
   const description = {
     profile, machine:tree.machine, revision:tree.revision,
@@ -137,6 +137,7 @@ export function describeMachine(tree, profile) {
       signals:signals.map(signal => ({name:signal.name,fields:fields(signal)}))})),
     initial:tree.initial, states:tree.states.map(({name,kind}) => ({name,kind}))
   }
+  if (sessionData !== undefined) description.data = sessionData.map(field)
   function freeze(value) {
     if (value && typeof value === 'object') {
       for (const child of Object.values(value)) freeze(child)

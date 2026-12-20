@@ -79,6 +79,9 @@ export function assertContract(loaded,expected) {
     if (typeof loaded.create !== 'function' || typeof loaded.resume !== 'function')
       fail('$','expected a session factory')
     Object.assign(schema,{initial:null,states})
+    // Hosts reading snapshot().data can name the whole data surface.
+    // Older hosts may intentionally depend only on signals and states.
+    if (own(wanted,'data')) schema.data = fields
     if (!own(wanted,'input')) wanted.input = {fields:[]}
     if (!own(wanted,'types')) wanted.types = {variants:[]}
   }
