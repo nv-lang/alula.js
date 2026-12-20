@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {after, test} from 'node:test'
 import {session, resume, sessionProfile} from 'alula/session'
@@ -45,7 +45,6 @@ const transitions = {
   'Note/empty-note.alula.test.json': '- a2 a1'
 }
 
-// Where each machine stands after its field signal with "a".
 // Where each machine stands after its field signal, fed with "7" or "a".
 const stands = {Move: 'Waiting', Note: 'Draft'}
 const fed = {Move: '7', Note: 'a'}
@@ -56,7 +55,7 @@ const strict = machine => [
   [machine.field, {text: 'a'}], [machine.field, ['a']], [machine.field, undefined],
   [machine.signals.at(-2), ''], [machine.signals.at(-2), null], [machine.signals.at(-2), 'x']
 ]
-// One invalid event for the CLI after the field signal with "a". `refused` is a test file the
+// One boundary case after an initial field signal. `refused` is a test file the
 // CLI rejects before any run. `accepted` is a step the CLI runs with the expectation given:
 // an unknown name stays, a missing or null input becomes "", an object or an array becomes
 // its JSON text, an input of a fieldless signal is dropped. Nothing here is promised to
@@ -97,7 +96,24 @@ const fresh = machine => ({state: machine.compiled.initial, data: {[machine.datu
 // step before. The answer of an appeal is null.
 const snapshot = (expect, before) => ({state: expect.state,
   data: expect.data ?? before.data, answer: expect.outcome === undefined ? before.answer : expect.outcome.slice('answer:'.length)})
-const START = {data: {}, answer: null}
+// Fill omitted values from the hand-written steps, independently of either engine.
+function expectedSteps(name) {
+  let prior = fresh(machines[name.split('/')[0]])
+  return scenarios[name].steps.map(step => {
+    prior = snapshot(step.expect, prior)
+    return prior
+  })
+}
+
+function nativeExpectation({state, data, answer}) {
+  return {state, data, outcome: answer === null ? 'none' : 'answer:' + answer}
+}
+
+function lateSignals(machine) {
+  return machine.signals.flatMap(name => name === machine.field
+    ? ['', 'late'].map(input => ({kind: 'signal', name, input}))
+    : [{kind: 'signal', name}])
+}
 const clone = value => JSON.parse(JSON.stringify(value))
 
 // Replays one scenario through transition() and checks the status and the snapshot of every
@@ -109,32 +125,38 @@ function replay(name, change) {
   assert.equal(tokens.length, scenario.steps.length, 'every step has a status token: ' + name)
   const run = session(machine.compiled)
   assert.deepEqual(run.snapshot(), fresh(machine), name + ' start')
-  let before = {...START, data: fresh(machine).data}
+  let before = fresh(machine)
   return scenario.steps.map((step, i) => {
     const label = `${name} step ${i + 1}`
     if (isSignal(step)) {
       const prior = run.snapshot().state
       const result = run.transition(...args(step.event))
-      // i is the ignored known signal: no status and no row besides these two.
+      // Ignoring a known signal selects no row.
       assert.deepEqual([result.status, result.row], tokens[i] === 'i' ? ['ignored', null] : ['applied', +tokens[i].slice(1)], label + ' status and row')
       assert.equal(result.from, prior, label + ' from')
+      assert.deepEqual(result.snapshot, run.snapshot(), label + ' returned snapshot')
     } else {
       // Start, time and pump steps have no counterpart in the profile: nothing is sent.
       assert.equal(tokens[i], '-', label + ' is not a signal')
     }
-    assert.deepEqual(run.snapshot(), snapshot(step.expect, before), label)
-    before = run.snapshot()
-    return run.snapshot()
+    before = snapshot(step.expect, before)
+    assert.deepEqual(run.snapshot(), before, label)
+    return before
   })
 }
 
-const cli = process.env.ALULA_CLI
+const executable = process.env.ALULA_CLI
+const cli = executable && /[\\/]/.test(executable) ? resolve(executable) : executable
 const temporary = cli ? mkdtempSync(join(tmpdir(), 'native session ')) : null
 after(() => { if (temporary) rmSync(temporary, {recursive: true, force: true}) })
 
 // One CLI call with an argument list; a path with a space stays one argument.
 function alula(...argv) {
-  return spawnSync(cli, argv, {encoding: 'utf8', cwd: temporary})
+  const result = spawnSync(cli, argv, {encoding: 'utf8', cwd: temporary, timeout: 30000})
+  if (result.error) throw result.error
+  result.stdout = result.stdout.replaceAll('\r\n', '\n')
+  result.stderr = result.stderr.replaceAll('\r\n', '\n')
+  return result
 }
 function write(name, value) {
   const file = join(temporary, name)
@@ -161,6 +183,10 @@ const native = (name, body) => test(name, {skip: cli ? false : 'ALULA_CLI is not
 
 // JS side: the scenarios and the lifecycle of the profile, without the CLI.
 test('scenarios: status and snapshot after every step', () => {
+  assert.deepEqual(Object.keys(scenarios).sort(), Object.keys(transitions).sort(), 'scenario inventory')
+  const steps = Object.values(scenarios).flatMap(s => s.steps)
+  assert.equal(steps.length, 45)
+  assert.equal(steps.filter(isSignal).length, 36)
   for (const name of Object.keys(scenarios)) replay(name)
 })
 
@@ -209,13 +235,9 @@ test('checkpoint is portable JSON and the next step after resume matches', () =>
     const back = resume(machine.compiled, clone(point))
     assert.deepEqual(back.snapshot(), end)
     // A restart at the end: nothing is resumed, every signal is ignored, the answer stays.
-    // A field signal takes a string, a fieldless one only undefined.
-    const inputs = {fielded: ['', 'late'], fieldless: [undefined]}
-    for (const [signal, list] of machine.signals.map(signal => [signal, signal === machine.field ? inputs.fielded : inputs.fieldless])) {
-      for (const input of list) {
-        const result = back.transition(signal, input)
-        assert.deepEqual([result.status, result.row, result.from, result.snapshot], ['ignored', null, end.state, end], `${name} ${signal} after the end`)
-      }
+    for (const event of lateSignals(machine)) {
+      const result = back.transition(...args(event))
+      assert.deepEqual(result, {status: 'ignored', row: null, from: end.state, snapshot: end}, name + ' ' + event.name + ' after the end')
     }
     assert.deepEqual(back.checkpoint(), point)
     assert.deepEqual(resume(machine.compiled, back.checkpoint()).snapshot(), end, 'a restart of a restart')
@@ -229,9 +251,10 @@ test('resume rejects a checkpoint of another machine or a changed tree', () => {
   run.feed('drop', '7')
   const point = clone(run.checkpoint())
   assert.throws(() => resume(Note.compiled, point), TypeError)
-  for (const change of [tree => { tree.machine = 'Move!' }, tree => { tree.states[0].rows[0].to = 'Ready' }]) {
+  for (const change of [tree => { tree.machine = 'Move!' }, tree => { tree.states[0].rows[0].actions[0].value = {op: 'lit', value: 'other'} }]) {
     const other = structuredClone(Move.compiled)
     change(other)
+    assert.doesNotThrow(() => session(other), 'the changed tree must itself be supported')
     assert.throws(() => resume(other, point), TypeError, change.toString())
   }
   assert.equal(resume(structuredClone(Move.compiled), clone(point)).snapshot().data.pending, '7')
@@ -258,7 +281,7 @@ native('scenarios: one alula test on a copy under a path with a space', () => {
   const passed = result.stdout.split('\n').filter(line => line.startsWith('ok '))
   assert.equal(passed.length, count)
   for (const [name, file] of Object.keys(scenarios).map(key => key.split('/'))) {
-    assert.ok(passed.some(line => line.endsWith(name + '/' + file)), file + ' is in the report')
+    assert.ok(passed.some(line => line.replaceAll('\\', '/').endsWith(name + '/' + file)), file + ' is in the report')
   }
 })
 
@@ -266,15 +289,15 @@ native('scenarios: one alula test on a copy under a path with a space', () => {
 // next signal goes on from them. The snapshots come from the expectations of the scenario
 // files. A native restart and a JSON checkpoint of JS are not carried from one to the other.
 function withRestart(scenario, snapshots, after, tail = []) {
-  const expect = {state: snapshots[after].state, data: snapshots[after].data}
-  if (snapshots[after].answer !== null) expect.outcome = 'answer:' + snapshots[after].answer
-  return {...scenario, name: 'restart', steps: scenario.steps.slice(0, after + 1)
-    .concat([{do: 'restart', expect}], scenario.steps.slice(after + 1), tail)}
+  const expect = nativeExpectation(snapshots[after])
+  const steps = scenario.steps.map((step, index) => ({...step, expect: nativeExpectation(snapshots[index])}))
+  return {...scenario, name: 'restart', steps: steps.slice(0, after + 1)
+    .concat([{do: 'restart', expect}], steps.slice(after + 1), tail)}
 }
 native('native restart after every step: the same next step to the end', () => {
-  const folder = copyFixtures()
+  copyFixtures()
   for (const name of Object.keys(scenarios)) {
-    const snapshots = replay(name)
+    const snapshots = expectedSteps(name)
     for (const after of snapshots.keys()) {
       const result = runScenario(name.split('/')[0], withRestart(scenarios[name], snapshots, after))
       assert.equal(result.status, 0, `${name} restart after step ${after + 1}: ` + result.stdout + result.stderr)
@@ -284,13 +307,13 @@ native('native restart after every step: the same next step to the end', () => {
 })
 
 native('native restart before the first step and twice in a row', () => {
-  const folder = copyFixtures()
+  copyFixtures()
   for (const [name, scenario] of Object.entries(scenarios)) {
     const machine = name.split('/')[0]
-    const initial = {state: machines[machine].compiled.initial, data: fresh(machines[machine]).data}
+    const initial = nativeExpectation(fresh(machines[machine]))
     const result = runScenario(machine, {...scenario, name: 'restart-first', steps: [{do: 'restart', expect: initial}].concat(scenario.steps)})
     assert.equal(result.status, 0, name + ': ' + result.stdout + result.stderr)
-    const twice = withRestart(scenario, replay(name), 0)
+    const twice = withRestart(scenario, expectedSteps(name), 0)
     twice.steps.splice(2, 0, {...twice.steps[1]})
     const again = runScenario(machine, twice)
     assert.equal(again.status, 0, name + ' twice: ' + again.stdout + again.stderr)
@@ -298,41 +321,47 @@ native('native restart before the first step and twice in a row', () => {
 })
 
 native('nothing is resumed after the end: a restart and every signal leave the final answer', () => {
-  const folder = copyFixtures()
+  copyFixtures()
   for (const [name, scenario] of Object.entries(scenarios)) {
     const [machine] = name.split('/')
-    const last = scenario.steps.at(-1).expect
-    const probes = machines[machine].signals.flatMap(signal => ['', 'late'].map(input => ({do: 'feed',
-      event: {kind: 'signal', name: signal, input}, expect: last})))
-    const result = runScenario(machine, withRestart(scenario, replay(name), scenario.steps.length - 1, probes))
+    const expected = expectedSteps(name)
+    const expect = nativeExpectation(expected.at(-1))
+    const probes = lateSignals(machines[machine]).map(event => ({do: 'feed', event, expect}))
+    const result = runScenario(machine, withRestart(scenario, expected, expected.length - 1, probes))
     assert.equal(result.status, 0, name + ': ' + result.stdout + result.stderr)
   }
 })
 
 native('in an appeal the CLI answer is none, as JS has null', () => {
-  const folder = copyFixtures()
+  copyFixtures()
   for (const name of Object.keys(scenarios)) {
     const [machine] = name.split('/')
-    const snapshots = replay(name)
+    const tree = machines[machine].compiled
+    const run = session(tree)
+    const snapshots = expectedSteps(name)
     // A restart keeps the appeal: with an expected answer its only difference is "got none".
     for (const after of snapshots.keys()) {
-      const snapshot = snapshots[after]
-      if (snapshot.answer !== null) continue
+      const step = scenarios[name].steps[after]
+      if (isSignal(step)) run.feed(...args(step.event))
+      const restored = resume(tree, clone(run.checkpoint())).snapshot()
+      assert.deepEqual(restored, snapshots[after], name + ' after step ' + (after + 1))
+      if (snapshots[after].answer !== null) continue
       const scenario = withRestart(scenarios[name], snapshots, after)
       scenario.steps[after + 1].expect = {outcome: 'answer:x'}
       const result = runScenario(machine, scenario)
       assert.equal(result.status, 1, name + ': ' + result.stdout + result.stderr)
       assert.equal(result.stdout, `test "restart": 1 difference(s)\n  - step ${after + 2} (restart): outcome: expected answer:x, got none\n`)
-      assert.equal(resume(machines[machine].compiled, session(machines[machine].compiled).checkpoint()).snapshot().answer, null)
+      assert.equal(restored.answer, null)
     }
   }
 })
 
 native('the boundary of the CLI test codec: refused files, adapted inputs, unknown names', () => {
   const folder = copyFixtures()
+  assert.equal(Object.values(boundary).flat().length, 21)
   for (const [name, machine] of Object.entries(machines)) {
     const before = {do: 'feed', event: {kind: 'signal', name: machine.field, input: fed[name]}, expect: {state: stands[name]}}
-    for (const [i, {why, event, accepted, refused}] of boundary[name].entries()) {
+    for (const {why, event, accepted, refused} of boundary[name]) {
       const report = `${name}: ${why}: `
       if (refused) {
         // The file is wrong for the schema of a test: no step is run, nothing is compared.
