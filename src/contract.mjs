@@ -16,46 +16,54 @@ const record = obj => obj !== null && typeof obj === 'object' && !Array.isArray(
 const at = (path,key) => /^[a-zA-Z_$][a-zA-Z_$0-9]*$/.test(key)
   ? path+'.'+key : path+'['+JSON.stringify(key)+']'
 
-function fail(path,reason) {
-  throw TypeError('Alula contract at '+path+': '+reason)
+// The index belongs to the requirement. Machine arrays may be in a
+// different order, so identify each matched parent by its actual name.
+function fail(path,reason,scope=[],types='') {
+  const names=scope.length?' [scope '+scope.map(name=>JSON.stringify(name)).join(' > ')+']':''
+  throw TypeError('Alula contract at '+path+': '+reason+names+types)
 }
 
-function named(items,path) {
-  if (!Array.isArray(items)) fail(path,'expected a named array')
+function named(items,path,scope) {
+  if (!Array.isArray(items)) fail(path,'expected a named array',scope)
   const index = new Map()
   for (let i=0;i<items.length;i++) {
     const item = items[i]
     const location = path+'['+i+']'
     if (!record(item) || !own(item,'name') || typeof item.name !== 'string' || !item.name)
-      fail(location+'.name','expected a nonempty name')
-    if (index.has(item.name)) fail(location+'.name','duplicate name')
+      fail(location+'.name','expected a nonempty name',scope)
+    if (index.has(item.name)) fail(location+'.name','duplicate name',[...scope,item.name])
     index.set(item.name,{item,location})
   }
   return index
 }
 
-function compare(expected,actual,schema,path) {
+function compare(expected,actual,schema,path,scope=[]) {
   if (schema === null) {
-    if (expected !== actual) fail(path,'value does not match the loaded machine')
+    if (expected !== actual) {
+      const types=path.endsWith('.type') && typeof expected==='string' && typeof actual==='string'
+        ? ' [expected '+JSON.stringify(expected)+', loaded '+JSON.stringify(actual)+']' : ''
+      fail(path,'value does not match the loaded machine',scope,types)
+    }
   } else if (Array.isArray(schema)) {
-    const wanted = named(expected,path)
-    const found = named(actual,path)
+    const wanted = named(expected,path,scope)
+    const found = named(actual,path,scope)
     for (const [name,{item,location}] of wanted) {
-      if (!found.has(name)) fail(location+'.name','name is absent from this scope')
-      compare(item,found.get(name).item,schema[0],location)
+      const child = [...scope,name]
+      if (!found.has(name)) fail(location+'.name','name is absent from this scope',child)
+      compare(item,found.get(name).item,schema[0],location,child)
     }
     for (const name of found.keys()) {
-      if (!wanted.has(name)) fail(path,'missing requirement for '+JSON.stringify(name))
+      if (!wanted.has(name)) fail(path,'missing requirement for '+JSON.stringify(name),scope)
     }
   } else {
-    if (!record(expected) || !record(actual)) fail(path,'expected a record')
+    if (!record(expected) || !record(actual)) fail(path,'expected a record',scope)
     for (const key of Object.keys(expected)) {
-      if (!own(schema,key)) fail(at(path,key),'unknown requirement')
+      if (!own(schema,key)) fail(at(path,key),'unknown requirement',scope)
     }
     for (const key of Object.keys(schema)) {
-      if (!own(expected,key)) fail(at(path,key),'missing requirement')
-      if (!own(actual,key)) fail(at(path,key),'missing field on the loaded machine')
-      compare(expected[key],actual[key],schema[key],at(path,key))
+      if (!own(expected,key)) fail(at(path,key),'missing requirement',scope)
+      if (!own(actual,key)) fail(at(path,key),'missing field on the loaded machine',scope)
+      compare(expected[key],actual[key],schema[key],at(path,key),scope)
     }
   }
 }
