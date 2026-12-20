@@ -13,18 +13,23 @@ For native browser modules, serve the contents of `src/` together and
 import the relative entry module `./index.mjs` or `./session.mjs`.
 Run `node --test` with Node 24.
 
-## Stateful Move profile
+## Local sessions
 
-Import `session` from `alula/session` and pass the compiled tree from
-`fixtures/move/move.json`. Each instance starts in the initial appeal.
-The host supplies signal names and optional string values.
+Use a session for sequential signals and a decision table for a single
+question. The Move fixture at `fixtures/move/move.json` illustrates the
+signal profile. Supply the compiled tree from your application.
 
 ```js
+import {session, resume} from 'alula/session'
+
 const approval = session(tree)
-approval.feed('drop', '7') // Waiting, pending = "7"
-approval.feed('cancel')    // Ready,   pending = ""
-approval.feed('drop', '8')
-const {answer} = approval.feed('confirm') // "8"
+const event = approval.transition('drop', '7') // applied, Ready to Waiting
+const saved = JSON.stringify(approval.checkpoint())
+const restored = resume(tree, JSON.parse(saved))
+restored.feed('cancel') // Ready, pending = ""
+restored.feed('drop', '8')
+const {answer} = restored.feed('confirm') // "8"
+restored.transition('confirm').status // "ignored"
 ```
 
 `snapshot()` and `feed()` return detached {state, data, answer} values.
@@ -33,12 +38,25 @@ Unknown signals and invalid payloads throw. An end is terminal. The same
 answer remains visible in later snapshots, so a host must dispatch a
 side effect only once per completed operation.
 
-The 0.34 subset includes free_input and human signal rows, globally
-unique signal names, zero or one string field, string assignment and
-unconditional string answers. The host supplies human input. There is
-no request transport, counter lifecycle, wait addressing, clock, replay
-log or durable snapshot restore. The CLI test also advances time and
-pumps events. JS compares the unchanged snapshots at those checkpoints.
+| Feature | Alula machine role | Host role |
+|---|---|---|
+| `transition` | Select a signal row, apply its assignments and enter its target | Read `{status, from, row, snapshot}` and distinguish an applied self-loop from ignored input |
+| `checkpoint` | Supply state, string data and the canonical text of the compiled tree | Persist the full record with its profile, including the tree text |
+| `resume` | Check tree and state compatibility and derive the terminal answer from data | Supply a trusted record, validate its origin and control concurrent writes |
+
+The 0.34 subset includes free_input and human signal rows, globally unique
+signal names, zero or one string field, string assignment and unconditional
+string answers. The host owns transport, request identity, timers, human
+interaction, history, deduplication and persistence. Only checkpoints
+from this JS profile can be restored. The host must establish that a
+saved state was actually reached. See [session lifecycle](docs/lifecycle.ru.md).
+
+Session trees, checkpoints and named decision trees and inputs use plain
+JSON records and dense arrays. Numeric fields require safe integers.
+The JS copy accepts up to 64 nested containers. Decision conditions keep
+their separate 32-level limit. Shared object references have an extra
+work budget described in the lifecycle guide. Avoid proxies. The original
+`load` and `start` entry points keep their existing behavior.
 
 ## Named decision inputs
 
