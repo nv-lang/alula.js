@@ -173,6 +173,13 @@ fields. Fields may share an enum type. Pass a plain object with the exact
 field names and case names from the compiled tree. The result retains its
 typed wire representation.
 
+For this named decision profile, `phase: 'Todo'` is a JavaScript input
+field. A native CLI test starting that machine uses
+`"phase": {"$variant":"Phase","name":"Todo"}` in `start.input` when
+the declared type is `Phase`. The JavaScript call rejects such an object
+as an input field. Both return a tagged result. These examples cover
+enum cases without payloads. Other profiles have their own codecs.
+
 ```js
 import {loadDecision} from 'alula'
 const decide = loadDecision(taskTree)
