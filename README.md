@@ -11,7 +11,13 @@ last two for the typed Kanban profile. For a local install, run `npm pack`
 then install the resulting archive in the consumer. No publication is needed.
 For native browser modules, serve the contents of `src/` together and
 import the relative entry module `./index.mjs` or `./session.mjs`.
-Run `node --test` with Node 24.
+Run `node --test` with Node 24. Set `ALULA_CLI` to the Alula 0.34.1
+executable to include the native comparisons. For the restart matrix alone,
+run `node --test test/restart-matrix.test.mjs`. It checks all 243 five-signal
+histories of Move and 16 string inputs. Before each signal JS restores a JSON
+checkpoint and the native test runner restarts its own instance. Both
+implementations check state, pending data and the answer against the same
+fixture rules. Each checkpoint format stays local to its implementation.
 
 ## Local sessions
 
