@@ -1,4 +1,4 @@
-import {exact, index, list, requireShape, text} from './shape.mjs'
+import {dataOnlyCopy, exact, index, list, requireShape, text} from './shape.mjs'
 import {checkValue, readInput, readTypes, variant} from './types.mjs'
 import {condition} from './condition.mjs'
 
@@ -7,9 +7,10 @@ export function load(machine) {
   return compile(machine, false)
 }
 
-// Named enum inputs for decision tables. The existing load() profile remains strict.
+// Named enum inputs for decision tables. The existing load() profile remains strict
+// and keeps reading the tree it is given; the named profile works on a checked copy.
 export function loadDecision(machine) {
-  return compile(machine, true)
+  return compile(dataOnlyCopy(machine), true)
 }
 
 function compile(machine, named) {
@@ -78,6 +79,8 @@ function compile(machine, named) {
   const schema = [...fields].map(([key, field]) => [key, field.type])
   // The single validation and row-selection path shared by every public entry.
   const select = input => {
+    // The named profile validates and reads a checked copy of the caller's input.
+    if (named) input = dataOnlyCopy(input)
     exact(input, names, 'input')
     if (named) {
       input = Object.fromEntries(schema.map(([key, type]) => [key, {$variant:type, name:input[key]}]))

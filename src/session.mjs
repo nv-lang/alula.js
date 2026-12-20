@@ -1,4 +1,4 @@
-import {exact, index, list, requireShape, text} from './shape.mjs'
+import {dataOnlyCopy, exact, index, list, requireShape, text} from './shape.mjs'
 
 function literal(expr) {
   exact(expr, ['op','value'], 'string literal')
@@ -211,13 +211,15 @@ function open(model, state, data) {
 }
 
 export function session(tree) {
-  const model = compile(tree)
+  const model = compile(dataOnlyCopy(tree))
   return open(model, model.initial, new Map(model.values))
 }
 
 // Restores a session from a checkpoint of the same tree. The checkpoint is host data:
 // this checks compatibility only, not authenticity or reachability of the saved state.
 export function resume(tree, checkpoint) {
+  checkpoint = dataOnlyCopy(checkpoint)
+  tree = dataOnlyCopy(tree)
   exact(checkpoint, ['profile','tree','state','data'], 'checkpoint')
   requireShape(checkpoint.profile === sessionProfile, 'checkpoint profile')
   const model = compile(tree)
