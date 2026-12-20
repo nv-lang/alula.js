@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.mjs",
-    "./session": "./src/session.mjs"
+    "./session": "./src/session.mjs",
+    "./contract": "./src/contract.mjs"
   },
   "scripts": {
     "test": "node --test"

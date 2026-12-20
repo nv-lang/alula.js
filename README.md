@@ -10,7 +10,7 @@ The root entry point exports `loadDecision`, `load` and `start`. Keep the
 last two for the typed Kanban profile. For a local install, run `npm pack`
 then install the resulting archive in the consumer. No publication is needed.
 For native browser modules, serve the contents of `src/` together and
-import the relative entry module `./index.mjs` or `./session.mjs`.
+import the relative modules `./index.mjs`, `./session.mjs` and `./contract.mjs` as needed.
 Run `node --test` with Node 24. Set `ALULA_CLI` to the Alula 0.34.1
 executable to include the native comparisons. For the restart matrix alone,
 run `node --test test/restart-matrix.test.mjs`. It checks all 243 five-signal
@@ -39,6 +39,23 @@ const fields = spec.input.fields.map(({name,type}) => [name,type])
 Check all expected fields, variants and signals in your host. The example
 shows where to start. The name and revision alone cannot establish
 compatibility. See [описание интерфейса машины](docs/describe.ru.md).
+
+## Check the consumer contract
+
+Use `assertContract` with a trusted decision or factory before accepting commands.
+Keep the expected interface in the consumer. Define the complete named sets
+for its input, result and enum types or its states, parties and signals.
+
+```js
+import {assertContract} from 'alula/contract'
+
+const checked = assertContract(decide, expectedInterface)
+```
+
+A mismatch raises a `TypeError` with the path. The return value is the original
+loader result. Two machines can have the same interface and different rules.
+Keep behavioral tests and call `resume` to validate a checkpoint.
+See the [contract example and required fields](docs/contract.ru.md).
 
 ## Local sessions
 
