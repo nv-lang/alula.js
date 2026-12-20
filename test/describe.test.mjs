@@ -63,7 +63,7 @@ test('the same machine and revision can describe different inputs or results', (
   assert.equal(original(input).$variant,'Decision')
 })
 
-test('the session interface lists party and signal shapes without opening or exposing data', () => {
+test('the session interface lists party and signal shapes without opening or exposing values', () => {
   const source = move()
   const factory = loadSession(source)
   const before = factory.describe()
@@ -77,7 +77,12 @@ test('the session interface lists party and signal shapes without opening or exp
     {name:'ui',kind:'free_input',id:'ui',signals:[{name:'drop',fields:[{name:'card',type:'str'}]}]},
     {name:'reviewer',kind:'human',id:'reviewer',signals:[{name:'confirm',fields:[]},{name:'cancel',fields:[]}]}
   ])
-  assert.equal('data' in before,false)
+  assert.deepEqual(before.data,[{name:'pending',type:'str'}])
+  assert.equal('initial' in before.data[0],false)
+  assert.throws(()=>{before.data[0].name='other'},TypeError)
+  assert.throws(()=>before.data.push({name:'extra',type:'str'}),TypeError)
+  source.data[0].name='renamed'
+  assert.equal(factory.describe().data[0].name,'pending')
   assert.equal('tree' in before,false)
   assert.throws(()=>{before.parties[0].signals[0].fields[0].name='x'},TypeError)
   source.parties[0].signals.length=0
@@ -85,6 +90,8 @@ test('the session interface lists party and signal shapes without opening or exp
   run.feed('drop','untouched')
   const checkpoint=run.checkpoint()
   assert.deepEqual(factory.describe(),plain(before))
+  assert.equal(JSON.stringify(before).includes('untouched'),false)
+  assert.deepEqual(Object.keys(checkpoint).sort(),['data','profile','state','tree'])
   assert.equal(factory.resume(plain(checkpoint)).feed('confirm').answer,'untouched')
   const other=move()
   other.data[0].initial.expr.value='another value'

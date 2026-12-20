@@ -162,6 +162,19 @@ test('a shared contract does not make checkpoints portable between different mac
   assert.throws(()=>other.resume(factory.create().checkpoint()),TypeError)
 })
 
+test('a host can require session data names without coupling to their initial values',()=>{
+  const want={...expectedSession(),data:[{name:'pending',type:'str'}]}
+  assert.equal(assertContract(factory,want),factory)
+  const changed=move()
+  changed.data[0].initial.expr.value='another default'
+  const other=assertContract(loadSession(changed),want)
+  assert.throws(()=>other.resume(factory.create().checkpoint()))
+  rejects(factory,{...want,data:[]},'$.data')
+  rejects(factory,{...want,data:[{name:'Pending',type:'str'}]},'$.data[0].name')
+  rejects(factory,{...want,data:[{name:'pending',type:'int'}]},'$.data[0].type')
+  rejects(decisionApi,{...decision(),data:[]},'$.data')
+})
+
 test('omitting unused profile collections still requires them to be empty on the machine',()=>{
   const trustedDecision=()=>assert.fail('decided')
   Object.defineProperty(trustedDecision,'describe',{value:()=>({...decisionApi.describe(),parties:factory.describe().parties})})

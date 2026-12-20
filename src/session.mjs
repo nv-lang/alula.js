@@ -237,7 +237,7 @@ function restore(model, saved) {
 export function loadSession(tree) {
   const checked = dataOnlyCopy(tree)
   const model = compile(checked)
-  const contract = describeMachine(checked,sessionProfile)
+  const contract = describeMachine(checked,sessionProfile,checked.data)
   const factory = {
     create: () => open(model, model.initial, new Map(model.values)),
     resume: saved => restore(model, saved),
