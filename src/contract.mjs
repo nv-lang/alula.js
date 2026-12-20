@@ -70,18 +70,17 @@ export function assertContract(loaded,expected) {
   const actual = describe.call(loaded)
   if (!record(actual) || ![decision,session].includes(actual.profile) || actual.profile !== wanted.profile)
     fail('$.profile','unsupported or mismatched profile')
-  let schema
+  const schema = {...common,input,types,parties}
   if (actual.profile === decision) {
     if (typeof loaded !== 'function') fail('$','expected a decision')
-    schema = {...common,input,types}
-    if (own(wanted,'parties')) schema.parties = parties
+    if (!own(wanted,'parties')) wanted.parties = []
     if (own(wanted,'states') || own(wanted,'initial')) Object.assign(schema,{initial:null,states})
   } else {
     if (typeof loaded.create !== 'function' || typeof loaded.resume !== 'function')
       fail('$','expected a session factory')
-    schema = {...common,parties,initial:null,states}
-    if (own(wanted,'input')) schema.input = input
-    if (own(wanted,'types')) schema.types = types
+    Object.assign(schema,{initial:null,states})
+    if (!own(wanted,'input')) wanted.input = {fields:[]}
+    if (!own(wanted,'types')) wanted.types = {variants:[]}
   }
   compare(wanted,actual,schema,'$')
   return loaded

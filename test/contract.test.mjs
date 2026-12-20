@@ -161,3 +161,14 @@ test('a shared contract does not make checkpoints portable between different mac
   const other=assertContract(loadSession(tree),expectedSession())
   assert.throws(()=>other.resume(factory.create().checkpoint()),TypeError)
 })
+
+test('omitting unused profile collections still requires them to be empty on the machine',()=>{
+  const trustedDecision=()=>assert.fail('decided')
+  Object.defineProperty(trustedDecision,'describe',{value:()=>({...decisionApi.describe(),parties:factory.describe().parties})})
+  rejects(trustedDecision,decision(),'$.parties')
+  for (const key of ['input','types']) {
+    const spec={...factory.describe(),[key]:decisionApi.describe()[key]}
+    const trustedSession={describe:()=>spec,create:()=>assert.fail('created'),resume:()=>assert.fail('resumed')}
+    rejects(trustedSession,expectedSession(),'$.'+key)
+  }
+})
