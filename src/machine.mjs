@@ -53,6 +53,7 @@ function compile(machine, named) {
   list(fork.rows, 'initial rows', false)
   const reached = new Set()
   const reads = new Set()
+  // Rules keep the row number and target as primitives: no reference to the tree survives.
   const rules = fork.rows.map((row, i) => {
     const last = i === fork.rows.length - 1
     exact(row, ['n','event',last ? 'else' : 'cond','to'], 'fork row')
@@ -60,10 +61,10 @@ function compile(machine, named) {
     requireShape(row.event.kind === 'now' && row.n === i + 1 && answers.has(row.to) &&
       (!last || row.else === true), 'fork row ' + row.n)
     reached.add(row.to)
-    if (last) return {test: () => true, name: answers.get(row.to)}
+    if (last) return {test: () => true, name: answers.get(row.to), n: row.n, to: row.to}
     const [test, used] = condition(row.cond, fields, types)
     for (const key of used) reads.add(key)
-    return {test, name: answers.get(row.to)}
+    return {test, name: answers.get(row.to), n: row.n, to: row.to}
   })
   // Чтения состояния выводятся из условий: объявленные должны совпадать.
   requireShape(fork.reads.length === reads.size && new Set(fork.reads).size === reads.size &&
@@ -73,14 +74,23 @@ function compile(machine, named) {
   // Only one fork is supported. All its targets have already been validated.
   requireShape(reached.size === answers.size, 'unreachable end')
   const names = [...fields.keys()]
+  const forkName = fork.name
   const schema = [...fields].map(([key, field]) => [key, field.type])
-  return input => {
+  // The single validation and row-selection path shared by every public entry.
+  const select = input => {
     exact(input, names, 'input')
     if (named) {
       input = Object.fromEntries(schema.map(([key, type]) => [key, {$variant:type, name:input[key]}]))
     }
     for (const [key, type] of schema) checkValue(input[key], type, types, 'input ' + key)
     // Первое совпавшее условие; последняя строка — «иначе».
-    return { $variant: result, name: rules.find(rule => rule.test(input)).name }
+    return rules.find(rule => rule.test(input))
   }
+  const decide = input => ({ $variant: result, name: select(input).name })
+  // Explanation of the chosen row; only the named decision profile exposes it.
+  if (named) decide.explain = input => {
+    const rule = select(input)
+    return {fork: forkName, row: rule.n, end: rule.to, result: {$variant: result, name: rule.name}}
+  }
+  return decide
 }
