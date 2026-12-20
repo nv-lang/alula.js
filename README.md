@@ -11,6 +11,12 @@ last two for the typed Kanban profile. For a local install, run `npm pack`
 then install the resulting archive in the consumer. No publication is needed.
 For native browser modules, serve the contents of `src/` together and
 import the relative modules `./index.mjs`, `./session.mjs` and `./contract.mjs` as needed.
+With Node 24 and `ALULA_CLI` set to the Alula 0.34.1 executable, run
+`npm run verify:package` from the source checkout. It compares two tarballs,
+installs the package offline in a fresh directory and runs the contract,
+description and session tests through the public exports. The final JSON
+reports the archive digest, total tests and skipped tests.
+
 Run `node --test` with Node 24. Set `ALULA_CLI` to the Alula 0.34.1
 executable to include the native comparisons. For the restart matrix alone,
 run `node --test test/restart-matrix.test.mjs`. It checks all 243 five-signal
