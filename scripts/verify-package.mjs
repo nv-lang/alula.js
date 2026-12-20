@@ -16,8 +16,8 @@ for (const key of ['ALULA_CLI','ALULA_CLI_035']) {
   assert.ok(env[key],key+' is required for package verification')
   env[key]=realpathSync(resolve(env[key]))
 }
-const installedTests=36
-const sample=['describe.test.mjs','package.test.mjs','contract.test.mjs','admission','native-session']
+const installedTests=44
+const sample=['describe.test.mjs','package.test.mjs','contract.test.mjs','session-data-contract.test.mjs','admission','native-session']
 const space=mkdtempSync(join(tmpdir(),'alula installed '))
 const app=join(space,'consumer')
 function node(cwd,args) {
