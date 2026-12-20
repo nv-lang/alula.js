@@ -8,6 +8,8 @@ function literal(expr) {
 
 function readData(items) {
   const data = new Map()
+  // The compiler emits data: [] for a signal-only machine with literal answers.
+  if (list(items, 'data').length === 0) return data
   for (const [name, item] of index(items, 'data', ['name','type','initial'])) {
     exact(item.initial, ['expr'], 'initial')
     requireShape(item.type === 'str', 'data type')
