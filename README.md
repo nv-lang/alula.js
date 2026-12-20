@@ -21,6 +21,27 @@ fixture rules. Each checkpoint format stays local to its implementation.
 
 ## Local sessions
 
+For many instances of the same machine, import `loadSession` from
+`alula/session`. Load the compiled JSON once and keep the factory.
+Each instance has its own state. The API works in Node and the browser.
+
+```js
+import {loadSession} from 'alula/session'
+
+const approvals = loadSession(tree)
+const left = approvals.create()
+const right = approvals.create()
+left.feed('drop', 'A')
+right.feed('drop', 'B')
+const copy = approvals.resume(JSON.parse(JSON.stringify(left.checkpoint())))
+copy.feed('confirm').answer  // 'A'
+right.feed('confirm').answer // 'B'
+```
+
+The factory and the one-shot calls below accept each other's checkpoints
+for the same tree. A checkpoint binds the tree, state and data. The host
+must also bind the operation, authorization and attempt identity.
+
 Use a session for sequential signals and a decision table for a single
 question. The Move fixture at `fixtures/move/move.json` illustrates the
 signal profile. Supply the compiled tree from your application.

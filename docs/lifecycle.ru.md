@@ -18,6 +18,36 @@ const back = resume(tree, JSON.parse(point)) // новая сессия в Ready
 back.feed('drop', '8')                      // Waiting, pending = "8"
 ```
 
+## Одно дерево для нескольких сессий
+
+`loadSession(tree)` из `alula/session` проверяет и компилирует дерево при загрузке.
+Сохраните фабрику для повторных открытий одной версии машины. Для другой версии
+создайте новую фабрику.
+
+```js
+import {loadSession} from 'alula/session'
+const model = loadSession(tree)
+const first = model.create()
+first.feed('drop', 'A')
+const second = model.create()
+second.feed('drop', 'B')
+const saved = JSON.stringify(first.checkpoint())
+const other = model.resume(JSON.parse(saved))
+other.feed('confirm').answer // 'A'
+first.snapshot().state       // 'Waiting'
+second.feed('confirm').answer // 'B'
+```
+
+| Функциональность | Роль машины Алулы | Что делает хост | Граница |
+|---|---|---|---|
+| `create()` | Начальное состояние и исходные данные определены деревом | Выделяет отдельную сессию для каждой операции | У сессий общие правила и отдельные значения |
+| `resume(point)` | Проверяет совместимость и продолжает с сохранённого состояния | Сопоставляет запись с конкретной попыткой и полномочиями | Две попытки на одном дереве могут иметь одинаковую точку |
+| Завершение | Конечное состояние определяет ответ | Фиксирует исход один раз и связывает с ним внешний эффект | Создание или восстановление сессии само по себе ничего не отправляет |
+
+Дерево копируется при загрузке. Последующие изменения исходного объекта на фабрику
+не влияют. Каждая точка проверяется при восстановлении. Формат `alula/session/1`
+общий с `session(tree)` и `resume(tree, point)`. Глобального кэша нет.
+
 ## `transition(name, input?)`
 
 Возвращает `{status, from, row, snapshot}`.

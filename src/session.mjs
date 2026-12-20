@@ -210,19 +210,12 @@ function open(model, state, data) {
   return {feed, snapshot, transition, checkpoint}
 }
 
-export function session(tree) {
-  const model = compile(dataOnlyCopy(tree))
-  return open(model, model.initial, new Map(model.values))
-}
-
-// Restores a session from a checkpoint of the same tree. The checkpoint is host data:
-// this checks compatibility only, not authenticity or reachability of the saved state.
-export function resume(tree, checkpoint) {
-  checkpoint = dataOnlyCopy(checkpoint)
-  tree = dataOnlyCopy(tree)
+// Validate each saved record independently. Its tree binding establishes
+// compatibility. The host is responsible for its origin and reachability.
+function restore(model, saved) {
+  const checkpoint = dataOnlyCopy(saved)
   exact(checkpoint, ['profile','tree','state','data'], 'checkpoint')
   requireShape(checkpoint.profile === sessionProfile, 'checkpoint profile')
-  const model = compile(tree)
   requireShape(typeof checkpoint.tree === 'string' && checkpoint.tree === model.tree,
     'checkpoint tree')
   const {state, data} = checkpoint
@@ -235,4 +228,22 @@ export function resume(tree, checkpoint) {
     values.set(name, data[name])
   }
   return open(model, state, values)
+}
+
+// Only the compiled metadata and initial values are shared. Each open
+// owns its cursor and its own map of the profile's string values.
+export function loadSession(tree) {
+  const model = compile(dataOnlyCopy(tree))
+  return Object.freeze({
+    create: () => open(model, model.initial, new Map(model.values)),
+    resume: saved => restore(model, saved),
+  })
+}
+
+export function session(tree) {
+  return loadSession(tree).create()
+}
+
+export function resume(tree, checkpoint) {
+  return loadSession(tree).resume(checkpoint)
 }
