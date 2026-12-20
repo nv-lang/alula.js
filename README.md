@@ -1,17 +1,21 @@
 # Alula.js
 
 A browser and Node.js interpreter for compiled Alula machine/2 JSON.
-The initial profile covers the task transitions used in NovaUI Kanban.
+The named decision profile runs ordered enum rules for interactive applications.
+The session profile handles local signals and state transitions.
 The reference is nova-alula 0.34.1. Reject unsupported constructs explicitly.
 No DOM, network, source evaluation or implicit host actions in the interpreter.
 
-The public entry point src/index.mjs exports load(tree) returning a decision
-function and start(phase, event) constructing its input. See fixtures/kanban.
-Run node --test with Node 24.
+The root entry point exports `loadDecision`, `load` and `start`. Keep the
+last two for the typed Kanban profile. For a local install, run `npm pack`
+then install the resulting archive in the consumer. No publication is needed.
+For native browser modules, serve the contents of `src/` together and
+import the relative entry module `./index.mjs` or `./session.mjs`.
+Run `node --test` with Node 24.
 
 ## Stateful Move profile
 
-Import `session` from `src/session.mjs` and pass the compiled tree from
+Import `session` from `alula/session` and pass the compiled tree from
 `fixtures/move/move.json`. Each instance starts in the initial appeal.
 The host supplies signal names and optional string values.
 
@@ -46,12 +50,15 @@ typed wire representation.
 ```js
 import {loadDecision} from 'alula'
 const decide = loadDecision(taskTree)
-decide({phase: 'Todo', input_event: 'Start'}) // {$variant: 'Decision', name: 'InProgress'}
+const input = {phase: 'Todo', input_event: 'Start'}
+const {fork, row, end, result} = decide.explain(input)
+decide(input) // {$variant: 'Decision', name: 'InProgress'}
 ```
 
 | Feature | Alula machine role | Host role |
 |---|---|---|
 | Decision | Evaluate ordered fork rows and return a typed end value | Supply named enum cases |
+| [Explanation](docs/explain.ru.md) | Return the first matched row and its typed end value | Keep the tree revision with the explanation |
 | Quorum | Select a verdict from counts encoded as enum cases | Validate role identity, deduplicate votes and commit effects |
 
 Each field must be mirrored in data. The existing condition and terminal

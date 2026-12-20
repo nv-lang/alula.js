@@ -1,1 +1,17 @@
-{"name":"alula","version":"0.1.0-dev.0","private":true,"type":"module","exports":"./src/index.mjs","scripts":{"test":"node --test"}}
+{
+  "name": "alula",
+  "version": "0.1.0-dev.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./session": "./src/session.mjs"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "files": [
+    "src",
+    "docs"
+  ]
+}
