@@ -1,0 +1,16 @@
+{"kind":"test","machine":"Note","name":"self-loop","start_at":1000,"steps":[
+{"do":"feed","event":{"kind":"start"},"expect":{"state":"Draft"}},
+{"do":"feed","event":{"kind":"signal","name":"edit","input":"a b"},"expect":{"state":"Draft","data":{"note":"a b"}}},
+{"do":"feed","event":{"kind":"signal","name":"cancel"},"expect":{"state":"Draft","data":{"note":"a b"}}},
+{"do":"feed","event":{"kind":"signal","name":"edit","input":""},"expect":{"state":"Draft","data":{"note":""}}},
+{"do":"feed","event":{"kind":"signal","name":"edit","input":"привет 😀"},"expect":{"state":"Draft","data":{"note":"привет 😀"}}},
+{"do":"feed","event":{"kind":"signal","name":"send"},"expect":{"state":"Review","data":{"note":"привет 😀"}}},
+{"do":"feed","event":{"kind":"signal","name":"edit","input":"late"},"expect":{"state":"Review","data":{"note":"привет 😀"}}},
+{"do":"feed","event":{"kind":"signal","name":"cancel"},"expect":{"state":"Draft","data":{"note":""}}},
+{"do":"feed","event":{"kind":"signal","name":"cancel"},"expect":{"state":"Draft","data":{"note":""}}},
+{"do":"feed","event":{"kind":"signal","name":"send"},"expect":{"state":"Review"}},
+{"do":"feed","event":{"kind":"signal","name":"confirm"},"expect":{"state":"Done","outcome":"answer:"}},
+{"do":"feed","event":{"kind":"signal","name":"edit","input":"late"},"expect":{"state":"Done"}},
+{"do":"feed","event":{"kind":"signal","name":"send"},"expect":{"state":"Done"}},
+{"do":"feed","event":{"kind":"signal","name":"cancel"},"expect":{"state":"Done"}},
+{"do":"feed","event":{"kind":"signal","name":"confirm"},"expect":{"state":"Done","outcome":"answer:"}}]}

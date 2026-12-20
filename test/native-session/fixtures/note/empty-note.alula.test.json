@@ -1,0 +1,4 @@
+{"kind":"test","machine":"Note","name":"empty-note","start_at":1000,"steps":[
+{"do":"feed","event":{"kind":"start"},"expect":{"state":"Draft"}},
+{"do":"feed","event":{"kind":"signal","name":"send"},"expect":{"state":"Review","data":{"note":""}}},
+{"do":"feed","event":{"kind":"signal","name":"confirm"},"expect":{"state":"Done","outcome":"answer:"}}]}

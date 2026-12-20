@@ -1,0 +1,4 @@
+{"kind":"test","machine":"Move","name":"empty","start_at":1000,"steps":[
+{"do":"feed","event":{"kind":"start"},"expect":{"state":"Ready"}},
+{"do":"feed","event":{"kind":"signal","name":"drop","input":""},"expect":{"state":"Waiting","data":{"pending":""}}},
+{"do":"feed","event":{"kind":"signal","name":"confirm"},"expect":{"state":"Applied","outcome":"answer:"}}]}
