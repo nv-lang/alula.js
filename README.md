@@ -26,7 +26,7 @@ fixture rules. Each checkpoint format stays local to its implementation.
 To include all native tests set `ALULA_CLI` to 0.34.1 and
 `ALULA_CLI_035` to 0.35.0 before running `node --test`.
 For the strict cross-project gate use a checkout of nova-alula
-`93b67fc734161699f83925cdd6ec5821d8a3f4b3` or its source archive.
+`8bfa711a1b5209790a97c1280528d6601c2b846f` or its source archive.
 
 ```sh
 ALULA_SRC=/path/to/nova-alula ALULA_CLI=/path/to/alula-0.35.0 \

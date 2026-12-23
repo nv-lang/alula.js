@@ -13,7 +13,7 @@ const source = process.env.ALULA_SRC
 const cli = process.env.ALULA_CLI
 assert.ok(source && cli, 'ALULA_SRC and ALULA_CLI are required')
 const here = fileURLToPath(new URL('../test/admission/',import.meta.url))
-const pin = '93b67fc734161699f83925cdd6ec5821d8a3f4b3'
+const pin = '8bfa711a1b5209790a97c1280528d6601c2b846f'
 const example = join(resolve(source),'examples','admission')
 const data = join(here,'fixtures')
 const inputs = dir=>readdirSync(dir).filter(n=>/\.alula\.(md|test\.json)$/.test(n)).sort()
