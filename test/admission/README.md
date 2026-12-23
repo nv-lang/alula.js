@@ -1,7 +1,7 @@
 # Допуск работы по наблюдению очереди
 
 В каталоге `fixtures` находятся два исходника и шесть сценариев из
-`nova-alula/examples/admission` на `8bfa711a1b5209790a97c1280528d6601c2b846f`
+`nova-alula/examples/admission` на `674e907c3923e6b4d1fd387d31b3cd33d48ca5dc`
 (лицензия [MIT](LICENSE-MIT)). Деревья `choose.json` и `flags.json` получены
 командой `alula compile` 0.35.0 непосредственно из этих исходников.
 Корпус находится за пределами распространяемого пакета.
