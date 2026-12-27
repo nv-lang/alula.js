@@ -12,10 +12,12 @@ const root=fileURLToPath(new URL('../',import.meta.url))
 const npm=process.env.npm_execpath
 assert.ok(npm && basename(npm)==='npm-cli.js','Run npm run verify:package')
 const env={...process.env}
-assert.ok(env.ALULA_CLI,'ALULA_CLI is required for package verification')
-env.ALULA_CLI=realpathSync(resolve(env.ALULA_CLI))
-const installedTests=44
-const sample=['describe.test.mjs','package.test.mjs','contract.test.mjs','session-data-contract.test.mjs','contract-context.test.mjs','native-session']
+for (const key of ['ALULA_CLI','ALULA_CLI_035']) {
+  assert.ok(env[key],key+' is required for package verification')
+  env[key]=realpathSync(resolve(env[key]))
+}
+const installedTests=54
+const sample=['describe.test.mjs','package.test.mjs','contract.test.mjs','session-data-contract.test.mjs','contract-context.test.mjs','admission','native-session']
 const space=mkdtempSync(join(tmpdir(),'alula installed '))
 const app=join(space,'consumer')
 function node(cwd,args) {
@@ -54,6 +56,8 @@ try {
       assert.throws(()=>import.meta.resolve(name),{code:'ERR_PACKAGE_PATH_NOT_EXPORTED'})
   `])
   cpSync(join(root,'fixtures'),join(app,'fixtures'),{recursive:true})
+  const contract=join('scripts','admission-interface.mjs')
+  cpSync(join(root,contract),join(app,contract))
   for (const suite of sample)
     cpSync(join(root,'test',suite),join(app,'test',suite),{recursive:true})
   const report=node(app,['--test','--test-reporter=tap']).split(/\r?\n/)

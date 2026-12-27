@@ -1,2 +1,3 @@
 fixtures/kanban/task.json -text
 fixtures/move/move.json -text
+test/admission/fixtures/* -text

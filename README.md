@@ -3,7 +3,9 @@
 A browser and Node.js interpreter for compiled Alula machine/2 JSON.
 The named decision profile runs ordered enum rules for interactive applications.
 The session profile handles local signals and state transitions.
-The reference is nova-alula 0.34.1. Reject unsupported constructs explicitly.
+The named decision profile accepts the checked enum-only subset of
+nova-alula 0.34 and 0.35. The typed loader and local signal sessions keep
+their 0.34 contract. Unsupported constructs fail at load time.
 No DOM, network, source evaluation or implicit host actions in the interpreter.
 
 The root entry point exports `loadDecision`, `load` and `start`. Keep the
@@ -24,6 +26,41 @@ histories of Move and 16 string inputs. Before each signal JS restores a JSON
 checkpoint and the native test runner restarts its own instance. Both
 implementations check state, pending data and the answer against the same
 fixture rules. Each checkpoint format stays local to its implementation.
+
+## Native Admission gate
+
+To include all native tests set `ALULA_CLI` to 0.34.1 and
+`ALULA_CLI_035` to 0.35.0 before running `node --test`.
+For the strict cross-project gate use a checkout of nova-alula
+`674e907c3923e6b4d1fd387d31b3cd33d48ca5dc` or its source archive.
+
+```sh
+ALULA_SRC=/path/to/nova-alula ALULA_CLI=/path/to/alula-0.35.0 \
+  node scripts/verify-admission.mjs
+```
+
+The gate compares all eight source files, runs both compiles and six
+native scenarios, checks the JS decisions and emits one JSON line.
+Missing inputs, a different corpus, a skipped test or a mismatched result
+fail the gate. It consumes a single queue snapshot for each call.
+See [Admission and profile boundaries](test/admission/README.md).
+
+## Verify the installed package
+
+Use Node 24 and npm with both native CLIs available. This runs two offline
+builds and compares their bytes, installs the tarball into a fresh consumer,
+checks all three public entry points and rejects private imports. The 35
+consumer checks cover decisions, contracts, 0.34 signal sessions, native
+restarts and the 0.35 Admission corpus. Missing CLIs and skipped tests fail
+the check. The package stays local.
+
+```sh
+ALULA_CLI=/path/to/alula-0.34.1 ALULA_CLI_035=/path/to/alula-0.35.0 \
+  npm run verify:package
+```
+
+The fixtures and verification scripts live in the repository and are
+excluded from the package. The final JSON line includes its SHA-256.
 
 ## Inspect the application interface
 
