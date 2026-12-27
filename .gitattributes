@@ -1,2 +1,6 @@
 fixtures/kanban/task.json -text
 fixtures/move/move.json -text
+test/admission/fixtures/* -text
+test/admission/fixtures-036/* -text
+test/kanban036/* text eol=lf
+test/native-session/fixtures/036/* text eol=lf

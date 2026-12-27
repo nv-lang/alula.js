@@ -17,7 +17,12 @@ function compile(machine, named) {
   const versionKeys = Object.hasOwn(machine, 'alula_version') ? ['alula_version'] : []
   exact(machine, ['kind',...versionKeys,'machine','revision','title','types','input',
     'data','parties','initial','states','ends'], 'root')
-  requireShape(machine.kind === 'machine' && (!versionKeys.length || machine.alula_version === '0.34'), 'kind and version')
+  // 0.36 preserves the enum-only fork representation. The typed and named
+  // loaders still enforce their respective input shapes.
+  const supported = !versionKeys.length || machine.alula_version === '0.34' ||
+    machine.alula_version === '0.36' ||
+    (named && machine.alula_version === '0.35')
+  requireShape(machine.kind === 'machine' && supported, 'kind and version')
   text(machine.machine, 'machine')
   requireShape(Number.isSafeInteger(machine.revision) && machine.revision >= 1 &&
     typeof machine.title === 'string', 'revision and title')
@@ -25,7 +30,8 @@ function compile(machine, named) {
   requireShape(!machine.parties.length, 'no parties')
 
   const types = readTypes(machine.types)
-  const fields = readInput(machine, types, named)
+  const schemaInput = readInput(machine, types, named)
+  const {fields} = schemaInput
 
   exact(machine.ends, ['result','rows'], 'ends')
   const result = machine.ends.result
@@ -63,11 +69,14 @@ function compile(machine, named) {
       (!last || row.else === true), 'fork row ' + row.n)
     reached.add(row.to)
     if (last) return {test: () => true, name: answers.get(row.to), n: row.n, to: row.to}
-    const [test, used] = condition(row.cond, fields, types)
+    const [test, used] = condition(row.cond, schemaInput, types)
     for (const key of used) reads.add(key)
     return {test, name: answers.get(row.to), n: row.n, to: row.to}
   })
   // Чтения состояния выводятся из условий: объявленные должны совпадать.
+  for (const key of fields.keys()) {
+    requireShape(schemaInput.data.has(key) || schemaInput.directReads.has(key), 'unbound input field ' + key)
+  }
   requireShape(fork.reads.length === reads.size && new Set(fork.reads).size === reads.size &&
     fork.reads.every(key => reads.has(key)),
     'initial reads')

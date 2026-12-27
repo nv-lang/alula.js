@@ -102,3 +102,10 @@ each one by a separate case.
 - The checks 1 (a new object on every call), 2 (the tree is read at `load`), 5 and 10 are read from
   the README and the prototype, not from a written contract.
 - Node 24. The reference is stored offline; the tests compare the data with it, they do not run Nova.
+
+## Alula 0.36
+
+With `ALULA_CLI_036` set, `node --test test/kanban036/kanban.test.mjs`
+compiles direct, mirrored and mixed inputs and checks the same twelve
+Kanban transitions for each representation. See the Admission and native
+session suites for decisions, signals and restart coverage.
