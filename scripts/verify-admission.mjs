@@ -9,13 +9,19 @@ import {loadDecision} from 'alula'
 import {assertContract} from 'alula/contract'
 import {admissionInterface} from './admission-interface.mjs'
 
+const versions = new Map([
+  ['0.35',{key:'ALULA_CLI_035',fixtures:'fixtures',pin:'674e907c3923e6b4d1fd387d31b3cd33d48ca5dc'}],
+  ['0.36',{key:'ALULA_CLI_036',fixtures:'fixtures-036',pin:'560bbda788fb83b43077462df64933ec68c89075'}]
+])
+const [version='0.36',...extraArgs] = process.argv.slice(2)
+assert.ok(!extraArgs.length && versions.has(version), 'Expected an optional version: 0.35 or 0.36')
+const {key,fixtures,pin} = versions.get(version)
 const source = process.env.ALULA_SRC
-const cli = process.env.ALULA_CLI
-assert.ok(source && cli, 'ALULA_SRC and ALULA_CLI are required')
+const cli = process.env[key]
+assert.ok(source && cli, 'ALULA_SRC and '+key+' are required')
 const here = fileURLToPath(new URL('../test/admission/',import.meta.url))
-const pin = '674e907c3923e6b4d1fd387d31b3cd33d48ca5dc'
 const example = join(resolve(source),'examples','admission')
-const data = join(here,'fixtures')
+const data = join(here,fixtures)
 const inputs = dir=>readdirSync(dir).filter(n=>/\.alula\.(md|test\.json)$/.test(n)).sort()
 const files = inputs(data)
 assert.equal(files.length,8)
@@ -26,13 +32,13 @@ for (const name of files) {
 }
 
 const run = spawnSync(process.execPath,['--test','--test-reporter=tap',join(here,'admission.test.mjs')],{
-  env:{...process.env,ALULA_CLI_035:cli},encoding:'utf8',timeout:90000,maxBuffer:2**20
+  env:{...process.env,ALULA_CLI_035:'',ALULA_CLI_036:'',[key]:resolve(cli)},encoding:'utf8',timeout:90000,maxBuffer:2**20
 })
 assert.equal(run.status,0,run.error?.message ?? (run.stderr+run.stdout).slice(-2500))
 const report = run.stdout.replaceAll('\r','')
 for (const expected of ['tests 6','pass 6','skipped 0','fail 0','cancelled 0','todo 0'])
   assert.ok(report.split('\n').includes('# '+expected),'Incomplete Admission check: '+expected)
-const decide = assertContract(loadDecision(JSON.parse(readFileSync(join(data,'choose.json')))),admissionInterface())
+const decide = assertContract(loadDecision(JSON.parse(readFileSync(join(data,'choose.json')))),admissionInterface(version))
 const {profile,machine,revision,alula_version} = decide.describe()
 const decisions = ['Empty','Waiting'].flatMap(backlog=>['Available','Full'].map(capacity=>{
   const {row,end,result} = decide.explain({backlog,capacity})

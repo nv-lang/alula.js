@@ -7,10 +7,10 @@ import {assertContract} from 'alula/contract'
 import {admissionInterface} from '../../scripts/admission-interface.mjs'
 
 const file=name=>JSON.parse(readFileSync(new URL(name,import.meta.url)))
-const tree=()=>file('./fixtures/choose.json')
+const tree=()=>file('./fixtures-036/choose.json')
 const facts=Object.freeze({backlog:'Empty',capacity:'Full'})
 
-test('the 0.35 host contract is exact before any attempt to reserve',()=>{
+test('the 0.36 host contract is exact before any attempt to reserve',()=>{
   const decide=loadDecision(tree())
   assert.equal(assertContract(decide,admissionInterface()),decide)
   let dispatches=0
@@ -20,7 +20,7 @@ test('the 0.35 host contract is exact before any attempt to reserve',()=>{
     return handler(facts)
   }
   for (const change of [
-    m=>m.alula_version='0.34',m=>m.alula_version=null,m=>delete m.alula_version,
+    m=>m.alula_version='0.35',m=>m.alula_version=null,m=>delete m.alula_version,
     m=>m.profile=sessionProfile,m=>m.machine='SplitAdmission',m=>m.revision++,
     m=>m.input.fields[0].type='Backlog',m=>m.input.fields[0].optional=true,
     m=>m.input.fields.pop(),m=>m.types.variants[0].cases.push({name:'Later'}),
@@ -60,7 +60,7 @@ test('identical descriptions can make different choices on the same complete fac
   assert.equal(other(facts).name,'Defer')
 })
 
-test('accepting a 0.35 decision cannot change the tree attached to a 0.34 checkpoint',()=>{
+test('accepting a 0.36 decision cannot change the tree attached to a 0.34 checkpoint',()=>{
   const move=file('../../fixtures/move/move.json')
   const factory=loadSession(move)
   const a=factory.create()
