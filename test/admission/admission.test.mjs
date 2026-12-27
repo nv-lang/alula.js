@@ -124,7 +124,8 @@ test('supported versions preserve the strict loader profiles',()=>{
         {$variant:'Plan',name:'Reserve'})
       assert.throws(()=>typed({backlog:'Waiting',capacity:'Available'}),TypeError)
     }
-    assert.throws(()=>loadSession({...move,alula_version:version}),TypeError)
+    if (version==='0.35') assert.throws(()=>loadSession({...move,alula_version:version}),TypeError)
+    else assert.equal(loadSession({...move,alula_version:version}).describe().alula_version,version)
     for (const invalidVersion of ['0.33','0.35.0','0.36.0','0.37','1','',0.35,null,false,undefined])
       assert.throws(()=>loadDecision({...read('choose'),alula_version:invalidVersion}),TypeError)
     for (const mutate of [

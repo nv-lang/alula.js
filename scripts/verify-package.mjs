@@ -12,12 +12,12 @@ const root=fileURLToPath(new URL('../',import.meta.url))
 const npm=process.env.npm_execpath
 assert.ok(npm && basename(npm)==='npm-cli.js','Run npm run verify:package')
 const env={...process.env}
-for (const key of ['ALULA_CLI','ALULA_CLI_035']) {
+for (const key of ['ALULA_CLI','ALULA_CLI_035','ALULA_CLI_036']) {
   assert.ok(env[key],key+' is required for package verification')
   env[key]=realpathSync(resolve(env[key]))
 }
-const installedTests=54
-const sample=['describe.test.mjs','package.test.mjs','contract.test.mjs','session-data-contract.test.mjs','contract-context.test.mjs','admission','native-session']
+const installedTests=68
+const sample=['describe.test.mjs','package.test.mjs','contract.test.mjs','session-data-contract.test.mjs','contract-context.test.mjs','admission','native-session','session036.test.mjs','kanban036','data/nova-reference.json']
 const space=mkdtempSync(join(tmpdir(),'alula installed '))
 const app=join(space,'consumer')
 function node(cwd,args) {

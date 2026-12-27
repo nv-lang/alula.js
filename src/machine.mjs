@@ -30,7 +30,8 @@ function compile(machine, named) {
   requireShape(!machine.parties.length, 'no parties')
 
   const types = readTypes(machine.types)
-  const fields = readInput(machine, types, named)
+  const schemaInput = readInput(machine, types, named)
+  const {fields} = schemaInput
 
   exact(machine.ends, ['result','rows'], 'ends')
   const result = machine.ends.result
@@ -68,11 +69,14 @@ function compile(machine, named) {
       (!last || row.else === true), 'fork row ' + row.n)
     reached.add(row.to)
     if (last) return {test: () => true, name: answers.get(row.to), n: row.n, to: row.to}
-    const [test, used] = condition(row.cond, fields, types)
+    const [test, used] = condition(row.cond, schemaInput, types)
     for (const key of used) reads.add(key)
     return {test, name: answers.get(row.to), n: row.n, to: row.to}
   })
   // Чтения состояния выводятся из условий: объявленные должны совпадать.
+  for (const key of fields.keys()) {
+    requireShape(schemaInput.data.has(key) || schemaInput.directReads.has(key), 'unbound input field ' + key)
+  }
   requireShape(fork.reads.length === reads.size && new Set(fork.reads).size === reads.size &&
     fork.reads.every(key => reads.has(key)),
     'initial reads')

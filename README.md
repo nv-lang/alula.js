@@ -3,9 +3,20 @@
 A browser and Node.js interpreter for compiled Alula machine/2 JSON.
 The named decision profile runs ordered enum rules for interactive applications.
 The session profile handles local signals and state transitions.
-The named decision profile accepts the checked enum-only subset of
-nova-alula 0.34 and 0.35. The typed loader and local signal sessions keep
-their 0.34 contract. Unsupported constructs fail at load time.
+Supported machine/2 versions by entry point
+
+| Entry point | Versions |
+| --- | --- |
+| Typed Kanban `load` and `start` | 0.34, 0.36 |
+| Named decisions `loadDecision` | 0.34, 0.35, 0.36 |
+| Local signals `loadSession` | 0.34, 0.36 |
+
+These are restricted profiles. Unsupported constructs fail at load time.
+For named decisions and sessions, `describe()` reports the tree version.
+Use that exact version in `assertContract`. To resume a checkpoint, retain
+the original tree. Recompile sources with the new CLI and start a fresh
+session when changing versions. Editing a version header alone cannot
+migrate source syntax or preserve checkpoint identity.
 No DOM, network, source evaluation or implicit host actions in the interpreter.
 
 The root entry point exports `loadDecision`, `load` and `start`. Keep the
@@ -13,54 +24,29 @@ last two for the typed Kanban profile. For a local install, run `npm pack`
 then install the resulting archive in the consumer. No publication is needed.
 For native browser modules, serve the contents of `src/` together and
 import the relative modules `./index.mjs`, `./session.mjs` and `./contract.mjs` as needed.
-With Node 24 and `ALULA_CLI` set to the Alula 0.34.1 executable, run
-`npm run verify:package` from the source checkout. It compares two tarballs,
-installs the package offline in a fresh directory and runs the contract,
-description and session tests through the public exports. The final JSON
-reports the archive digest, total tests and skipped tests.
+## Verification
 
-Run `node --test` with Node 24. Set `ALULA_CLI` to the Alula 0.34.1
-executable to include the native comparisons. For the restart matrix alone,
-run `node --test test/restart-matrix.test.mjs`. It checks all 243 five-signal
-histories of Move and 16 string inputs. Before each signal JS restores a JSON
-checkpoint and the native test runner restarts its own instance. Both
-implementations check state, pending data and the answer against the same
-fixture rules. Each checkpoint format stays local to its implementation.
-
-## Native Admission gate
-
-To include all native tests set `ALULA_CLI` to 0.34.1 and
-`ALULA_CLI_035` to 0.35.0 before running `node --test`.
-For the strict cross-project gate use a checkout of nova-alula
-`674e907c3923e6b4d1fd387d31b3cd33d48ca5dc` or its source archive.
+Use Node 24 and npm. Set all three executables for the native comparisons.
 
 ```sh
-ALULA_SRC=/path/to/nova-alula ALULA_CLI=/path/to/alula-0.35.0 \
-  node scripts/verify-admission.mjs
+export ALULA_CLI=/path/to/alula-0.34.1
+export ALULA_CLI_035=/path/to/alula-0.35.0
+export ALULA_CLI_036=/path/to/alula-0.36.0
+node --test
+npm run verify:package
 ```
 
-The gate compares all eight source files, runs both compiles and six
-native scenarios, checks the JS decisions and emits one JSON line.
-Missing inputs, a different corpus, a skipped test or a mismatched result
-fail the gate. It consumes a single queue snapshot for each call.
-See [Admission and profile boundaries](test/admission/README.md).
+The package check compares two offline builds and tests the installed
+archive through its public exports. Missing executables and skipped
+tests fail the package check.
 
-## Verify the installed package
-
-Use Node 24 and npm with both native CLIs available. This runs two offline
-builds and compares their bytes, installs the tarball into a fresh consumer,
-checks all three public entry points and rejects private imports. The 35
-consumer checks cover decisions, contracts, 0.34 signal sessions, native
-restarts and the 0.35 Admission corpus. Missing CLIs and skipped tests fail
-the check. The package stays local.
+For the strict Admission checks, point each run at its matching native
+source tree. The 0.36 reference is commit `560bbda`.
 
 ```sh
-ALULA_CLI=/path/to/alula-0.34.1 ALULA_CLI_035=/path/to/alula-0.35.0 \
-  npm run verify:package
+ALULA_SRC=/path/to/source-036 node scripts/verify-admission.mjs
+ALULA_SRC=/path/to/source-035 node scripts/verify-admission.mjs 0.35
 ```
-
-The fixtures and verification scripts live in the repository and are
-excluded from the package. The final JSON line includes its SHA-256.
 
 ## Inspect the application interface
 
@@ -158,7 +144,7 @@ side effect only once per completed operation.
 | `checkpoint` | Supply state, string data and the canonical text of the compiled tree | Persist the full record with its profile, including the tree text |
 | `resume` | Check tree and state compatibility and derive the terminal answer from data | Supply a trusted record, validate its origin and control concurrent writes |
 
-The 0.34 subset includes free_input and human signal rows, globally unique
+The 0.34 and 0.36 session subset includes free_input and human signal rows, globally unique
 signal names, zero or one string field, string assignment and unconditional
 string answers. The host owns transport, request identity, timers, human
 interaction, history, deduplication and persistence. Only checkpoints
@@ -200,6 +186,9 @@ decide(input) // {$variant: 'Decision', name: 'InProgress'}
 | [Explanation](docs/explain.ru.md) | Return the first matched row and its typed end value | Keep the tree revision with the explanation |
 | Quorum | Select a verdict from counts encoded as enum cases | Validate role identity, deduplicate votes and commit effects |
 
-Each field must be mirrored in data. The existing condition and terminal
+Through 0.35 each field must be mirrored in data. In 0.36 a fork
+condition may also compare an enum input directly, for example
+`input.phase`. A table can mix both forms. Each field needs a mirror or
+a direct read. Only reads of data mirrors belong in the fork's reads list. The existing condition and terminal
 restrictions still apply. The result enum must be distinct from input types.
 The original `load` and `start` contract remains available for typed Kanban input.
