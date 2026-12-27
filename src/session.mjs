@@ -145,7 +145,9 @@ function compile(tree) {
   const version = Object.hasOwn(tree, 'alula_version')
   exact(tree, ['kind',...(version ? ['alula_version'] : []),'machine','revision','title',
     'data','parties','initial','states','ends'], 'root')
-  requireShape(tree.kind === 'machine' && (!version || tree.alula_version === '0.34'), 'kind and version')
+  // 0.36 emits the same tree shape for the supported session subset.
+  requireShape(tree.kind === 'machine' && (!version ||
+    tree.alula_version === '0.34' || tree.alula_version === '0.36'), 'kind and version')
   text(tree.machine, 'machine')
   requireShape(Number.isSafeInteger(tree.revision) && tree.revision > 0 &&
     typeof tree.title === 'string', 'revision and title')
