@@ -20,6 +20,10 @@ const corpora = [
   {version:'0.36',dir:join(fixtures,'../fixtures-036'),cli:process.env.ALULA_CLI_036,hashes:{
     choose:'6de8b9c01d15bf6c397e41c50e22e755ae3afd2abef5d0fe465c7e01866af731',
     flags:'92e04f0478dfa56e342e224b0f57dbc721b991387159277086d569e3555ac2eb'
+  }},
+  {version:'0.37',dir:join(fixtures,'../fixtures-037'),cli:process.env.ALULA_CLI_037,hashes:{
+    choose:'ace537a8c0c3253b1cde3e95ce780aa69e9ccb2a2831fed7e617a2bc26df4e6b',
+    flags:'cffbcef06f78ac5b6d61ff2185c2e34ba9a790b637724a3e1a38c4c7514980cf'
   }}
 ].map(corpus=>{
   const read = name => JSON.parse(readFileSync(join(corpus.dir,name+'.json')))
@@ -33,7 +37,7 @@ const cases = [
   ['waiting-available','Waiting','Available',3,'TryReserve','Reserve']
 ]
 
-test('the 0.35 and 0.36 compiler artifacts and six original Admission scenarios are pinned',()=>{
+test('the 0.35, 0.36 and 0.37 compiler artifacts and six original Admission scenarios are pinned',()=>{
   for (const {version,dir,hashes} of corpora) {
     for (const [file,hash] of Object.entries(hashes)) {
       const bytes = readFileSync(join(dir,file+'.json'))
@@ -126,7 +130,7 @@ test('supported versions preserve the strict loader profiles',()=>{
     }
     if (version==='0.35') assert.throws(()=>loadSession({...move,alula_version:version}),TypeError)
     else assert.equal(loadSession({...move,alula_version:version}).describe().alula_version,version)
-    for (const invalidVersion of ['0.33','0.35.0','0.36.0','0.37','1','',0.35,null,false,undefined])
+    for (const invalidVersion of ['0.33','0.35.0','0.36.0','0.37.0','0.38','1','',0.35,null,false,undefined])
       assert.throws(()=>loadDecision({...read('choose'),alula_version:invalidVersion}),TypeError)
     for (const mutate of [
       x=>x.types.variants[0].values=[['Empty','empty']],

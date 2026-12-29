@@ -424,6 +424,8 @@ function compareNative(variable, version, trees) {
 const trees034 = Object.fromEntries(Object.entries(machines).map(([name, machine]) => [name, machine.compiled]))
 const trees036 = Object.fromEntries(Object.keys(machines).map(name =>
   [name, read(join(here, 'fixtures/036', name.toLowerCase() + '.json'))]))
+const trees037 = Object.fromEntries(Object.keys(machines).map(name =>
+  [name, read(join(here, 'fixtures/037', name.toLowerCase() + '.json'))]))
 
 if (import.meta.main) {
   checkJavaScript()
@@ -432,4 +434,8 @@ if (import.meta.main) {
 
 export function compareNative036() {
   compareNative('ALULA_CLI_036', '0.36.0', trees036)
+}
+
+export function compareNative037() {
+  compareNative('ALULA_CLI_037', '0.37.0', trees037)
 }

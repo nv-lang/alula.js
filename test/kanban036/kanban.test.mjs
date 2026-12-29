@@ -52,7 +52,7 @@ test('direct access is confined to 0.36 input fields and cannot spoof state read
     t => { t.data = [{...mirrored.data[0],name:'absent'}] },
     t => { t.data = mirrored.data; t.alula_version = '0.34' },
     t => { t.data = mirrored.data; t.alula_version = '0.35' },
-    t => { t.alula_version = '0.37' }
+    t => { t.alula_version = '0.38' }
   ]) {
     const t = structuredClone(direct)
     mutate(t, t.states[0].rows[0].cond.left.left)

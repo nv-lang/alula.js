@@ -2,6 +2,7 @@
 
 Каталог `fixtures-036` содержит два исходника и шесть сценариев из
 `nova-alula/examples/admission` на `560bbda788fb83b43077462df64933ec68c89075`.
+Каталог `fixtures-037` содержит корпус 0.37 на `38d3e76ebbc2cb470feb66b77a9556d667d07d7f`.
 В `fixtures` хранится корпус 0.35 на `674e907c3923e6b4d1fd387d31b3cd33d48ca5dc`.
 Оба корпуса распространяются по лицензии [MIT](LICENSE-MIT).
 Деревья `choose.json` и `flags.json` получены командой `alula compile`
@@ -24,10 +25,12 @@
 Для проверки нужны Node 24 и исполняемые файлы соответствующих выпусков.
 
 ```sh
-ALULA_CLI_035=/path/to/alula-0.35.0 ALULA_CLI_036=/path/to/alula-0.36.0 \
+ALULA_CLI_035=/path/to/alula-0.35.0 ALULA_CLI_036=/path/to/alula-0.36.0 ALULA_CLI_037=/path/to/alula-0.37.0 \
   node --test test/admission/admission.test.mjs test/admission/contract.test.mjs
-ALULA_SRC=/path/to/release-036-tree ALULA_CLI_036=/path/to/alula-0.36.0 \
+ALULA_SRC=/path/to/release-037-tree ALULA_CLI_037=/path/to/alula-0.37.0 \
   node scripts/verify-admission.mjs
+ALULA_SRC=/path/to/release-036-tree ALULA_CLI_036=/path/to/alula-0.36.0 \
+  node scripts/verify-admission.mjs 0.36
 ALULA_SRC=/path/to/release-035-tree ALULA_CLI_035=/path/to/alula-0.35.0 \
   node scripts/verify-admission.mjs 0.35
 ```

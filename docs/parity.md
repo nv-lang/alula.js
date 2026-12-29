@@ -109,3 +109,12 @@ With `ALULA_CLI_036` set, `node --test test/kanban036/kanban.test.mjs`
 compiles direct, mirrored and mixed inputs and checks the same twelve
 Kanban transitions for each representation. See the Admission and native
 session suites for decisions, signals and restart coverage.
+
+## Alula 0.37
+
+With `ALULA_CLI_037` set, `node --test test/kanban037/kanban.test.mjs`,
+`test/session037.test.mjs` and the Admission suite repeat the same checks
+against the v0.37.0 compiler. Its trees equal the 0.36 trees except for
+`alula_version`. The version is kept as compiled: a 0.37 tree is refused by
+a contract or a checkpoint of 0.36 and the other way round
+(`test/version-matrix.test.mjs`).

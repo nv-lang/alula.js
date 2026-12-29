@@ -1,4 +1,4 @@
-# Сверка сессий Alula.js с нативной Алулой 0.34.1 и 0.36.0
+# Сверка сессий Alula.js с нативной Алулой 0.34.1, 0.36.0 и 0.37.0
 
 Семь сценариев задают поведение двух машин вручную. Они содержат 45 шагов, включая 36 сигналов. Один набор ожиданий используется для публичного API `alula/session` и для нативного испытателя. Проверка списка файлов ловит исчезновение сценария.
 
@@ -9,7 +9,8 @@
 ```sh
 ALULA_CLI=/path/to/alula-0.34.1 \
 ALULA_CLI_036=/path/to/alula-0.36.0 \
-node --test test/native-session/native-session.test.mjs test/session036.test.mjs
+ALULA_CLI_037=/path/to/alula-0.37.0 \
+node --test test/native-session/native-session.test.mjs test/session036.test.mjs test/session037.test.mjs
 ```
 
 Пакет разрешает импорт собственного `alula/session` через `package.json` и `exports`. Установка зависимостей не требуется. Проверка установки из npm-архива выполняется отдельно. Для прогона из архива задайте пустой каталог `RUN` и каталог временных файлов `TMPDIR`.
@@ -18,6 +19,7 @@ node --test test/native-session/native-session.test.mjs test/session036.test.mjs
 git archive HEAD | tar -x -C "$RUN"
 cd "$RUN"
 ALULA_CLI_036=/path/to/alula-0.36.0 TMPDIR="$TMPDIR" node --test test/session036.test.mjs
+ALULA_CLI_037=/path/to/alula-0.37.0 TMPDIR="$TMPDIR" node --test test/session037.test.mjs
 ```
 
 Файл нативной сверки содержит четыре проверки JS для поддерживаемых деревьев и восемь нативных проверок 0.34.1. Без `ALULA_CLI` нативные проверки 0.34.1 пропускаются. В `test/session036.test.mjs` есть восемь нативных проверок 0.36.0, которые пропускаются без `ALULA_CLI_036`. Переменную `ALULA_CLI_035` использует [набор Admission](../admission/README.md) для профиля решений 0.35. Явно заданный неверный путь, сбой запуска или другая версия CLI приводят к ошибке. Нативные проверки работают в каталоге с пробелом в имени внутри `TMPDIR`, тест удаляет его после прогона. Для отдельного теста перед именем файла можно задать `--test-name-pattern`.
