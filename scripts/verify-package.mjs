@@ -55,8 +55,8 @@ try {
       assert.throws(()=>import.meta.resolve(name),{code:'ERR_PACKAGE_PATH_NOT_EXPORTED'})
   `])
   cpSync(join(root,'fixtures'),join(app,'fixtures'),{recursive:true})
-  const contract=join('scripts','admission-interface.mjs')
-  cpSync(join(root,contract),join(app,contract))
+  for (const helper of ['admission-interface.mjs','kanban-profile.mjs'])
+    cpSync(join(root,'scripts',helper),join(app,'scripts',helper))
   // The data-only unit suite imports private shape helpers. All public
   // suites must run from the isolated installation, including legacy tests.
   cpSync(join(root,'test'),join(app,'test'),{
