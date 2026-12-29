@@ -60,7 +60,7 @@ test('0.36 Move checkpoints resume only against the same tree', () => {
 
 test('0.36 retains the strict session tree and input boundaries', () => {
   const tree = read('move')
-  for (const version of ['0.33', '0.35', '0.36.0', '0.38', 0.36, null]) {
+  for (const version of ['0.33', '0.35', '0.36.0', '0.39', 0.36, null]) {
     assert.throws(() => loadSession({...tree, alula_version: version}), TypeError)
   }
   for (const mutate of [

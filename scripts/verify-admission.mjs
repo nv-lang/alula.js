@@ -12,10 +12,11 @@ import {admissionInterface} from './admission-interface.mjs'
 const versions = new Map([
   ['0.35',{key:'ALULA_CLI_035',fixtures:'fixtures',pin:'674e907c3923e6b4d1fd387d31b3cd33d48ca5dc'}],
   ['0.36',{key:'ALULA_CLI_036',fixtures:'fixtures-036',pin:'560bbda788fb83b43077462df64933ec68c89075'}],
-  ['0.37',{key:'ALULA_CLI_037',fixtures:'fixtures-037',pin:'38d3e76ebbc2cb470feb66b77a9556d667d07d7f'}]
+  ['0.37',{key:'ALULA_CLI_037',fixtures:'fixtures-037',pin:'8ad4c72a7f687ff20f3e2cd907c7323e3bee72b1'}],
+  ['0.38',{key:'ALULA_CLI_038',fixtures:'fixtures-038',pin:'9703ea14dfbb83dc0fd0f60e7299526c2be0929c'}]
 ])
-const [version='0.37',...extraArgs] = process.argv.slice(2)
-assert.ok(!extraArgs.length && versions.has(version), 'Expected an optional version: 0.35, 0.36 or 0.37')
+const [version='0.36',...extraArgs] = process.argv.slice(2)
+assert.ok(!extraArgs.length && versions.has(version), 'Expected an optional version: 0.35, 0.36, 0.37 or 0.38')
 const {key,fixtures,pin} = versions.get(version)
 const source = process.env.ALULA_SRC
 const cli = process.env[key]
@@ -33,7 +34,7 @@ for (const name of files) {
 }
 
 const run = spawnSync(process.execPath,['--test','--test-reporter=tap',join(here,'admission.test.mjs')],{
-  env:{...process.env,ALULA_CLI_035:'',ALULA_CLI_036:'',ALULA_CLI_037:'',[key]:resolve(cli)},encoding:'utf8',timeout:90000,maxBuffer:2**20
+  env:{...process.env,ALULA_CLI_035:'',ALULA_CLI_036:'',ALULA_CLI_037:'',ALULA_CLI_038:'',[key]:resolve(cli)},encoding:'utf8',timeout:90000,maxBuffer:2**20
 })
 assert.equal(run.status,0,run.error?.message ?? (run.stderr+run.stdout).slice(-2500))
 const report = run.stdout.replaceAll('\r','')

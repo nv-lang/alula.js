@@ -12,12 +12,11 @@ const root=fileURLToPath(new URL('../',import.meta.url))
 const npm=process.env.npm_execpath
 assert.ok(npm && basename(npm)==='npm-cli.js','Run npm run verify:package')
 const env={...process.env}
-for (const key of ['ALULA_CLI','ALULA_CLI_035','ALULA_CLI_036','ALULA_CLI_037']) {
+for (const key of ['ALULA_CLI','ALULA_CLI_035','ALULA_CLI_036','ALULA_CLI_037','ALULA_CLI_038']) {
   assert.ok(env[key],key+' is required for package verification')
   env[key]=realpathSync(resolve(env[key]))
 }
-const installedTests=89
-const sample=['describe.test.mjs','package.test.mjs','contract.test.mjs','session-data-contract.test.mjs','contract-context.test.mjs','admission','native-session','session036.test.mjs','session037.test.mjs','kanban036','kanban037','version-matrix.test.mjs','data/nova-reference.json']
+const installedTests=162
 const space=mkdtempSync(join(tmpdir(),'alula installed '))
 const app=join(space,'consumer')
 function node(cwd,args) {
@@ -58,8 +57,11 @@ try {
   cpSync(join(root,'fixtures'),join(app,'fixtures'),{recursive:true})
   const contract=join('scripts','admission-interface.mjs')
   cpSync(join(root,contract),join(app,contract))
-  for (const suite of sample)
-    cpSync(join(root,'test',suite),join(app,'test',suite),{recursive:true})
+  // The data-only unit suite imports private shape helpers. All public
+  // suites must run from the isolated installation, including legacy tests.
+  cpSync(join(root,'test'),join(app,'test'),{
+    recursive:true,filter:path=>path!==join(root,'test','data-only.test.mjs')
+  })
   const report=node(app,['--test','--test-reporter=tap']).split(/\r?\n/)
   for (const line of ['tests '+installedTests,'pass '+installedTests,'fail 0','cancelled 0','skipped 0','todo 0'])
     assert.ok(report.includes('# '+line),'Incomplete installed suite: '+line+'\n'+report.slice(-9).join('\n'))

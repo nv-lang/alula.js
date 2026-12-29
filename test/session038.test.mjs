@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {assertContract} from 'alula/contract'
 import {loadSession} from 'alula/session'
+import {compareNative038} from './native-session/native-session.test.mjs'
 
 const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url)))
 const tree = (folder, name) => read(folder === ''
@@ -31,7 +32,7 @@ test('0.38 exposes Note metadata for UI and distinguishes an empty answer from a
     ends: {result: 'str'}
   }
   assert.equal(assertContract(factory, contract), factory)
-  for (const other of ['0.34', '0.36', '0.39']) {
+  for (const other of ['0.34', '0.36', '0.37', '0.39']) {
     assert.throws(() => assertContract(factory, {...contract, alula_version: other}), TypeError)
   }
   assert.equal(factory.describe().alula_version, '0.38')
@@ -59,9 +60,9 @@ test('0.38 Move checkpoints resume only against the same tree', () => {
   assert.throws(() => loadSession(edited).resume(saved), TypeError)
 })
 
-// A checkpoint carries its whole tree. The trees of 0.34 and 0.36 are the same machines
+// A checkpoint carries its whole tree. The trees of 0.34, 0.36 and 0.37 are the same machines
 // compiled by an older CLI: neither side of a checkpoint resumes against the other.
-test('0.38 checkpoints stay apart from 0.34 and 0.36 on both sides', () => {
+test('0.38 checkpoints stay apart from 0.34, 0.36 and 0.37 on both sides', () => {
   for (const name of ['move', 'note']) {
     const current = loadSession(tree('038', name))
     const point = session => {
@@ -73,7 +74,7 @@ test('0.38 checkpoints stay apart from 0.34 and 0.36 on both sides', () => {
     const mine = point(current)
     const field = name === 'move' ? 'confirm' : 'send'
     assert.doesNotThrow(() => loadSession(tree('038', name)).resume(structuredClone(mine)).feed(field))
-    for (const folder of ['', '036']) {
+    for (const folder of ['', '036', '037']) {
       const older = tree(folder, name)
       assert.notEqual(older.alula_version, '0.38')
       const foreign = point(loadSession(older))
@@ -86,7 +87,7 @@ test('0.38 checkpoints stay apart from 0.34 and 0.36 on both sides', () => {
   }
 })
 
-test('0.39 is refused: the session accepts exactly 0.38 and keeps the strict tree and input boundaries', () => {
+test('0.38 sessions reject 0.39 and malformed trees and inputs', () => {
   const move = tree('038', 'move')
   // 0.37 is supported by the shared branch; 0.39 is the next version, refused here.
   for (const version of ['0.33', '0.35', '0.39', '0.38.0', 0.38, null]) {
@@ -116,3 +117,5 @@ test('0.39 is refused: the session accepts exactly 0.38 and keeps the strict tre
     assert.deepEqual(run.snapshot(), before)
   }
 })
+
+compareNative038()

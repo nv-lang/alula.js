@@ -13,18 +13,22 @@ const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'ut
 const kanban = {
   '0.34': ['../fixtures/kanban/task.json'],
   '0.36': ['kanban036/task.alula.json', 'kanban036/mirror.json', 'kanban036/mixed.alula.json'],
-  '0.37': ['kanban037/task.alula.json', 'kanban037/mirror.json', 'kanban037/mixed.alula.json']
+  '0.37': ['kanban037/task.alula.json', 'kanban037/mirror.json', 'kanban037/mixed.alula.json'],
+  '0.38': ['kanban038/task.alula.json', 'kanban038/mirror.json', 'kanban038/mixed.alula.json']
 }
 const admission = {
   '0.35': 'admission/fixtures/choose.json',
   '0.36': 'admission/fixtures-036/choose.json',
-  '0.37': 'admission/fixtures-037/choose.json'
+  '0.37': 'admission/fixtures-037/choose.json',
+  '0.38': 'admission/fixtures-038/choose.json'
 }
 const sessions = {
   Move: {'0.34': '../fixtures/move/move.json', '0.36': 'native-session/fixtures/036/move.json',
-    '0.37': 'native-session/fixtures/037/move.json'},
+    '0.37': 'native-session/fixtures/037/move.json',
+    '0.38': 'native-session/fixtures/038/move.json'},
   Note: {'0.34': 'native-session/fixtures/note/note.alula.json', '0.36': 'native-session/fixtures/036/note.json',
-    '0.37': 'native-session/fixtures/037/note.json'}
+    '0.37': 'native-session/fixtures/037/note.json',
+    '0.38': 'native-session/fixtures/038/note.json'}
 }
 const pairs = Object.keys(read('data/nova-reference.json').pairs)
 const sessionContract = (version, machine, extra) => ({
@@ -61,18 +65,17 @@ test('the 0.37 Kanban and session trees differ from 0.36 by the version alone', 
 
 test('a contract names one version and refuses every other supported one', () => {
   const versions = Object.keys(kanban)
-  for (const [file, version] of [['kanban037/task.alula.json', '0.37'], ['kanban036/task.alula.json', '0.36'],
-    ['../fixtures/kanban/task.json', '0.34']]) {
+  for (const [version, files] of Object.entries(kanban)) for (const file of files) {
     const decide = loadDecision(read(file))
     const expected = decide.describe()
     assert.equal(assertContract(decide, expected), decide)
-    for (const other of versions.filter(v => v !== version).concat('0.35', '0.38', null))
+    for (const other of versions.filter(v => v !== version).concat('0.35', '0.39', null))
       assert.throws(() => assertContract(decide, {...expected, alula_version: other}), TypeError, file + ' ' + other)
   }
   for (const [version, file] of Object.entries(admission)) {
     const decide = loadDecision(read(file))
     assert.equal(assertContract(decide, admissionInterface(version)), decide)
-    for (const other of Object.keys(admission).filter(v => v !== version).concat('0.34', '0.38'))
+    for (const other of Object.keys(admission).filter(v => v !== version).concat('0.34', '0.39'))
       assert.throws(() => assertContract(decide, admissionInterface(other)), TypeError, file + ' ' + other)
     assert.deepEqual(decide.explain({backlog: 'Waiting', capacity: 'Full'}),
       loadDecision(read('admission/fixtures-037/choose.json')).explain({backlog: 'Waiting', capacity: 'Full'}))
@@ -100,7 +103,7 @@ test('each session tree opens, answers and holds its contract under its own vers
       const factory = loadSession(tree)
       assert.equal(factory.describe().alula_version, version)
       assert.equal(assertContract(factory, sessionContract(version, machine, extra[machine])), factory)
-      for (const other of ['0.34', '0.35', '0.36', '0.37', '0.38'].filter(v => v !== version))
+      for (const other of ['0.34', '0.35', '0.36', '0.37', '0.38', '0.39'].filter(v => v !== version))
         assert.throws(() => assertContract(factory, sessionContract(other, machine, extra[machine])), TypeError,
           machine + ' ' + version + ' against ' + other)
       const run = factory.create()
@@ -138,7 +141,7 @@ test('versions outside the supported sets stay refused by every loader', () => {
   for (const [file, open] of [
     ['kanban037/task.alula.json', load], ['kanban037/task.alula.json', loadDecision],
     ['native-session/fixtures/037/move.json', loadSession], ['native-session/fixtures/037/note.json', loadSession]
-  ]) for (const version of ['0.33', '0.35', '0.38', '1', '0.37.0', '', null, 0.37, false])
+  ]) for (const version of ['0.33', '0.35', '0.39', '0.38.0', '0.38 ', 0.38, ['0.38'], undefined, '1', '0.37.0', '', null, 0.37, false])
     assert.throws(() => open({...structuredClone(read(file)), alula_version: version}), TypeError, file + ' ' + version)
   for (const version of ['0.33', '0.34', '0.36', '0.37', '0.38', null])
     assert.throws(() => loadSession({...structuredClone(read('admission/fixtures-037/choose.json')), alula_version: version}), TypeError)

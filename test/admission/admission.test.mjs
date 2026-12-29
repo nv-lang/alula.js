@@ -24,6 +24,10 @@ const corpora = [
   {version:'0.37',dir:join(fixtures,'../fixtures-037'),cli:process.env.ALULA_CLI_037,hashes:{
     choose:'ace537a8c0c3253b1cde3e95ce780aa69e9ccb2a2831fed7e617a2bc26df4e6b',
     flags:'cffbcef06f78ac5b6d61ff2185c2e34ba9a790b637724a3e1a38c4c7514980cf'
+  }},
+  {version:'0.38',dir:join(fixtures,'../fixtures-038'),cli:process.env.ALULA_CLI_038,hashes:{
+    choose:'3b5f718c062eacb5958eea4ad894d9bea847edfbdc4035db76664a15f11176e3',
+    flags:'265c866bde8b2571fd41409783c39b45246642fcefce639fe801c16d4f311362'
   }}
 ].map(corpus=>{
   const read = name => JSON.parse(readFileSync(join(corpus.dir,name+'.json')))
@@ -37,7 +41,7 @@ const cases = [
   ['waiting-available','Waiting','Available',3,'TryReserve','Reserve']
 ]
 
-test('the 0.35, 0.36 and 0.37 compiler artifacts and six original Admission scenarios are pinned',()=>{
+test('the 0.35, 0.36, 0.37 and 0.38 compiler artifacts and six original Admission scenarios are pinned',()=>{
   for (const {version,dir,hashes} of corpora) {
     for (const [file,hash] of Object.entries(hashes)) {
       const bytes = readFileSync(join(dir,file+'.json'))
@@ -130,7 +134,7 @@ test('supported versions preserve the strict loader profiles',()=>{
     }
     if (version==='0.35') assert.throws(()=>loadSession({...move,alula_version:version}),TypeError)
     else assert.equal(loadSession({...move,alula_version:version}).describe().alula_version,version)
-    for (const invalidVersion of ['0.33','0.35.0','0.36.0','0.37.0','0.38','1','',0.35,null,false,undefined])
+    for (const invalidVersion of ['0.33','0.35.0','0.36.0','0.37.0','0.38.0','0.39','1','',0.35,null,false,undefined])
       assert.throws(()=>loadDecision({...read('choose'),alula_version:invalidVersion}),TypeError)
     for (const mutate of [
       x=>x.types.variants[0].values=[['Empty','empty']],
@@ -150,7 +154,7 @@ test('supported versions preserve the strict loader profiles',()=>{
 })
 
 test('compile both sources byte for byte and run the native rejection and counterexample',
-    {skip:!nativeCorpora.length && 'Set ALULA_CLI_035 and/or ALULA_CLI_036'}, t=>{
+    {skip:!nativeCorpora.length && 'Set an Admission CLI (ALULA_CLI_035 through ALULA_CLI_038)'}, t=>{
   for (const {version,dir,cli,hashes,read,scenario} of nativeCorpora) {
     const tmp=mkdtempSync(join(tmpdir(),'admission native '))
     t.after(()=>rmSync(tmp,{recursive:true,force:true}))

@@ -2,9 +2,10 @@
 
 Каталог `fixtures-036` содержит два исходника и шесть сценариев из
 `nova-alula/examples/admission` на `560bbda788fb83b43077462df64933ec68c89075`.
-Каталог `fixtures-037` содержит корпус 0.37 на `38d3e76ebbc2cb470feb66b77a9556d667d07d7f`.
+Каталог `fixtures-037` содержит корпус 0.37 на `8ad4c72a7f687ff20f3e2cd907c7323e3bee72b1`.
+Каталог `fixtures-038` содержит корпус 0.38 на `9703ea14dfbb83dc0fd0f60e7299526c2be0929c`.
 В `fixtures` хранится корпус 0.35 на `674e907c3923e6b4d1fd387d31b3cd33d48ca5dc`.
-Оба корпуса распространяются по лицензии [MIT](LICENSE-MIT).
+Все корпуса распространяются по лицензии [MIT](LICENSE-MIT).
 Деревья `choose.json` и `flags.json` получены командой `alula compile`
 соответствующей версии. Корпуса находятся за пределами npm-пакета.
 
@@ -25,10 +26,12 @@
 Для проверки нужны Node 24 и исполняемые файлы соответствующих выпусков.
 
 ```sh
-ALULA_CLI_035=/path/to/alula-0.35.0 ALULA_CLI_036=/path/to/alula-0.36.0 ALULA_CLI_037=/path/to/alula-0.37.0 \
+ALULA_CLI_038=/path/to/alula-0.38.0 ALULA_CLI_035=/path/to/alula-0.35.0 ALULA_CLI_036=/path/to/alula-0.36.0 ALULA_CLI_037=/path/to/alula-0.37.0 \
   node --test test/admission/admission.test.mjs test/admission/contract.test.mjs
 ALULA_SRC=/path/to/release-037-tree ALULA_CLI_037=/path/to/alula-0.37.0 \
-  node scripts/verify-admission.mjs
+  node scripts/verify-admission.mjs 0.37
+ALULA_SRC=/path/to/release-038-tree ALULA_CLI_038=/path/to/alula-0.38.0 \
+  node scripts/verify-admission.mjs 0.38
 ALULA_SRC=/path/to/release-036-tree ALULA_CLI_036=/path/to/alula-0.36.0 \
   node scripts/verify-admission.mjs 0.36
 ALULA_SRC=/path/to/release-035-tree ALULA_CLI_035=/path/to/alula-0.35.0 \
@@ -44,9 +47,9 @@ ALULA_SRC=/path/to/release-035-tree ALULA_CLI_035=/path/to/alula-0.35.0 \
 stdout содержит одну строку JSON. Нативный запуск подтверждает конец и ответ.
 Номер строки получен через JS `explain`.
 
-Поддержка 0.36 ограничена enum-таблицами с одной развилкой и одной
+Поддержка Admission в 0.36–0.38 ограничена enum-таблицами с одной развилкой и одной
 безусловной выдачей в каждом конце. `loadDecision` принимает именованные
 значения, `load` принимает типизированные значения. Профиль именованного
-вызова остаётся `alula/decision/1`. Приём 0.36 в `loadSession` выходит за
-рамки этой миграции. Корпус проверяет решение по снимку. Доставка сообщений,
+вызова остаётся `alula/decision/1`. Сессии проверяются отдельно.
+Корпус проверяет решение по снимку. Доставка сообщений,
 конкурентные записи и резервирование на сервере находятся за пределами корпуса.

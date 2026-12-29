@@ -12,11 +12,15 @@ export function readTypes(node) {
   return types
 }
 
-// Вход: поля перечислений; в 0.36 и 0.37 поля доступны напрямую или через одноимённые данные.
+export function hasDirectInput(version) {
+  return version === '0.36' || version === '0.37' || version === '0.38'
+}
+
+// Вход: поля перечислений; в 0.36, 0.37 и 0.38 поля доступны напрямую или через одноимённые данные.
 export function readInput(machine, types, named = false) {
   exact(machine.input, ['fields'], 'input')
   const fields = index(machine.input.fields, 'input.fields', ['name','type'])
-  const direct = machine.alula_version === '0.36' || machine.alula_version === '0.37'
+  const direct = hasDirectInput(machine.alula_version)
   list(machine.data, 'data', direct)
   const data = machine.data.length ? index(machine.data, 'data', ['name','type','initial']) : new Map()
   requireShape((named || fields.size === 2) && (direct || fields.size === data.size), 'matching input and data')

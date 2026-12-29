@@ -118,3 +118,17 @@ against the v0.37.0 compiler. Its trees equal the 0.36 trees except for
 `alula_version`. The version is kept as compiled: a 0.37 tree is refused by
 a contract or a checkpoint of 0.36 and the other way round
 (`test/version-matrix.test.mjs`).
+
+## Alula 0.38
+
+Use the CLI from tag `v0.38.0` (commit `9703ea1`) for `ALULA_CLI_038`.
+The SDK accepts the checked enum and local signal subsets. The CLI
+also runs SplitAdmission, which uses boolean state outside these profiles.
+All three JS loaders reject that tree. See the Admission cases in `test/admission/README.md`
+in the source repository.
+
+The version matrix checks the original artifacts in both directions.
+For example, Move compiled with 0.37 cannot resume a 0.38 checkpoint,
+even when both machines have the same revision and state names.
+A newer CLI still emitting 0.38 can be tested separately with the same
+suite. A new format needs its own fixtures and explicit loader support.

@@ -1,5 +1,5 @@
 import {dataOnlyCopy, describeMachine, exact, index, list, requireShape, text} from './shape.mjs'
-import {checkValue, readInput, readTypes, variant} from './types.mjs'
+import {checkValue, hasDirectInput, readInput, readTypes, variant} from './types.mjs'
 import {condition} from './condition.mjs'
 
 // Загружает дерево machine/2 профиля Kanban и возвращает функцию решения.
@@ -17,11 +17,11 @@ function compile(machine, named) {
   const versionKeys = Object.hasOwn(machine, 'alula_version') ? ['alula_version'] : []
   exact(machine, ['kind',...versionKeys,'machine','revision','title','types','input',
     'data','parties','initial','states','ends'], 'root')
-  // 0.36 and 0.37 preserve the enum-only fork representation and differ only
+  // 0.36, 0.37 and 0.38 preserve the enum-only fork representation and differ only
   // in the version each compiler stamps. The typed and named loaders still
   // enforce their respective input shapes.
   const supported = !versionKeys.length || machine.alula_version === '0.34' ||
-    machine.alula_version === '0.36' || machine.alula_version === '0.37' ||
+    hasDirectInput(machine.alula_version) ||
     (named && machine.alula_version === '0.35')
   requireShape(machine.kind === 'machine' && supported, 'kind and version')
   text(machine.machine, 'machine')

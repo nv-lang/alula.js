@@ -153,7 +153,7 @@ function checkJavaScript() {
     assert.equal(steps.filter(isSignal).length, 36)
     for (const name of Object.keys(scenarios)) {
       replay(name)
-      replay(name, undefined, trees036)
+      for (const trees of [trees036, trees037, trees038]) replay(name, undefined, trees)
     }
   })
 
@@ -427,6 +427,9 @@ const trees036 = Object.fromEntries(Object.keys(machines).map(name =>
 const trees037 = Object.fromEntries(Object.keys(machines).map(name =>
   [name, read(join(here, 'fixtures/037', name.toLowerCase() + '.json'))]))
 
+const trees038 = Object.fromEntries(Object.keys(machines).map(name =>
+  [name, read(join(here, 'fixtures/038', name.toLowerCase() + '.json'))]))
+
 if (import.meta.main) {
   checkJavaScript()
   compareNative('ALULA_CLI', '0.34.1', trees034)
@@ -438,4 +441,8 @@ export function compareNative036() {
 
 export function compareNative037() {
   compareNative('ALULA_CLI_037', '0.37.0', trees037)
+}
+
+export function compareNative038() {
+  compareNative('ALULA_CLI_038', '0.38.0', trees038)
 }

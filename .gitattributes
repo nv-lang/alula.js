@@ -7,3 +7,6 @@ test/native-session/fixtures/036/* text eol=lf
 test/admission/fixtures-037/* -text
 test/kanban037/* text eol=lf
 test/native-session/fixtures/037/* text eol=lf
+test/admission/fixtures-038/* -text
+test/kanban038/* text eol=lf
+test/native-session/fixtures/038/* text eol=lf

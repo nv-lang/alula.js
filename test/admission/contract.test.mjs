@@ -80,7 +80,7 @@ test('the 0.37 host contract is exact and names 0.37 only',()=>{
   assert.equal(decide.describe().alula_version,'0.37')
   assert.equal(assertContract(decide,admissionInterface('0.37')),decide)
   for (const other of ['0.34','0.35','0.36','0.38',null])
-    assert.throws(()=>assertContract(decide,admissionInterface(other ?? '0.36')),TypeError)
+    assert.throws(()=>assertContract(decide,admissionInterface(other)),TypeError)
   const older=loadDecision(tree())
   assert.throws(()=>assertContract(older,admissionInterface('0.37')),TypeError)
   assert.deepEqual(assertContract(decide,admissionInterface('0.37'))(facts),
