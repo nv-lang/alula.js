@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {session} from '../src/session.mjs'
+import {session} from 'alula/session'
 
 const fixture = path => JSON.parse(readFileSync(new URL('../fixtures/' + path, import.meta.url)))
 const tree = fixture('move/move.json')

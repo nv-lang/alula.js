@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {load,loadDecision,start} from '../src/index.mjs'
+import {load,loadDecision,start} from 'alula'
 
 const read = path => JSON.parse(readFileSync(new URL(path,import.meta.url)))
 const task = read('../fixtures/kanban/task.json')

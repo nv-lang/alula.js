@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {load, start} from '../src/index.mjs'
+import {load, start} from 'alula'
 
 const tree = JSON.parse(readFileSync(new URL('../fixtures/kanban/task.json', import.meta.url)))
 
