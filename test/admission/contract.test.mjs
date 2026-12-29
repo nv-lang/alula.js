@@ -74,3 +74,30 @@ test('accepting a 0.36 decision cannot change the tree attached to a 0.34 checkp
   assert.equal(factory.resume(point).feed('confirm').answer,'first')
   assert.deepEqual(a.checkpoint(),point)
 })
+
+test('the 0.37 host contract is exact and names 0.37 only',()=>{
+  const decide=loadDecision(file('./fixtures-037/choose.json'))
+  assert.equal(decide.describe().alula_version,'0.37')
+  assert.equal(assertContract(decide,admissionInterface('0.37')),decide)
+  for (const other of ['0.34','0.35','0.36','0.38',null])
+    assert.throws(()=>assertContract(decide,admissionInterface(other ?? '0.36')),TypeError)
+  const older=loadDecision(tree())
+  assert.throws(()=>assertContract(older,admissionInterface('0.37')),TypeError)
+  assert.deepEqual(assertContract(decide,admissionInterface('0.37'))(facts),
+    assertContract(older,admissionInterface('0.36'))(facts))
+  const move=file('../native-session/fixtures/037/move.json')
+  const factory=loadSession(move)
+  const run=factory.create()
+  run.feed('drop','first')
+  const point=JSON.parse(JSON.stringify(run.checkpoint()))
+  for (const other of ['036','']) {
+    const otherTree=file(other?'../native-session/fixtures/'+other+'/move.json':'../../fixtures/move/move.json')
+    assert.throws(()=>loadSession(otherTree).resume(point),TypeError,'0.37 checkpoint on '+otherTree)
+    const foreign=loadSession(otherTree).create()
+    foreign.feed('drop','first')
+    assert.throws(()=>factory.resume(foreign.checkpoint()),TypeError,'checkpoint of '+otherTree+' on 0.37')
+  }
+  assert.equal(factory.resume(point).feed('confirm').answer,'first')
+  const damaged={...point,tree:JSON.stringify(file('./fixtures-037/choose.json'))}
+  assert.throws(()=>factory.resume(damaged),TypeError)
+})

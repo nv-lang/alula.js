@@ -7,9 +7,9 @@ Supported machine/2 versions by entry point
 
 | Entry point | Versions |
 | --- | --- |
-| Typed Kanban `load` and `start` | 0.34, 0.36 |
-| Named decisions `loadDecision` | 0.34, 0.35, 0.36 |
-| Local signals `loadSession` | 0.34, 0.36 |
+| Typed Kanban `load` and `start` | 0.34, 0.36, 0.37 |
+| Named decisions `loadDecision` | 0.34, 0.35, 0.36, 0.37 |
+| Local signals `loadSession` | 0.34, 0.36, 0.37 |
 
 These are restricted profiles. Unsupported constructs fail at load time.
 For named decisions and sessions, `describe()` reports the tree version.
@@ -26,12 +26,13 @@ For native browser modules, serve the contents of `src/` together and
 import the relative modules `./index.mjs`, `./session.mjs` and `./contract.mjs` as needed.
 ## Verification
 
-Use Node 24 and npm. Set all three executables for the native comparisons.
+Use Node 24 and npm. Set all four executables for the native comparisons.
 
 ```sh
 export ALULA_CLI=/path/to/alula-0.34.1
 export ALULA_CLI_035=/path/to/alula-0.35.0
 export ALULA_CLI_036=/path/to/alula-0.36.0
+export ALULA_CLI_037=/path/to/alula-0.37.0
 node --test
 npm run verify:package
 ```
@@ -41,10 +42,12 @@ archive through its public exports. Missing executables and skipped
 tests fail the package check.
 
 For the strict Admission checks, point each run at its matching native
-source tree. The 0.36 reference is commit `560bbda`.
+source tree. The 0.36 reference is commit `560bbda`, the 0.37 reference is
+commit `38d3e76` (the `examples/admission` tree of the v0.37.0 tag).
 
 ```sh
-ALULA_SRC=/path/to/source-036 node scripts/verify-admission.mjs
+ALULA_SRC=/path/to/source-037 node scripts/verify-admission.mjs
+ALULA_SRC=/path/to/source-036 node scripts/verify-admission.mjs 0.36
 ALULA_SRC=/path/to/source-035 node scripts/verify-admission.mjs 0.35
 ```
 
@@ -144,7 +147,7 @@ side effect only once per completed operation.
 | `checkpoint` | Supply state, string data and the canonical text of the compiled tree | Persist the full record with its profile, including the tree text |
 | `resume` | Check tree and state compatibility and derive the terminal answer from data | Supply a trusted record, validate its origin and control concurrent writes |
 
-The 0.34 and 0.36 session subset includes free_input and human signal rows, globally unique
+The 0.34, 0.36 and 0.37 session subset includes free_input and human signal rows, globally unique
 signal names, zero or one string field, string assignment and unconditional
 string answers. The host owns transport, request identity, timers, human
 interaction, history, deduplication and persistence. Only checkpoints
@@ -186,7 +189,7 @@ decide(input) // {$variant: 'Decision', name: 'InProgress'}
 | [Explanation](docs/explain.ru.md) | Return the first matched row and its typed end value | Keep the tree revision with the explanation |
 | Quorum | Select a verdict from counts encoded as enum cases | Validate role identity, deduplicate votes and commit effects |
 
-Through 0.35 each field must be mirrored in data. In 0.36 a fork
+Through 0.35 each field must be mirrored in data. In 0.36 and 0.37 a fork
 condition may also compare an enum input directly, for example
 `input.phase`. A table can mix both forms. Each field needs a mirror or
 a direct read. Only reads of data mirrors belong in the fork's reads list. The existing condition and terminal
