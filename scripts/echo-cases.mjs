@@ -20,3 +20,23 @@ export function echoCases() {
   }
   return cases
 }
+
+// A second native program changes names throughout, not only the increment.
+export function doubleEcho() {
+  const names=new Map(Object.entries({
+    Echo:'DoubleEcho',Idle:'Waiting',Closed:'Done',messages:'total',last:'latest',
+    word:'payload',message:'note',close:'finish',echoed:'doubled',text:'value'
+  }))
+  const tree=JSON.parse(JSON.stringify(echoTree),(_,v)=>names.get(v)??v)
+  tree.states[0].rows[0].actions[1].value.value=2
+  const steps=[
+    {do:'feed',event:{kind:'start'}},
+    {do:'feed',event:{kind:'signal',name:'note',input:'first'},
+      expect:{state:'Waiting',journal:[{code:'doubled',params:{value:'first'}}],data:{total:2,latest:'first'}}},
+    {do:'restart',expect:{journal:[],data:{total:2}}},
+    {do:'feed',event:{kind:'signal',name:'note',input:'second'}},
+    {do:'feed',event:{kind:'signal',name:'finish'},expect:{state:'Done',outcome:'answer:4'}},
+    {do:'restart',expect:{state:'Done',outcome:'answer:4',journal:[]}}
+  ]
+  return {tree,cases:[{kind:'test',machine:tree.machine,name:'Double echo',start_at:1000,steps}]}
+}

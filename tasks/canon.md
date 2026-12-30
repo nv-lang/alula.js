@@ -115,3 +115,10 @@ Two queue reads preserved the journal, events and snapshot.
   replay never re-emits a previously recorded journal entry.
 - [ ] Verify installed package, three browsers, rollback and old loader refusals.
   Submit the bundle and reports for independent review before merging.
+
+Review retry after ba98481. The initial implementation matched one tree
+and ran fixed transitions. Compile the two supported rows from the supplied
+program, including bindings, ordered writes, journal and integer answer.
+DoubleEcho changes names, journal code and stride. Compare both programs
+to CLI 0.38, reject foreign checkpoints and catch a deliberately wrong count.
+Keep the generated program outside the reference corpus totals.

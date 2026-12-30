@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 
 // Also serialized by Playwright. Keep the runner independent of Node helpers.
 export async function chatTrace({tree,cases},loader) {
-  const load=loader ?? (tree.machine==='Echo' ? (await import('alula/echo')).loadEcho : (await import('alula/chat')).loadChat)
+  const load=loader ?? (tree.machine!=='ChatSession' ? (await import('alula/echo')).loadEcho : (await import('alula/chat')).loadChat)
   const factory=load(tree)
   const restore=m=>factory.restore(JSON.parse(JSON.stringify(m.checkpoint())))
   return cases.map(({start_at,steps})=>{
-    let live=tree.machine==='Echo' ? factory.create() : factory.create({startAt:start_at})
+    let live=factory.profile==='alula/echo/1' ? factory.create() : factory.create({startAt:start_at})
     let resumed=restore(live)
     return steps.map(({do:action,event,ms})=>{
       function run(m) {

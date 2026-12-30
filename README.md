@@ -12,7 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
-| Echo `loadEcho` | 0.38, exact reference program revision 1 |
+| Echo `loadEcho` | 0.38, typed signal loop, revision 1 |
 | ChatSession `loadChat` | 0.38 |
 | Stateful local tables `loadLocal` | 0.38 |
 
@@ -149,7 +149,14 @@ resumed.snapshot().journal // []
 resumed.feed({kind:'signal', name:'close'}).outcome // 'answer:1'
 ```
 
-This specialized profile accepts only the 0.38 reference Echo tree.
+This 0.38 profile interprets one free-input appeal with two signal rows.
+A single string binding feeds a journal parameter and a string assignment.
+The same row adds a positive literal to a monotonic counter and stays in
+the appeal. The empty signal journals a code, assigns the closed tag and
+enters an end answering with the counter. Names, journal codes, actions,
+increment and destination come from the validated tree. The host supplies
+a native-validated program and journal catalog. The SDK checks the action
+shapes, not catalog membership.
 Feed one start before signals. The CLI records that start as event_unknown.
 Each observation includes only the last step's journal. After close, message
 and close produce event_ignored. A restored instance keeps the count and

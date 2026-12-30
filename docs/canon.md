@@ -57,7 +57,7 @@ JS compares five Admission observations and one SplitAdmission state trace.
 The opt-in `alula/admission` entry handles missing capacity with a native
 refusal and ordered journal parameters. Both legacy loaders still throw.
 See `test/admission-result.test.mjs` for generated input errors. O compares eight Calc and Router traces including all expected fields.
-The chat profile checks 39 ChatSession traces against the pinned suite, including a parallel run restored through JSON between every step. The Echo profile checks four histories (13 steps) including ignored input after close and an empty journal after restore. Its exact program guard is in `src/echo.mjs`. The other 56 cases are recorded as unsupported. These counts apply
+The chat profile checks 39 ChatSession traces against the pinned suite, including a parallel run restored through JSON between every step. The Echo profile checks four histories (13 steps) including ignored input after close and an empty journal after restore. Its restricted row interpreter is in `src/echo.mjs`. The renamed DoubleEcho program adds two and is checked separately from the reference counts. The other 56 cases are recorded as unsupported. These counts apply
 to the example corpus only. The 71 generated tests independently exercise
 63 flag histories and eight combinations of typed Access inputs.
 

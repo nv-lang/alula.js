@@ -1,4 +1,4 @@
-import {echoCases,echoTree} from './echo-cases.mjs'
+import {doubleEcho,echoCases,echoTree} from './echo-cases.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 // Run the public SDK in Playwright chromium, firefox and webkit against the
@@ -234,7 +234,11 @@ try {
         const {loadEcho}=await import(pathToFileURL(join(packageRoot,'src/echo.mjs')))
         assert.deepEqual(histories,await chatTrace(echo,loadEcho))
         echo.cases.forEach((scenario,i)=>checkChat(scenario,histories[i]))
-        browser.checks.echo={histories:histories.length,steps:histories.flat().length}
+        const variant=doubleEcho()
+        const [other]=await tab.evaluate(chatTrace,variant)
+        checkChat(variant.cases[0],other)
+        assert.deepEqual([other],await chatTrace(variant,loadEcho))
+        browser.checks.echo={histories:histories.length,steps:histories.flat().length,variantSteps:other.length}
         const examples=admissionCases()
         const observations=await tab.evaluate(async ({tree,inputs})=>{
           const {loadAdmission}=await import('alula/admission')
