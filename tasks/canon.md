@@ -40,4 +40,4 @@ The reference corpus still has 99 unsupported cases and one different
 refusal. Follow up with records and nested data, then child machines,
 timers and the event protocol. Keep each boundary independently tested.
 
-The [AlulaJsGoal workflow](goal/README.md) tracks acceptance of each batch.
+The [AlulaJsGoal workflow](../workflows/development/README.md) tracks acceptance of each batch.

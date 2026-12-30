@@ -13,9 +13,9 @@ const native=(...args)=>execFileSync(cli,args,{encoding:'utf8'}).trim()
 assert.equal(native('version'),'alula 0.38.0 (Алула 0.38)')
 const temp=mkdtempSync(join(tmpdir(),'goal-'))
 try {
-  const tree=join(temp,'goal.alula.json')
-  native('compile',join(here,'goal.alula.md'),'-o',tree)
-  assert.deepEqual(readFileSync(tree),readFileSync(join(here,'goal.alula.json')))
+  const tree=join(temp,'alula-js-goal.alula.json')
+  native('compile',join(here,'alula-js-goal.alula.md'),'-o',tree)
+  assert.deepEqual(readFileSync(tree),readFileSync(join(here,'alula-js-goal.alula.json')))
   const factory=loadLocal(JSON.parse(readFileSync(tree)))
   const sha='3767d308e25c5d5511ca029f868907bec557f3d5'
   const plan={pin:'0261e48beb5b87afe04dc3f2f96348b4c718c6bc',scope:'Calc + Router',baseline:'c4f0f101e2304619a9bb35d90797996fb539b5c2'}
