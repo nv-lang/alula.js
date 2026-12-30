@@ -5,15 +5,15 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
-test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},()=>{
+test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
   const cwd=mkdtempSync(join(tmpdir(),'index-card-'))
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -22,6 +22,17 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
       const file=name+'.alula.json'
       assert.deepEqual(readFileSync(join(cwd,file)),readFileSync(join(root,file)))
     }
+    // On pinned 0.38 the compiler emits this inconsistent record.
+    // Keep the stricter SDK boundary explicit on a real compiler output.
+    const dashboard=join(cwd,'Dashboard.alula.md')
+    writeFileSync(dashboard,readFileSync(dashboard,'utf8').replace('counted int','counted bool'))
+    const mismatch=compile('Dashboard')
+    assert.equal(mismatch.status,0,mismatch.stdout+mismatch.stderr)
+    const suite=schemaCases('Dashboard')
+    suite.pair.parent=JSON.parse(readFileSync(join(cwd,'Dashboard.alula.json')))
+    assert.equal(suite.pair.parent.types.records[1].fields[1].type,'bool')
+    nativeNested(cli,suite,suite.cases)
+    await assert.rejects(loadNested(suite.pair),TypeError)
     const source=join(cwd,'Caption.alula.md')
     writeFileSync(source,readFileSync(source,'utf8').replace('count + 2','missingScore + 2'))
     const bad=compile('Caption')
@@ -317,7 +328,7 @@ test('Composite constructors, member types and completion counters are checked a
   for(const change of [
     p=>p.ends.result='Finding',
     p=>p.ends.rows[0].answer.value.type='Other',
-    p=>p.ends.rows[0].answer.value.fields.received.args[0].name='absent',
+    p=>p.ends.rows[0].answer.value.fields.received.args[0].name='unknown',
     p=>p.ends.rows[0].answer.value.fields.entries.name='absent',
     p=>delete p.ends.rows[0].answer.value.fields.failures,
     p=>p.ends.rows[0].answer.value.fields.extra={op:'lit',value:1},
@@ -360,5 +371,70 @@ test('Composite replay checks nested fields and isolates returned views',async()
     assert.deepEqual(f.restore(resumed.checkpoint()).snapshot(),resumed.snapshot())
     const end=suite.cases[0].steps.find(s=>s.expect?.outcome)
     assert.equal(resumed.snapshot().parent.outcome,end.expect.outcome)
+  }
+})
+
+test('Summary field names, types and actual reads agree with independent native layouts',{skip:!cli},async()=>{
+  for(const name of schemaNames) {
+    const suite=schemaCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,27)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    cases[0].steps.at(-1).expect.outcome='answer:{}'
+    nativeNested(cli,suite,[cases[0]],/outcome:/)
+  }
+})
+
+test('A well-typed change of count source changes the result and checkpoint identity',{skip:!cli},async()=>{
+  const suite=compositeCases('Archive')
+  const old=await loadNested(suite.pair)
+  suite.pair.parent.ends.rows[0].answer.value.fields.received.args[0].name='absent'
+  for(const s of suite.cases) for(const {expect} of s.steps) if(expect?.outcome) {
+    const summary=JSON.parse(expect.outcome.slice('answer:'.length))
+    summary.fields.received=summary.fields.failures.length
+    expect.outcome='answer:'+JSON.stringify(summary)
+  }
+  const changed=await loadNested(suite.pair)
+  const run=old.create()
+  for(const {expect,also,...command} of suite.cases[0].steps.slice(0,3)) run.step(command)
+  assert.throws(()=>changed.restore(run.checkpoint()),TypeError)
+  nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
+})
+
+test('Summary type checker refuses unknown names, invalid operators, overflow and false dependencies',async()=>{
+  for(const mutate of [
+    (f,t)=>t.states[4].reads.reverse(),
+    (f,t)=>t.types.records[1].fields[1].type='bool',
+    (f,t)=>t.types.records[1].fields[1].name='label',
+    (f,t)=>t.types.records[1].extra=true,
+    f=>delete f.counted,
+    f=>f.other=f.counted,
+    f=>f.declined.name='panel',
+    f=>f.decisions.name='absent',
+    f=>f.complete.right.value=false,
+    f=>f.complete.left=f.decisions,
+    f=>f.counted.op='-',
+    f=>f.counted.right={op:'lit',value:Number.MAX_SAFE_INTEGER},
+    f=>f.counted.left.args[0].name='missing',
+    f=>f.counted.left.args[0]={op:'lit',value:'text'},
+    f=>f.label.args.pop(),
+    f=>f.label.args[1].args.push(f.complete),
+    f=>f.label.args[1].args[0]=f.decisions,
+    f=>f.label.args[1].fn='unknown',
+    f=>f.label.args[0].extra=0
+  ]) {
+    const {pair}=schemaCases('Dashboard')
+    mutate(pair.parent.ends.rows[0].answer.value.fields,pair.parent)
+    await assert.rejects(loadNested(pair),TypeError)
+  }
+  for(const name of schemaNames) {
+    const suite=schemaCases(name)
+    const f=await loadNested(suite.pair)
+    const m=f.create()
+    for(const {expect,also,...command} of suite.cases[0].steps) m.step(command)
+    const cp=m.checkpoint()
+    cp.view.parent.outcome='answer:{}'
+    assert.throws(()=>f.restore(cp),TypeError)
   }
 })

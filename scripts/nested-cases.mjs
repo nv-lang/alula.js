@@ -343,3 +343,29 @@ export function compositeCases(name) {
   add('duplicate',start(['a']),delivery,restart,delivery,done([finding('',0)]),pump)
   return {pair:{parent,child},cases}
 }
+
+export const schemaNames=['Evidence','Participation','Dashboard','Exceptions','Stamp']
+export function schemaCases(name) {
+  const parent=JSON.parse(readFileSync(join(root,'../independent',name+'.alula.json')))
+  const {pair,cases}=compositeCases(name==='Evidence'?'Archive':'Survey')
+  pair.parent=parent
+  for(const scenario of cases) {
+    scenario.machine=name
+    scenario.name=name+' '+scenario.name
+    for(const {expect} of scenario.steps) {
+      if(!expect?.outcome) continue
+      const {fields}=JSON.parse(expect.outcome.slice('answer:'.length))
+      const {answers,missing,entries}=fields
+      const result={
+        Stamp:()=>['Signature',{version:1}],
+        Evidence:()=>['Bundle',{documents:entries}],
+        Participation:()=>['Attendance',{present:answers.length,unavailable:missing.length}],
+        Dashboard:()=>['Stats',{complete:missing.length===0,counted:answers.length+missing.length,
+          decisions:answers,declined:missing,label:'count='+answers.length}],
+        Exceptions:()=>['Gaps',{hasGap:missing.length>0,members:missing}]
+      }[name]()
+      expect.outcome='answer:'+JSON.stringify({$record:result[0],fields:result[1]})
+    }
+  }
+  return {pair,cases}
+}

@@ -176,7 +176,12 @@ the entire record. Groups collect scalars, selected fields, whole records
 or member names in completion order. Dossiers returns a list of Finding
 records. Archive wraps this list in a Portfolio with the names of failed
 members and the number of successes. Survey wraps boolean answers in
-the same three-field layout. Other summary layouts are unsupported.
+the same layout. Group summaries check each field by name against the
+declared record. Expressions can read the success and failure lists, use
+scalar literals, length, safe integer addition, equality, integer comparison
+(`>=`), text and two-string concat. The loader checks the exact read set in
+data declaration order. It rejects a boolean field initialized with an
+integer sum even when CLI 0.38.0 accepts that Dashboard mutation.
 Failures contribute to completion without adding a result. For example,
 Ballots preserves a false vote, and Weights preserves a zero.
 The original `CallOutput` name retains its exact schema. The child

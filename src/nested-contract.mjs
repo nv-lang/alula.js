@@ -267,6 +267,65 @@ function single(t,child,{output,increment}) {
   ends(t,done,result,value,[[failed.name,1,lit(true),fault],[error.name,1,lit(true)]])
 }
 
+// Infer from the two completed collections. Constructor field order does
+// not define the schema or the order of the compiler's data dependencies.
+function summaryReads(schema,value,collections) {
+  keys(schema,'name fields')
+  keys(value,'op type fields')
+  check(value.op==='record'&&value.type===schema.name,'summary constructor')
+  const names=list(schema.fields,'summary fields',false).map(f=>f.name)
+  unique(names)
+  exact(value.fields,names,'constructed fields')
+  const used=new Set()
+  const scalar=['str','bool','int']
+  function infer(x) {
+    switch(x.op) {
+      case 'name': {
+        keys(x,'op name')
+        const source=collections.find(c=>c.name===x.name)
+        check(source,'summary binding')
+        used.add(source)
+        return {type:source.type}
+      }
+      case 'lit': {
+        keys(x,'op value')
+        if(string(x.value)) return {type:'str'}
+        if(typeof x.value==='boolean') return {type:'bool'}
+        check(natural(x.value),'summary integer')
+        return {type:'int',max:x.value}
+      }
+      case 'call': {
+        keys(x,'op fn args')
+        const args=tuple(x.args,x.fn==='concat'?2:1).map(infer)
+        if(x.fn==='length') {
+          check(args[0].type.startsWith('[]'),'collection length')
+          return {type:'int',max:0xffffffff}
+        }
+        if(x.fn==='text') check(scalar.includes(args[0].type),'scalar text')
+        else check(x.fn==='concat'&&args.every(a=>a.type==='str'),'string concatenation')
+        return {type:'str'}
+      }
+      case '+': case '>=': case '==': {
+        keys(x,'op left right')
+        const a=infer(x.left),b=infer(x.right)
+        check(a.type===b.type&&scalar.includes(a.type),'operand types')
+        if(x.op==='==') return {type:'bool'}
+        check(a.type==='int','integer operands')
+        if(x.op==='>=') return {type:'bool'}
+        // Reject unsafe sums before a call can enqueue any work.
+        check(natural(a.max+b.max),'summary overflow')
+        return {type:'int',max:a.max+b.max}
+      }
+      default: check(false,'summary expression')
+    }
+  }
+  for(const f of schema.fields) {
+    keys(f,'name type')
+    check(infer(value.fields[f.name]).type===f.type,'summary field type')
+  }
+  return collections.filter(c=>used.has(c)).map(c=>c.name)
+}
+
 function group(t,child,{output,increment}) {
   const {party,error}=common(t,'group',child.machine,output)
   const [input]=tuple(t.input.fields,1)
@@ -338,13 +397,10 @@ function group(t,child,{output,increment}) {
   fork(join,[name,yes,no],binary('>=',binary('+',length(yes),length(no)),length(name)))
   if(summary) {
     const type=id(summary.name)
-    const [items,missing,total]=tuple(summary.fields,3).map(f=>f.name)
-    unique([items,missing,total])
-    same(summary,{name:type,fields:[{name:items,type:answered.type},{name:missing,type:'[]str'},
-      {name:total,type:'int'}]},'summary schema')
-    same(done,{name:done.name,kind:'end',reads:[yes,no]},'summary reads')
-    const fields={[items]:ref(yes),[missing]:ref(no),[total]:length(yes)}
-    ends(t,done,type,{op:'record',type,fields},[[error.name,1,lit(true)]])
+    const value=t.ends.rows[0].answer.value
+    const reads=summaryReads(summary,value,[answered,lost])
+    same(done,{name:done.name,kind:'end',reads},'summary reads')
+    ends(t,done,type,value,[[error.name,1,lit(true)]])
     return
   }
   same(done,{name:done.name,kind:'end',reads:[yes]},'group answer reads')

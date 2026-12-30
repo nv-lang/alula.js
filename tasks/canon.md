@@ -283,3 +283,10 @@ Base 8c1faa01ecfedd20a7b72af2e70ea8ae9b081330. Both queue reads stable.
 - [x] Return complete child records and collect records in completion order.
 - [x] Compare independent programs with CLI on restart, refusal, duplicate
   delivery, type mismatch and rollback across installed packages.
+
+## Schema-driven group result expressions
+Base 968d1652927daaf11c5bcffe8ef9adf7d24efdde. Both queue reads stable.
+
+- [x] Check each constructed field against its declared type and actual reads.
+- [x] Compile independent layouts, compare CLI results, reject malformed
+  expressions, replay both queues and verify installed upgrades.
