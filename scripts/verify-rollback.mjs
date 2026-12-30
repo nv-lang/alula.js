@@ -49,7 +49,7 @@ function roundTrip(previous, candidate, point, id, answer, injectRepeat = false)
     const retry = back.transition('confirm')
     assert.equal(retry.status, 'ignored')
     assert.deepEqual(retry.snapshot, done.snapshot)
-    dispatch(retry, id)
+    dispatch(retry, 'fresh-host')
   }
   // Negative control: simulate a host that writes again on seeing an answer.
   if (injectRepeat) effects.push(previous.resume(completed).snapshot().answer)
