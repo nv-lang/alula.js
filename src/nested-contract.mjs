@@ -445,7 +445,7 @@ function summaryReads(schema,value,collections,t) {
           const collection=visit(source)
           const item=collection.type.slice(2)
           const overRows=rows(collection.type)
-          check(scalarList(collection.type)||(overRows&&['first_where','map','filter','count','any','all'].includes(x.fn)),
+          check(scalarList(collection.type)||(overRows&&['fold','first_where','map','filter','count','any','all'].includes(x.fn)),
             'callback collection')
           keys(fn,'op params body')
           check(fn.op==='lambda','list callback')
@@ -480,8 +480,10 @@ function summaryReads(schema,value,collections,t) {
               check(delta.type==='int','fold delta')
               const lo=body.op==='+'?delta.min:-delta.max
               const hi=body.op==='+'?delta.max:-delta.min
-              return interval(seed.min+(lo<0n?lo*0xffffffffn:0n),
-                seed.max+(hi>0n?hi*0xffffffffn:0n))
+              // Only a directly validated row literal proves a tighter outer bound.
+              const limit=overRows&&source.op==='list'?BigInt(source.items.length):0xffffffffn
+              return interval(seed.min+(lo<0n?lo*limit:0n),
+                seed.max+(hi>0n?hi*limit:0n))
             }
             if(optionalItem&&x.fn==='map') {
               output(fn.body,guards,optionalItem)

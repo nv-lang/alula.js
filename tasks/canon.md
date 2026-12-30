@@ -399,3 +399,9 @@ Base 0693a8645b5b636d13e57108a7e2083b810520b9. Both queue reads stable.
 
 - [x] Distinguish missing and present empty rows, validate optional list defaults and guards.
 - [x] Cross-check four native machines, invalid expressions, replay, browsers and installed rollback.
+
+## Group summaries — reducing rows
+Base d485aa34791b6661b87e135b7bd20c7e1fe660ac. Both queue reads stable.
+
+- [x] Bound integer accumulation by outer literal size, keep row-local traversal and boolean seeds.
+- [x] Check empty reductions, unsafe prefixes, replay, four native programs, browsers and rollback.

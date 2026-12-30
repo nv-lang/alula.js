@@ -1148,3 +1148,52 @@ export function rowSearchInvalid(){
   })
   return [...defaults,...guards]
 }
+
+export const rowFoldNames=['CellTotal','DebitRows','RowConsensus','UnclaimedRows']
+export function rowFoldCases(name){
+  return countCases(name,(ok,lost,answers)=>{
+    const [type,fields]={
+      CellTotal:['CellReport',{missed:lost,total:4+2*ok}],
+      DebitRows:['DebitReport',{balance:0-answers.filter(Boolean).length,missed:lost}],
+      RowConsensus:['ConsensusReport',{missed:lost,ready:answers.includes(true)}],
+      UnclaimedRows:['LostReport',{found:lost>1,received:ok}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function rowFoldInvalid(){
+  const ref=name=>({op:'name',name})
+  const lit=value=>({op:'lit',value})
+  const numeric=[
+    x=>x.args[1]=lit(Number.MAX_SAFE_INTEGER-2*0xffffffff),
+    x=>x.args[1]=lit('3'),
+    x=>x.args[1]=lit(false),
+    (_,fn)=>fn.params=['r','r'],
+    (_,fn)=>fn.params=['votes','r'],
+    (_,fn)=>fn.params=['acc','absent'],
+    (_,fn)=>fn.body.left=lit(0),
+    (_,fn)=>fn.body.op='*',
+    (_,fn)=>fn.body.right=ref('acc'),
+    (_,fn)=>fn.body.right=ref('r'),
+    (_,fn)=>fn.body.right=lit(false),
+    (_,fn)=>fn.body.right.args=[ref('unknown')]
+  ].map(change=>{
+    const {pair}=rowFoldCases('CellTotal')
+    const call=pair.parent.ends.rows[0].answer.value.fields.total
+    change(call,call.args[2])
+    return pair
+  })
+  const boolean=[
+    x=>x.args[1]=lit(0),
+    (_,fn)=>fn.body=ref('r'),
+    (_,fn)=>fn.body.right.args[0]=ref('votes'),
+    (_,fn)=>fn.body.right.args[1].params=['acc']
+  ].map(change=>{
+    const {pair}=rowFoldCases('RowConsensus')
+    const call=pair.parent.ends.rows[0].answer.value.fields.ready
+    change(call,call.args[2])
+    return pair
+  })
+  return [...numeric,...boolean]
+}
