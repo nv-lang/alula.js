@@ -1,4 +1,5 @@
 import {dashboardControl,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,optionalInvalid,presenceInvalid,layerInvalid,coalesceInvalid,equalityInvalid,sequenceInvalid,rowInvalid,rowOpInvalid,rowSearchInvalid,rowFoldInvalid,rowCompareInvalid,emptyListInvalid,optionalItemInvalid,optionalOpInvalid,optionalReduceInvalid,layerGuardInvalid,optionalMapInvalid,optionalEqualityInvalid,listJoinInvalid,typedJoinInvalid,intFoldInvalid,listBoundInvalid,rowBoundInvalid,foldResultInvalid,foldResultCases,foldResultNames,rowBoundCases,rowBoundNames,listBoundCases,listBoundNames,intFoldCases,intFoldNames,typedJoinCases,typedJoinNames,listJoinCases,listJoinNames,optionalEqualityCases,optionalEqualityNames,optionalMapCases,optionalMapNames,layerGuardCases,layerGuardNames,optionalReduceCases,optionalReduceNames,optionalOpCases,optionalOpNames,optionalItemCases,optionalItemNames,emptyListCases,emptyListNames,rowCompareCases,rowCompareNames,rowFoldCases,rowFoldNames,rowSearchCases,rowSearchNames,rowOpCases,rowOpNames,rowCases,rowNames,sequenceCases,sequenceNames,equalityCases,equalityNames,coalesceCases,coalesceNames,layerCases,layerNames,presenceCases,presenceNames,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {timerEffects} from './variant-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -58,6 +59,27 @@ try {
   const {loadKeeper}=await installedKeeper(app)
   const {loadRetry}=await installedRetry(app)
   const {loadVariants}=await installedVariants(app)
+  // Generated traces stay separate from the upstream example count.
+  report.timerEffects=[]
+  const scratch=mkdtempSync(join(tmpdir(),'timer-traces-'))
+  try {
+    writeFileSync(join(scratch,'journal.md'),readFileSync(new URL('../test/variants/journal.md',import.meta.url)))
+    const program=join(scratch,'timer.alula.json')
+    const file=join(scratch,'timer.alula.test.json')
+    for(const alternate of [false,true]) {
+      const suite=timerEffects(alternate)
+      writeFileSync(program,JSON.stringify(suite.tree))
+      const traces=await chatTrace(suite,loadVariants)
+      for(const [i,scenario] of suite.cases.entries()) {
+        checkChat(scenario,traces[i])
+        scenario.steps.forEach((step,j)=>step.expect=traces[i][j][0])
+        writeFileSync(file,JSON.stringify(scenario))
+        assert.equal(native(['run',program,file]),'ok')
+      }
+      assert.deepEqual([traces.length,traces.flat().length],[12,195])
+      report.timerEffects.push({machine:suite.tree.machine,histories:traces.length,steps:traces.flat().length})
+    }
+  } finally { rmSync(scratch,{recursive:true,force:true}) }
   const {loadEcho}=await installedEcho(app)
   const {loadChat}=await installedChat(app)
   const {loadLocal}=await installedLocal(app)

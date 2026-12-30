@@ -489,3 +489,9 @@ Base 61ee8b387690b2dcacb673116006def5d82d68ea. Both queue reads stable.
 
 - [x] Distinguish the final interval from prefix safety for addition and subtraction with signed contributions.
 - [x] Test empty filters, zero crossing, overflow, branches, rows, CLI parity, replay, browsers and installed rollback.
+
+## §3 — timers, external replies and staged effects
+Base 0e7ee897439b0e6cd47b79239f4f179225d3c0c2. Both queue reads stable.
+
+- [x] Compare both Variants programs with CLI at deadline −1/0/+1, duplicate replies, retry, cancellation and repeated restarts around dispatch.
+- [x] Exercise process loss around receiver commit, rollback, scoped deduplication and a broken receiver. Separate SDK and host guarantees in the gap matrix.

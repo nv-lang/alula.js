@@ -74,6 +74,19 @@ test('Variants full traces replay on native CLI with negative controls',{skip:!c
       scenario.steps.forEach((step,j)=>step.expect=traces[i][j][0])
       compare(scenario)
     })
+    if(suite.kind==='timerEffects') {
+      for(const [name,field,value] of [
+        ['queued wins 0','outcome','answer:second'],
+        ['pump first -1','cancelled',['agent-1']],
+        ['retry pump 0','cancelled',['agent-1']],
+        ['retry queued 1','sent',['agent-1','agent-2','agent-2']]
+      ]) {
+        const bad=structuredClone(suite.cases.find(s=>s.name===name))
+        bad.steps.at(-1).expect[field]=value
+        compare(bad,new RegExp(field+':'))
+      }
+      continue
+    }
     if(suite.kind==='dispatch') {
       const wrong=structuredClone(suite.cases.find(s=>s.name==='start then dispatch'))
       wrong.steps.at(-1).expect.sent.push('agent-1')
@@ -268,5 +281,25 @@ test('Variants dispatch drains local effects once across restart and preserves p
     assert.deepEqual(run.dispatch(),result)
     assert.deepEqual(run.checkpoint(),held)
     assert.deepEqual(factory.restore(held).dispatch(),result)
+  }
+})
+
+test('Variants late deliveries after a restored timeout cannot change receipts',()=>{
+  for(const {tree,cases} of [variantCases(),alternateVariants()]) {
+    const factory=loadVariants(tree)
+    const run=factory.create({startAt:1000})
+    run.accept({kind:'start'})
+    run.dispatch()
+    run.advance(run.pending().deadline-1000)
+    run.pump()
+    const closed=factory.restore(JSON.parse(JSON.stringify(run.checkpoint())))
+    const saved=closed.checkpoint()
+    assert.deepEqual(closed.snapshot().cancelled,['agent-1'])
+    const reply=cases[0].steps[1].event
+    assert.equal(reply.request,'agent-1')
+    for(let i=0;i<2;i++) {
+      assert.throws(()=>closed.deliver(reply),TypeError)
+      assert.deepEqual(closed.checkpoint(),saved)
+    }
   }
 })

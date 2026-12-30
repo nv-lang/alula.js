@@ -100,7 +100,7 @@ export function inboxCases(alternate=false) {
 }
 
 export function variantSuites() {
-  return [variantCases(),alternateVariants(),deadlineCases(),deadlineCases(true),inboxCases(),inboxCases(true),dispatchCases(),dispatchCases(true)]
+  return [variantCases(),alternateVariants(),deadlineCases(),deadlineCases(true),inboxCases(),inboxCases(true),dispatchCases(),dispatchCases(true),timerEffects(),timerEffects(true)]
 }
 
 export function dispatchCases(alternate=false) {
@@ -128,4 +128,39 @@ export function dispatchCases(alternate=false) {
   add('feed flush',feed(again().event),restart(),send(),advance(),pump(),restart(),send())
   add('late feed flush',send(),again(),feed(again().event),restart(),send())
   return {kind:'dispatch',variants:true,tree,cases}
+}
+
+// Independent observations guard against a matching error in two JS runs.
+export function timerEffects(alternate=false) {
+  const {tree}=alternate ? alternateVariants() : variantCases()
+  const delay=alternate?250:5000
+  const send=()=>({do:'dispatch'})
+  const pump=()=>({do:'pump'})
+  const advance=ms=>({do:'advance',ms})
+  const done=(n,text)=>answer('agent-'+n,{case:alternate?'Complete':'Done',fields:{text}}).event
+  const again=answer('agent-1',{case:alternate?'Again':'Retry',fields:{}}).event
+  const deliver=event=>({do:'deliver',event})
+  const cases=[]
+  for(const delta of [-1,0,1]) {
+    const clock=()=>advance(delay+delta)
+    function add(name,n,timeout,...steps) {
+      const sent=n===1?['agent-1']:['agent-1','agent-2']
+      const cancelled=timeout?['agent-'+n]:[]
+      const expect={open:[],sent,cancelled,queue:[],outcome:timeout?'refusal:NoResult':'answer:first'}
+      cases.push({kind:'test',machine:tree.machine,name:name+' '+delta,start_at:1000,steps:[
+        {do:'accept',event:{kind:'start'},expect:{sent:[],queue:['send agent-1']}},
+        restart(),{...send(),expect:{sent:['agent-1'],queue:[]}},restart(),send(),
+        ...steps,restart(),send(),{...pump(),expect:{...expect,journal:[]}}
+      ]})
+    }
+    const replies=n=>[deliver(done(n,'first')),deliver(done(n,'second')),restart(),pump()]
+    add('queued wins',1,false,clock(),...replies(1),feed(done(1,'late')))
+    add('pump first',1,delta>=0,clock(),pump(),restart(),feed(done(1,'first')),feed(done(1,'second')))
+    // The second deadline is relative to retry time. Cross the original one.
+    const retrySteps=()=>[advance(delay-1),{do:'accept',event:again},restart(),send(),restart(),
+      feed(done(1,'stale')),clock()]
+    add('retry queued',2,false,...retrySteps(),...replies(2))
+    add('retry pump',2,delta>=0,...retrySteps(),pump(),restart(),feed(done(2,'first')),feed(done(2,'late')))
+  }
+  return {kind:'timerEffects',variants:true,tree,cases}
 }

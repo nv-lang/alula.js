@@ -93,9 +93,10 @@ Shared code: `src/shape.mjs` (shape checks, data-only copy, `describeMachine`),
 
 ### SDK and host are not the same thing
 
-The SDK is a tree loader and a step function. It has no transport, timers,
-storage, journal, queue, receipts, gates or effects. Where a section describes
-such a thing, this page names it as host work. The example hosts under
+The original K, D and S profiles below have no transport, timers, storage,
+journal, queue, receipts, gates or effects. Separate profiles such as Variants
+model logical time, queues and step observations in memory. See the timer and
+effect gap matrix below for the limits of these observations. The example hosts under
 `scripts/` are release-test fixtures of the repository. They are not SDK
 features and are not conformance evidence for EVENTS or CODEC.
 
@@ -504,3 +505,18 @@ accept and dispatch on both programs. CLI observations cover restored
 queues, cancellation, stale input and repeated dispatch. These tests
 measure local queue semantics only. External receipts, persistence and
 duplicate prevention across independent writers belong to the host.
+
+### Timer and effect gap matrix
+
+The generated TimerEffects suite adds 24 histories and 390 steps across
+Variants (5000 ms) and Dispatch (250 ms). These are separate from the
+113 upstream examples. See `scripts/variant-cases.mjs`, `test/variants.test.mjs`
+and the installed consumer reports in `verify-canon` and `verify-browsers`.
+
+| Boundary | Evidence | Remaining gap |
+|---|---|---|
+| Logical time | At −1, 0 and +1 ms, advance alone leaves the request open. An empty pump expires it at 0 and +1. | The host supplies elapsed time and wakes the machine. No wall-clock scheduler is tested. |
+| External answer | Two queued answers for the active ID compete. The first matching answer in the pump batch wins even at +1. A late feed after timeout is ignored. Late delivery is rejected atomically. | No transport authentication or arbitrary concurrent requests. A reply beyond the current batch can miss the deadline. |
+| Retry | A new ID gets a fresh deadline. A stale first reply cannot complete the second request. Negative CLI controls change the winner, cancellation or send count. | The host scopes IDs to the instance and keeps the selected program stable. |
+| Dispatch | JSON restart before and after sending preserves the live queue and cumulative local receipts. Step journals appear on the step and clear on restore. `scripts/verify-timer-upgrade.mjs` crosses two installations in both directions. | Checkpoint persistence and journal capture are host work. Restoring an earlier checkpoint can reproduce a send. |
+| Receiver commit | `scripts/timer-host.mjs` and `timer-worker.mjs` kill a test process before send, inside SQLite, after commit, after local dispatch and after saving. Each program also runs with deduplication disabled and detects two effects. Conflicting payloads preserve the receipt. | Single sender, local SQLite and file rename. No network, power-loss, concurrent-writer or universal exactly-once claim. CLI checks the machine trace only. |

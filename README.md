@@ -440,6 +440,15 @@ pending cancellations. The SDK simulates these changes in memory.
 No network call or durable delivery is performed. Two copies of a
 pre-dispatch checkpoint can both report a send. The host must persist
 dispatch progress and deduplicate effects across crashes and writers.
+For example, key a receiver receipt by stable instance ID, operation and
+request ID, check the payload on replay and commit the effect and receipt
+together. A local `sent` entry cannot prove remote delivery.
+
+At the deadline, `advance` only moves the logical clock. A matching reply
+already in the batch processed by `pump` wins. Pumping first with an empty
+inbox times out the request. Capture the step journal before saving or
+restoring because restore does not emit it again. See the
+[timer and effect gap matrix](docs/canon.md#timer-and-effect-gap-matrix).
 
 Store checkpoints privately. Untimed feed-only checkpoints retain alula/variants/1.
 Clock operations and single deliveries use alula/variants/2. Once two

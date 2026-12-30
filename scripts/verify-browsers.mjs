@@ -681,7 +681,7 @@ try {
           const runs=await tab.evaluate(chatTrace,suite)
           assert.deepEqual(runs,await chatTrace(suite,loadVariants))
           suite.cases.forEach((s,i)=>checkChat(s,runs[i]))
-          browser.checks.variants.push({machine:suite.tree.machine,histories:runs.length,steps:runs.flat().length})
+          browser.checks.variants.push({kind:suite.kind,machine:suite.tree.machine,histories:runs.length,steps:runs.flat().length})
         }
         const echo={tree:echoTree,cases:echoCases()}
         const histories=await tab.evaluate(chatTrace,echo)
