@@ -1,0 +1,435 @@
+# Canonical coverage matrix: Alula.js against the 0.38 specification
+
+This page maps the Russian normative documents of release 0.38 to what the
+three JavaScript profiles really accept, restrict and refuse. It records
+measured behaviour only. A section is listed as covered when a loader accepts
+the construct and a test exercises it. Nothing here is a completeness claim
+for the language.
+
+Reference documents (tag `v0.38.0`, commit `0261e48`):
+
+| Short name | File |
+|---|---|
+| SPEC | `spec/alula-spec.md`, sections 1–6 |
+| SPEC-7-12 | `spec/alula-spec-7-12.md`, sections 7–12 |
+| EVENTS | `spec/alula-event-protocol.md` |
+| CODEC | `spec/alula-value-codec.md` |
+
+## How to read the matrix
+
+### The three profiles
+
+| Code | Entry points | Module | What it takes |
+|---|---|---|---|
+| **K** typed Kanban | `load(tree)`, `start(phase, event)` | `src/machine.mjs` (`named = false`), `src/input.mjs` | One enum fork; input as `{"$variant": T, "name": Case}` values |
+| **D** named decision | `loadDecision(tree)` with `explain()` and `describe()` | `src/machine.mjs` (`named = true`) | The same fork; input as bare case names |
+| **S** local signals | `loadSession(tree)` with `create()` and `resume()`, `session(tree)`, `resume(tree, point)` | `src/session.mjs` | Appeal states over string signals and string data |
+
+Shared code: `src/shape.mjs` (shape checks, data-only copy, `describeMachine`),
+`src/types.mjs` (enums, input, values), `src/condition.mjs` (fork conditions),
+`src/contract.mjs` (`assertContract`).
+
+### Status words
+
+| Word | Meaning |
+|---|---|
+| Covered | Accepted by the loader and exercised by a named test |
+| Restricted | Accepted only in a narrower form than the section allows; the restriction is stated |
+| Refused | Rejected at load or at call with a `TypeError` (`Unsupported` subclass) |
+| Absent | A behaviour the SDK does not have at all |
+| Outside the SDK | Belongs to the compiler, the source format or the host; the SDK takes no position |
+| SDK-only | Exists in the SDK and has no normative basis in the four documents |
+
+### SDK and host are not the same thing
+
+The SDK is a tree loader and a step function. It has no transport, timers,
+storage, journal, queue, receipts, gates or effects. Where a section describes
+such a thing, this page names it as host work. The example hosts under
+`scripts/` are release-test fixtures of the repository. They are not SDK
+features and are not conformance evidence for EVENTS or CODEC.
+
+## Root of the JSON tree (SPEC §6)
+
+All three loaders check the root with an exact key list.
+
+| Root key | K | D | S | Note |
+|---|---|---|---|---|
+| `kind` | Covered | Covered | Covered | Must be `"machine"` |
+| `alula_version` | Restricted | Restricted | Restricted | K: absent, `0.34`, `0.36`, `0.37`, `0.38`. D: the same plus `0.35`. S: absent, `0.34`, `0.36`, `0.37`, `0.38` |
+| `machine`, `revision`, `title` | Covered | Covered | Covered | `revision` is a safe integer, at least 1 (K, D) or above 0 (S); `title` is any string |
+| `types` | Restricted | Restricted | Refused | K, D: `{variants: [{name, cases: [{name}]}]}` only |
+| `input` | Restricted | Restricted | Refused | `{fields: [{name, type}]}` only |
+| `data` | Restricted | Restricted | Restricted | K, D: enum mirrors with `initial.from_input`. S: zero or more `str` items with a string literal `initial` |
+| `parties` | Refused (must be `[]`) | Refused (must be `[]`) | Restricted | S: `free_input` and `human` only |
+| `initial`, `states`, `ends` | Restricted | Restricted | Restricted | See §4 |
+| any other key | Refused | Refused | Refused | Includes `constants`, `params`, `functions`, `primitives`, `includes`, common events, `format`, `version` |
+
+Version deviations from SPEC §6:
+
+- SPEC reads `0.32`–`0.38` and gives a tree without `alula_version` the current
+  version. The SDK treats an absent key as the legacy 0.34 shape, reports
+  `null` in `describe()` and refuses `0.32`, `0.33`, `0.35` (K, S) and `0.39`.
+- A version label is checked, not established. A tree relabelled by hand loads
+  if its shape fits.
+- Tests: `test/core.test.mjs` (`version`, `0.33`), `test/session038.test.mjs`
+  (`0.33`, `0.35`, `0.39`, `0.38.0`, non-string), `test/version-matrix.test.mjs`.
+
+## SPEC — sections 1 to 6
+
+### §1 File of the machine
+
+| Item | Status | Detail | Code / tests |
+|---|---|---|---|
+| `*.alula.md` source, sections, tables, `//` comments | Outside the SDK | The SDK never reads or compiles sources. Compiled trees come from the pinned CLI | `test/kanban038/kanban.test.mjs` compiles sources with `ALULA_CLI_038` and compares bytes |
+| `- revision:` integer | Covered | Checked at load; not compared with any host registry | `src/machine.mjs`, `src/session.mjs`; `test/version-matrix.test.mjs` |
+| `## Параметры` overrides | Refused | No `params` key at the root | — |
+| `## Вход` fields, `?T` missing field, `Инвариант` | Restricted | K: exactly two fields with distinct enum types. D: one or more enum fields. No optional fields, no invariants. S: no input at all | `src/types.mjs` `readInput`; `test/decision.test.mjs` |
+| `input_rejected` and `NoResult` on bad input | SDK-only | K, D throw a `TypeError` before any change. No journal event is produced | `test/parity.test.mjs`, `test/explain.test.mjs` |
+| Party kinds `agent`, `enhanced`, `gatekeeper`, `machine`, `service` | Refused | S: `party kind`. K, D: no parties | `src/session.mjs` `readSignals` |
+| `свободный_ввод` (`free_input`) | Covered (S) | No counter key allowed; signals with none or one `str` field | `fixtures/move/move.json` |
+| `human(итог ИсходВорот)` | Restricted (S) | `counter` key required and must not name a datum. The counter is never created or advanced. Signals are taken by name without a gate identifier | `test/lifecycle.test.mjs` |
+| `настройка`, `разбор`, `профиль`, `Предел запросов` | Refused (S) | Exact party keys are `name`, `id`, `kind`, `signals` and, for `human`, `counter` | `src/session.mjs` |
+| Signal with several fields, or a non-string field | Refused (S) | `one field`, `field type` | `test/session.test.mjs` |
+| Same signal name on two parties | Refused (S) | `duplicate signal`. The spec and EVENTS §5 resolve by `(kind, party, signal)`; the SDK takes a bare name | `test/contract-context.test.mjs` covers only the contract diagnostic |
+| Agent response codec (§1 list) | Absent | No party receives replies | — |
+
+### §1a Language of the file and keywords
+
+Outside the SDK. Keywords, transliteration, `## Имена`, distinctness spaces and
+the glossary hash are compiler checks. The SDK sees only JSON names as they
+are in the tree and checks name consistency inside the tree (duplicate state,
+signal, datum, type and case names).
+
+### §1b Canonical view for generators
+
+Outside the SDK. The SDK does not write Alula text. Its own canonical JSON
+(`canonical()` in `src/session.mjs`, sorted keys, array order kept) is a
+checkpoint binding, not the generator of this section.
+
+### §2 Types and data
+
+| Type or rule | K | D | S | Code / tests |
+|---|---|---|---|---|
+| Enum without fields and without values | Covered | Covered | Refused | `src/types.mjs` `readTypes`; a `values` key, a field key or a record node is refused |
+| Enum with values, enum with fields, record | Refused | Refused | Refused | `test/data/mutations.json` (`why: profile`: enum values, a record) |
+| `строка` (`str`) | Absent | Absent | Covered | `src/session.mjs` `readData` |
+| `число`, `число>=n`, `вещественное`, `булево`, `ид`, literal set | Refused | Refused | Refused | `data type`, `field type`. SplitAdmission uses boolean data and is refused by all three loaders: `test/admission/admission.test.mjs` |
+| `?T`, `[]T`, `словарь`, `полный_словарь`, tuple | Refused | Refused | Refused | — |
+| `Состояние`, `Сигнал`, `СобытиеЖурнала`, `ИсходВорот` | Absent | Absent | Absent | — |
+| Ordering comparisons, strict equality of 0.29 | Restricted | Restricted | Absent | Only `==` and `!=` on case names: `src/condition.mjs` |
+| Data `начальное` as `вход.<поле>` | Covered | Covered | Refused | `initial.from_input` must name the same field |
+| Data `не убывает`, path rows `имя[*].поле` | Refused | Refused | Refused | `exact` on data items |
+| Data lifetime: data saved with the state | N/A | N/A | Covered | `checkpoint()` stores `state` and `data`; `test/lifecycle.test.mjs`, `test/restart-matrix.test.mjs` |
+| `вход` read in rows (0.36+) | Covered | Covered | N/A | `hasDirectInput`; `test/kanban036`–`038` (direct, mirrored, mixed) |
+| Engine data, counters, `открытые_запросы`, `запрос_вызова`, `к_отправке` | Absent | Absent | Absent | — |
+
+Numbers inside trees, inputs and checkpoints must be safe integers
+(`dataOnlyCopy`). No Alula integer arithmetic exists in any profile.
+
+### §3.1 Expression grammar
+
+| Node | K | D | S | Code / tests |
+|---|---|---|---|---|
+| `and`, `or` | Covered | Covered | Refused | Depth limit 32 (`condition depth`): `test/core.test.mjs` |
+| `==`, `!=` with a `variant` on the right | Covered | Covered | Refused | `src/condition.mjs` |
+| `field` of `name input` | Covered (0.36+) | Covered (0.36+) | N/A | Direct read; excluded from `reads` |
+| `name` of a data mirror | Covered | Covered | Refused | `test/parity.test.mjs` |
+| `lit` string | Refused | Refused | Covered | `src/session.mjs` `literal` |
+| `lit true` | Covered | Covered | Covered | Only as `when` and `else` |
+| `name` of a datum | Refused | Refused | Covered | In end answers and assignments |
+| Bound field name in an assignment | N/A | N/A | Covered | `bind` must name the signal's only field; the binding must not shadow a datum |
+| `not`, arithmetic, `<`, `<=`, `>`, `>=`, `??`, ranges, `если`, `выбор`, blocks, `пусть`, lambdas, calls, record and list literals, `concat`, `событие.<поле>`, readable engine names | Refused | Refused | Refused | `exact` key lists and `condition op`, `expression op`; `test/core.test.mjs` (unsupported nodes), `test/session.test.mjs` |
+
+Every node is validated at load, including branches that no input can reach
+(`test/core.test.mjs`: nested `or` validates an unreachable branch). The
+native `alula check` does not perform several of these checks; trees it
+accepts are refused by the profiles (`test/data/mutations.json`, 29 `profile`
+cases listed in `docs/parity.md`).
+
+### §3.2 Types of expressions
+
+Restricted (K, D). The only typed expression is equality of an enum input
+with a declared case of the same enum type. A literal, a case of another
+type or an unknown case on the right is refused. List concatenation, optionals,
+literal sets and `ид` are absent.
+
+### §3.3 Evaluation
+
+| Rule | Status | Detail |
+|---|---|---|
+| Strict left-to-right evaluation, first matching row | Covered (K, D) | `rules.find` in `src/machine.mjs`; `test/core.test.mjs` |
+| Lazy `&&`, `||` | Restricted (K, D) | Short-circuit at run time; both sides already validated at load |
+| Machine errors (`overflow`, `division_by_zero`, `duplicate_key`, …) and the ОШИБКА entry | Absent | No partial operation exists in any profile, so `machine_error` and `fork_no_match` cannot occur |
+| Program defects (`обязательно(пусто)`, `недостижимо`) | Absent | — |
+| `строка(x)` formatting | Absent | — |
+| Assignments in one row see the previous ones | Covered (S) | `readAppeal` closures run in order over the session map; `test/session.test.mjs` |
+
+### §4.1 States, general
+
+| Item | K | D | S | Code / tests |
+|---|---|---|---|---|
+| Kinds `fork` and `end` | Covered | Covered | Refused | S: `state kind` |
+| Kinds `appeal` and `end` | Refused | Refused | Covered | K, D: `initial state kind` |
+| Kind `operation` | Refused | Refused | Refused | — |
+| Initial state | Covered | Covered | Covered | K, D: must be the only fork. S: must be an appeal (`initial appeal`) |
+| First suitable row wins | Covered | Covered | Restricted | S keeps one row per signal name per state (`transition`); there is no ordering between signals |
+| `reads` derived, not declared | Covered | Covered | Covered | K, D: `initial reads`. S: `checkReads` (`reads count`, `unexpected read`) |
+| `Читает:` key in the tree | Refused | Refused | Refused | Exact state keys |
+| `то_же` | N/A | N/A | Covered | A row whose `to` is its own state; applied, reported as `applied`: `test/lifecycle.test.mjs` |
+| `предыдущее`, `возврат_подготовки` | Refused | Refused | Refused | `to` must be an existing state |
+| `заново` column | Refused | Refused | Refused | — |
+| `иначе` row of a fork | Restricted | Restricted | N/A | Mandatory on the last row, as `else: true`; an unconditional row with actions is refused |
+| `fork_no_match` on an exhausted fork | Absent | Absent | N/A | Cannot be reached |
+| Exhaustiveness by type | Absent | Absent | N/A | Not checked; `else` is always required |
+| Prose, key rows with `- ` marker | Outside the SDK | | | — |
+
+### §4.2 Appeal
+
+| Item | S | Code / tests |
+|---|---|---|
+| `Сторона` (`party`) | Covered: must be a declared party, and the row's signal must belong to it (`transition`) | `src/session.mjs` `readAppeal` |
+| Request table (`inputs`), `- Запрос:` as a whole expression | Refused: exact keys are `name`, `kind`, `party`, `reads`, `rows` | — |
+| `Набор`, `Срок тишины`, `Правит`, `Проверка`, `Возвратов формы` | Refused | — |
+| Appeal to `свободный_ввод` with no request | Covered | `fixtures/move/move.json` |
+| Row `n` sequential, `to` exists | Covered | `transition` |
+
+K and D refuse every appeal.
+
+### §4.3 Events of an appeal
+
+| Event | S | Code / tests |
+|---|---|---|
+| `signal` without fields | Covered | `event` keys `kind`, `name` |
+| `signal` with one field bound to a new name | Covered | `event.bind` of exactly one key |
+| `ответ`, `ответ(имя)`, `ответ: Форма`, `сбой`, `сбой(причина …)` | Refused | `event.kind === 'signal'` |
+| Condition column and `иначе` rows | Refused | Row keys are `n`, `event`, `to`, `actions` |
+| Machine signals (`стоп`, `отмена`, parent signals) | Refused | Not declared by any accepted party |
+| Binding that shadows a datum | Refused (`binding shadows datum`) | `test/session.test.mjs` |
+| Signal from another party than the state's | Refused at load (`transition`); a declared signal with no row in the current state is `ignored` at run time | `test/lifecycle.test.mjs` |
+| Gate identifier of a human signal | Absent | Human signals carry no identifier |
+
+### §4.4 On accept
+
+Refused (S). No `on_accept` key is accepted. Nothing runs before a transition.
+
+### §4.5 Operation
+
+Refused in all profiles. No entry bindings, no acting calls.
+
+### §4.6 Fork
+
+| Item | K | D | Code / tests |
+|---|---|---|---|
+| One fork as the initial state | Covered | Covered | `test/core.test.mjs` |
+| Rows with `event.kind === "now"`, `cond`, last row `else` | Covered | Covered | `src/machine.mjs` |
+| `При входе` bindings, volatile calls in conditions | Refused | Refused | `exact` on fork and rows |
+| Actions on a row, `when`, `rerun` | Refused | Refused | `test/admission/admission.test.mjs` (`actions: [{do:'send'}]`) |
+| A second fork or an appeal between fork and ends | Refused (`every other state is an end`) | Refused | `test/compat.test.mjs` |
+| Unreachable end | Refused (`unreachable end`) | Refused | `test/compat.test.mjs` |
+| Result enum equal to an input enum | Refused (`result type`) | Refused | — |
+| Chain of forks after a row | Refused | Refused | — |
+
+S refuses forks.
+
+### §4.7 End and `## Выход`
+
+| Item | K | D | S | Code / tests |
+|---|---|---|---|---|
+| End state `{name, kind, reads}` | Covered | Covered | Covered | K, D: `reads` must be empty |
+| `ends.result` | Covered: a declared enum, distinct from input types | Covered | Covered: `str` only | `src/machine.mjs`, `src/session.mjs` `readEnds` |
+| One row per end, `n === 1`, `when` is `lit true` | Covered | Covered | Covered | Any other `when` is refused |
+| `answer` kind `answer` | Covered | Covered | Covered | — |
+| Answer value | `variant` of the result type | the same | string literal or a datum name | `test/session.test.mjs` |
+| `Отказ(код, текст)` (`refusal`) | Refused | Refused | Refused | `test/data/mutations.json` (`a refusal answer`) |
+| Several `когда` rows per end, `остановка в […]` | Refused | Refused | Refused | `answers.has(row.state)` |
+| `Кроме` | Refused | Refused | Refused | Exact end keys |
+| Entry actions and `журнал` at an end | Refused | Refused | Refused | — |
+| `запись_перехода` | Absent | Absent | Absent | — |
+| Answer at a terminal state | N/A | N/A | Covered: derived from data on every snapshot; `null` while waiting | `test/lifecycle.test.mjs` |
+
+### §5 Actions
+
+| Action | S | Code / tests |
+|---|---|---|
+| `assign` to a declared datum | Covered | `do === 'assign'`, `target` is a datum |
+| Value: string literal, datum, bound field | Covered | `expression()` in `src/session.mjs` |
+| `+=`, `.добавить`, `поле[ключ] = …`, `без_ключа`, `убрать` | Refused | `assignment` |
+| `журнал`, `ошибка_машины`, `передать`, `отменить_открытые` | Refused | `test/session036`–`038` (`do = 'emit'`) |
+| `пусть`, blocks, `если`, `для`, acting calls | Refused | `assignment` |
+| Journal codes and `machine_data` encoding | Absent | — |
+
+K and D refuse actions.
+
+## SPEC — sections 7 to 12
+
+### §7 Tools and classes
+
+Refused in all profiles. `primitives` is not a root key, there is no host
+registry, no `bind_pure`, `bind_volatile` or `bind_acting`, and no call node.
+`новый_ид` is absent.
+
+### §7a Standard tools, host contract, language codes
+
+| Item | Status |
+|---|---|
+| `новый_ид()`, `событие.момент` | Absent |
+| `КодСбоя`, `ИсходДекодирования(T)`, library `контракт` | Absent; no tree carries them into an accepted profile |
+| Engine data `запрос_вызова`, `открытые_запросы` | Absent |
+| Events `ответ`, `сбой`, `часть`, `срок` | Absent |
+| Language journal codes | Absent; the SDK writes no journal |
+| Service records `alula-services/1` | Outside the SDK (host registry) |
+
+### §7b Boundary of machine, engine and host
+
+Design alignment only, not a tested conformance:
+
+- The machine chooses a row; the host does everything else. The SDK has no
+  implicit host action (`test/package.test.mjs`: entry points work without a
+  DOM or a host).
+- An applied `то_же` row is reported as `applied` even without a data change
+  (`test/lifecycle.test.mjs`).
+- A free-input signal with no row in the current state produces no transition
+  (`ignored`).
+- Authenticating the sender, the logical event key, durable deduplication,
+  receipt history, consistent commit and delivery confirmation are host work.
+  Example hosts that rehearse parts of it: `scripts/verify-delivery.mjs`
+  (SQLite outbox, lost reply, deduplication control), `scripts/verify-backlog.mjs`
+  (durable queue, receiver outage), `scripts/verify-race.mjs` (two writers),
+  `scripts/verify-journal.mjs` and `scripts/verify-restore.mjs` (recovery).
+- `Engine.open_request` and `Engine.open_requests` have no counterpart: the
+  SDK holds no open requests.
+
+### §8 Functions, constants, parameters
+
+Refused. No `functions`, `constants` or `params` root key. No author function
+body is evaluated.
+
+### §9 Libraries
+
+Refused. An `includes` key is not accepted even when the library content is
+already copied into the tree, as SPEC §6 says an interpreter needs. The Pause
+library, its parameters, its data, common events and `Куда: предыдущее` are
+outside every profile. No fixture exercises a tree produced from a library.
+
+### §10 Table checks
+
+Outside the SDK (compiler). The SDK runs its own load checks: exact key sets,
+versions, names, duplicates, types of expressions, derived `reads` against
+declared `reads`, reachability, one end row per end. It does not check
+keywords, transliteration, journal templates, `новый_ид` placement or party
+registries.
+
+### §11 Tests
+
+Outside the SDK. The SDK does not read `<имя>.alula.test.json`. Native test
+files are used only by the CLI in `test/native-session` and `test/admission`
+to obtain reference answers.
+
+### §12 Catalogue of built-in functions
+
+None is implemented. A call node is refused in every profile. For the record,
+the absent entries are: `есть`, `обязательно`, `обязательно_непустое`, `строка`,
+`текст_записи`, `вещественное`, `число`, `длина`, `a..b`, `a..=b`, `склеить`,
+`наибольшее`, `наименьшее`, `ключи`, `значения`, `без_ключа`, `убрать`,
+`событие_журнала`, `конец`, `фильтр`, `отобразить`, `любой`, `все`, `количество`,
+`первый_где`, `словарь`, `свёртка`, `время_в_текст`, `текст_во_время`,
+`декодировать`, `новый_ид`.
+
+## EVENTS — event lifecycle protocol
+
+The document calls itself an experimental candidate with no production
+backend. The SDK implements none of its normative sections. The rows below
+record the nearest SDK behaviour so that a reader does not mistake it for
+conformance.
+
+| Section | Status | Nearest SDK behaviour / host work |
+|---|---|---|
+| §1 Scope and correspondence | Absent | — |
+| §2 Contract, build, open actions (`contract_id`, `artifact_id`, `instance.describe`) | Absent | `describe()` (SDK-only) lists names of the loaded tree; it is not a manifest and has no identifier. `assertContract` (SDK-only) compares that list with a host-owned expectation |
+| §3 Typed data in the envelope | Absent | S accepts a string payload for a signal with one field, nothing else |
+| §4 Envelopes (`event_id`, `instance_id`, `contract_id`, `event_kind`, `data`) | Absent | `feed(name, input)` and `transition(name, input)` take a signal name and an optional string |
+| §5 Trust and admission, resolution by `(kind, party, signal)` | Absent | Resolution is by bare signal name, unique across parties. An undeclared name or a wrong payload throws a `TypeError` before any change (`test/lifecycle.test.mjs`) |
+| §6 Receipt statuses and transitions | Absent | `transition()` returns `applied` or `ignored` for one call. It is a return value, not a stored receipt; there is no `queued`, `accepted`, `rejected`, `superseded` or `cancelled` |
+| §7 Arbitration, order, commit, gates, candidates, two windows | Absent | Each call is synchronous and single-threaded. No queue, no selection version, no outbox |
+| §8 Dedup and storage | Absent | Host work. A repeated signal after an end is `ignored` with the previous answer still visible; the host must not repeat an effect (`README.md`, `CONVENTION.md`) |
+| §9 Operations, errors and bindings (`event.submit`, `event.status`, JSON-RPC, HTTP, WS, stdio) | Absent | Host work |
+| §10 Admission to production | Absent | The mandatory probes are not run against the SDK because the profile is not implemented |
+
+Checkpoint (`alula/session/1`, SDK-only): `{profile, tree, state, data}` with
+the canonical JSON text of the whole tree. It stores no queue, gate, receipt or
+counter. Restore checks the profile, the exact tree text, the state and the
+data (`src/session.mjs` `restore`; `test/lifecycle.test.mjs`,
+`test/factory.test.mjs`, `test/version-matrix.test.mjs`). Native `restart` is
+compared with a JSON round trip of this record in
+`test/native-session/native-session.test.mjs` and `test/restart-matrix.test.mjs`.
+
+## CODEC — typed values and JSON codec
+
+| Section | Status | Detail |
+|---|---|---|
+| Scope and two levels | Absent | The SDK has no typed value domain and no typed canonical bytes |
+| Typed representation table | Restricted | Only two rows have a counterpart: `str` as a JSON string (S data), and a fieldless enum as the runtime form `{"$variant": T, "name": Case}` with an optional `fields: {}` (K). The common-contract form `{"case", "fields"}` is refused (`test/data/codec-cases.json`). `bool` appears only as the literal `true` in `when` and `else` |
+| Schema grammar | Absent | No descriptors, no declaration table |
+| `f64` | Absent | No floating value can be loaded; JSON numbers in copied data must be safe integers |
+| Typed canonical bytes | Absent | — |
+| Canonical `f64` | Absent | — |
+| Canonical manifest and identities | Absent | `describe()` keys (`profile`, `machine`, `revision`, `alula_version`, `input`, `ends`, `types`, `parties`, `initial`, `states`, `data`) differ from the manifest keys (`types`, `parties`, `signals`, `queries`, `codec`, `event_envelope`) |
+| Test vectors | Absent | None of the listed bytes or digests is produced or checked |
+| Boundary of checks | Absent | No encoder, decoder or digest exists to probe |
+
+Input validation in K and D is a type check before canonicalisation in the
+sense of CODEC "Typed representation": a value outside the declared enum, an
+unknown case, an extra key or a non-object is refused (`checkValue` in
+`src/types.mjs`; `test/parity.test.mjs`). D takes a bare case name and builds
+the same wire value itself; a native test passes `{"$variant": …}` where the
+JavaScript call rejects it (`README.md`, "Named decision inputs").
+
+## Known differences from the native runner
+
+These are measured and deliberate. They are not conformance.
+
+| Case | SDK | Native 0.34–0.38 runner | Evidence |
+|---|---|---|---|
+| Unknown signal name | `TypeError`, state unchanged | Step accepted, state and data unchanged | `test/native-session/README.md` |
+| Field signal without `input`, or `null` | `TypeError` | Empty string written in an active row | same |
+| Object or array as `input` | `TypeError` | JSON text written | same |
+| Fieldless signal with an extra `input` | `TypeError` | Row applied | same |
+| Extra input field in a scenario | Refused | Top-level reader ignores it (`allowed`) | `test/admission/README.md` |
+| Missing `alula_version` | Legacy 0.34 shape | Current version | `src/machine.mjs`, `src/session.mjs` |
+| Trees accepted by `alula check` but outside a profile | Refused at load | Accepted | `test/data/mutations.json` |
+| Restore format | `alula/session/1` checkpoint | Native `restart` | `test/restart-matrix.test.mjs` |
+
+## Consolidated gaps
+
+1. Only fieldless enums (K, D) and strings (S) exist as values.
+2. No composite values, numbers, booleans as data, optionals, records, lists or maps.
+3. No operation states, no chains of forks, no fork without `else`.
+4. No conditions on signal rows, no `иначе` rows, no common events.
+5. No entry work, on-accept blocks, journals, machine errors or the ОШИБКА end.
+6. No `Отказ`, no conditional output rows, no `Кроме`.
+7. Parties: only `free_input` and a counterless `human` without gates (S); none (K, D).
+8. No tools, no host bindings, no author functions, no catalogue functions.
+9. No libraries, including the implicit `контракт` and Pause.
+10. No event protocol: envelopes, receipts, arbitration, dedup, storage.
+11. No value codec: no typed bytes, digest, manifest or vectors.
+12. Source compilation, keyword and table checks, and test files stay with the CLI.
+
+## Evidence index
+
+| Area | Tests | Fixtures |
+|---|---|---|
+| K and D against Nova 0.34.1 | `test/parity.test.mjs`, `test/compat.test.mjs` | `fixtures/kanban/task.json`, `test/data/*.json` |
+| K and D against 0.36, 0.37, 0.38 compilers | `test/kanban036`, `test/kanban037`, `test/kanban038` | `test/kanban*/task.alula.json`, `mirror`, `mixed` |
+| Decision tree shape, `explain`, `describe` | `test/core.test.mjs`, `test/decision.test.mjs`, `test/explain.test.mjs`, `test/describe.test.mjs` | — |
+| Admission corpus (one enum fork, contract before the call) | `test/admission/admission.test.mjs`, `test/admission/contract.test.mjs` | `test/admission/fixtures-036`…`038` |
+| S against 0.34.1, 0.36, 0.37, 0.38 | `test/session.test.mjs`, `test/session036`…`038.test.mjs`, `test/native-session/native-session.test.mjs` | `fixtures/move`, `test/native-session/fixtures/note` |
+| Transition status, checkpoint, resume | `test/lifecycle.test.mjs`, `test/factory.test.mjs`, `test/empty-data.test.mjs`, `test/restart-matrix.test.mjs` | — |
+| Data-only boundary (getters, depth 64, sharing budget, cycles) | `test/data-only.test.mjs` | — |
+| Host contract | `test/contract.test.mjs`, `test/contract-context.test.mjs`, `test/session-data-contract.test.mjs` | — |
+| Versions and rollback | `test/version-matrix.test.mjs` | — |
+| Host examples (release check only) | `scripts/verify-*.mjs` | `examples/kanban` |
+
+Release-check scale for the S profile, from `README.md`: 2,400 generated Move
+and Note scenarios on eight retained trees plus 160 invalid inputs, with the
+native interpreter checked after each step. These scenarios use strings,
+signals and assignments only; they add no coverage to the rows marked Absent.
