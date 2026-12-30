@@ -429,3 +429,9 @@ Base e8ef909a0ca93b1074381396a751be527fa325c7. Both queue reads stable.
 
 - [x] Infer homogeneous typed optional scalar lists for map, filter, count and first_where.
 - [x] Distinguish no match from a matched absence, check guards, replay, native programs, browsers and rollback.
+
+## Group summaries — reducing optional items
+Base 1a30c858815003171d62545f412db30592c99d81. Both queue reads stable.
+
+- [x] Verify any, all, integer and boolean fold on optional scalar lists, including empty inputs.
+- [x] Reject unguarded access and unsafe accumulators. Verify native results, replay, browsers and rollback.

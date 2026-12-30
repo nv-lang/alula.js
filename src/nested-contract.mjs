@@ -336,11 +336,16 @@ function summaryReads(schema,value,collections,t) {
     keys(x,'op items')
     return list(x.items,'summary items').length===0
   }
+  function conditionalShape(x) {
+    keys(x,'op cond then else')
+    // Format 3.3 allows else-if chains but rejects a direct if in then.
+    check(x.then.op!=='if','nested then expression')
+  }
   // The declared field supplies context for none only at the output
   // boundary. A nullable map item cannot leak into untyped arithmetic.
   function output(x,guards,expected) {
     if(x.op==='if') {
-      keys(x,'op cond then else')
+      conditionalShape(x)
       check(infer(x.cond,guards).type==='bool','conditional guard')
       output(x.then,guarded(guards,x.cond,true),expected)
       output(x.else,guarded(guards,x.cond,false),expected)
@@ -460,8 +465,7 @@ function summaryReads(schema,value,collections,t) {
           const item=collection.type.slice(2)
           const overRows=rows(collection.type)
           const overOptional=collection.type.startsWith('[]')&&optionalScalar(item)
-          check(sequence(collection.type)||
-            (overOptional&&['map','filter','count','first_where'].includes(x.fn)),'callback collection')
+          check(sequence(collection.type)||overOptional,'callback collection')
           keys(fn,'op params body')
           check(fn.op==='lambda','list callback')
           const params=tuple(fn.params,fold?2:1)
@@ -558,7 +562,7 @@ function summaryReads(schema,value,collections,t) {
           :{type:right.type}
       }
       case 'if': {
-        keys(x,'op cond then else')
+        conditionalShape(x)
         check(visit(x.cond).type==='bool','conditional guard')
         const yes=infer(x.then,guarded(guards,x.cond,true))
         const no=infer(x.else,guarded(guards,x.cond,false))

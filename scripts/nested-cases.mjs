@@ -1398,3 +1398,53 @@ export function optionalOpInvalid(){
     ])
   ]
 }
+
+export const optionalReduceNames=['AnyVote','AllNames','VoteBalance','VoteParity']
+export function optionalReduceCases(name){
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const [type,fields]={
+      AnyVote:['AnyReport',{found:answers[0]===true,missed:lost}],
+      AllNames:['AllReport',{clean:missing[0]!=='a',received:ok}],
+      VoteBalance:['BalanceReport',{balance:!ok?5:answers[0]?8:3,missed:lost}],
+      VoteParity:['ParityReport',{missed:lost,odd:answers[0]!==true}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function optionalReduceInvalid(){
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=optionalReduceCases(name)
+    const call=pair.parent.ends.rows[0].answer.value.fields[key]
+    change(call,call.args.at(-1))
+    return pair
+  })
+  return [
+    ...mutate('AnyVote','found',[
+      (_,fn)=>fn.body=fn.body.right,
+      (_,fn)=>fn.body.op='or',
+      (_,fn)=>fn.body.left.args=[{op:'some',operand:lit(false)}],
+      (_,fn)=>fn.body=ref('x')
+    ]),
+    ...mutate('AllNames','clean',[
+      (_,fn)=>fn.body.right=lit('a'),
+      (_,fn)=>fn.body=lit(0),
+      x=>x.args[0].args[1].body=ref('x')
+    ]),
+    ...mutate('VoteBalance','balance',[
+      x=>x.args[1]=lit(Number.MAX_SAFE_INTEGER),
+      x=>x.args[1]=lit(Number.MIN_SAFE_INTEGER),
+      (_,fn)=>fn.body.right=ref('acc'),
+      (_,fn)=>fn.body.right=ref('x'),
+      (_,fn)=>fn.body.right.right.cond.op='or',
+      (_,fn)=>fn.body.right.left.then=structuredClone(fn.body.right.right)
+    ]),
+    ...mutate('VoteParity','odd',[
+      (_,fn)=>fn.params=['x','x'],
+      (_,fn)=>fn.body=ref('x'),
+      (_,fn)=>fn.body.right.right=lit(0)
+    ])
+  ]
+}
