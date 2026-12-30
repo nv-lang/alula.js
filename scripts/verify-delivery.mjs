@@ -32,10 +32,12 @@ function receiver(db, {dedup = 'on', crash = false} = {}) {
     if (message.stage === 'committed' && crash) child.kill('SIGKILL')
   })
   const exited = new Promise(resolve => child.on('close', (code, signal) => {
+    clearTimeout(watchdog)
     record.exit = {code, signal}
     markReady()
     resolve()
   }))
+  record.exited = exited
   record.url = async () => {
     await ready
     const hello = record.messages[0]
@@ -89,51 +91,55 @@ const expected = [[1, op, card]]
 // Every claimed success is checked here; the broken control must fail here.
 function verify(receiverDb, senderDb, ackedBy) {
   const effects = stored(receiverDb)
-  assert.deepEqual(effects, expected)
+  assert.deepEqual(effects, expected, 'receiver effects differ')
   const record = outbox(senderDb)
-  assert.deepEqual(record, {...delivered, acked_by: ackedBy})
+  assert.deepEqual(record, {...delivered, writer: ackedBy, acked_by: ackedBy})
   return {effects, outbox: record}
 }
-const delivered = {status: 'delivered', writer: 'old', payload: {id: op, answer: card}, state: 'Applied', acks: 2}
+const delivered = {status: 'delivered', payload: {id: op, answer: card}, state: 'Applied', acks: 2}
 
 // Interrupt once, then restart the receiver and retry. `dedup` is the
 // receiver's guard for the restart; it is 'off' only for the control.
 async function exchange(apps, dir, name, dedup) {
   const receiverDb = join(dir, name + '-receiver.sqlite')
   const senderDb = join(dir, name + '-outbox.sqlite')
+  const from = name === 'rollback' ? 'new' : 'old'
+  const to = from === 'old' ? 'new' : 'old'
   const broken = receiver(receiverDb, {crash: true})
   let restarted
   try {
-  const first = await broken.url()
-  const sent = await sender(apps.old, senderDb, {mode: 'start', name: 'old', url: first.url})
-  await broken.exited
-  assert.equal(sent.code, 3, 'no acknowledgment')
-  assert.equal(sent.report.status, 'unacked')
-  assert.equal(broken.exit.signal, 'SIGKILL')
-  assert.equal(broken.messages.at(-1).stage, 'committed')
-  // The effect is durable although its sender never learned it.
-  const durable = {effects: stored(receiverDb), outbox: outbox(senderDb)}
-  assert.deepEqual(durable, {effects: expected, outbox: {...delivered, status: 'unacked', acked_by: null, acks: 0}})
+    const first = await broken.url()
+    const sent = await sender(apps[from], senderDb, {mode: 'start', name: from, url: first.url})
+    await broken.exited
+    assert.equal(sent.code, 3, 'no acknowledgment')
+    assert.equal(sent.report.status, 'unacked')
+    assert.ok(!broken.timeout)
+    assert.equal(broken.exit.signal, 'SIGKILL')
+    assert.deepEqual(broken.messages.at(-1), {stage:'committed',id:op,seq:1})
+    // The effect is durable although its sender never learned it.
+    const durable = {effects: stored(receiverDb), outbox: outbox(senderDb)}
+    assert.deepEqual(durable, {effects: expected, outbox: {...delivered, writer: from, status: 'unacked', acked_by: null, acks: 0}})
 
-  restarted = receiver(receiverDb, {dedup})
-  const again = await restarted.url()
-  assert.notEqual(again.pid, first.pid)
-  const retry = await sender(apps.new, senderDb, {mode: 'retry', name: 'new', url: again.url})
-  const replay = await sender(apps.old, senderDb, {mode: 'retry', name: 'old', url: again.url})
-  assert.notEqual(retry.pid, replay.pid)
-  assert.equal(retry.report.answer, card)
-  // The same ID with a different content is refused and changes nothing.
-  const conflict = await sender(apps.new, senderDb, {mode: 'retry', name: 'new', tamper: 'replaced', url: again.url})
-  // The guard on: refused. The guard off: the altered payload is stored.
-  const refusal = dedup === 'on' ? {code: 2, status: 'conflict'} : {code: 0, status: 'delivered'}
-  assert.deepEqual({code: conflict.code, status: conflict.report.status}, refusal)
-  assert.deepEqual(stored(receiverDb), dedup === 'on' ? expected : [...expected, [2, op, card], [3, op, card]])
-  return {durable, first: first.pid, restarted: again.pid, retry: retry.report, replay: replay.report,
-    conflict: conflict.report, senderExitCodes: [sent.code, retry.code, replay.code, conflict.code],
-    ...verify(receiverDb, senderDb, dedup === 'on' ? 'old' : 'new')}
+    restarted = receiver(receiverDb, {dedup})
+    const again = await restarted.url()
+    assert.notEqual(again.pid, first.pid)
+    const retry = await sender(apps[to], senderDb, {mode: 'retry', name: to, url: again.url})
+    const replay = await sender(apps[from], senderDb, {mode: 'retry', name: from, url: again.url})
+    assert.notEqual(retry.pid, replay.pid)
+    assert.equal(retry.report.answer, card)
+    // The same ID with a different content is refused and changes nothing.
+    const conflict = await sender(apps[to], senderDb, {mode: 'retry', name: to, tamper: 'replaced', url: again.url})
+    // The guard on: refused. The guard off: the altered payload is stored.
+    const refusal = dedup === 'on' ? {code: 2, status: 'conflict'} : {code: 0, status: 'delivered'}
+    assert.deepEqual({code: conflict.code, status: conflict.report.status}, refusal)
+    assert.equal(replay.report.answer, card)
+    assert.deepEqual([retry.code, replay.code], [0, 0])
+    return {durable, first: first.pid, restarted: again.pid, retry: retry.report, replay: replay.report,
+      conflict: conflict.report, senderExitCodes: [sent.code, retry.code, replay.code, conflict.code],
+      ...verify(receiverDb, senderDb, from)}
   } finally {
     // Both the killed and the live receiver are awaited before the files go.
-    await broken.exited
+    await broken.stop()
     if (restarted) {
       await restarted.stop()
       assert.deepEqual(restarted.exit, {code: 0, signal: null}, restarted.stderr)
@@ -152,20 +158,15 @@ try {
     const interrupted = await exchange(apps, dir, 'interrupted', 'on')
     assert.equal(interrupted.retry.status, 'duplicate')
     assert.equal(interrupted.replay.status, 'duplicate')
-    let control
-    try {
-      await exchange(apps, dir, 'control', 'off')
-    } catch (error) {
-      assert.equal(error.code, 'ERR_ASSERTION')
-      control = {detected: true, error: error.message, effects: stored(join(dir, 'control-receiver.sqlite')),
-        outbox: outbox(join(dir, 'control-outbox.sqlite'))}
-    }
-    // Without the guard every retry stores again and the conflict is accepted.
-    assert.ok(control, 'deduplication control was not detected')
-    assert.equal(control.effects.length, 4)
-    assert.deepEqual(control.effects.map(row => row[2]), [card, card, card, 'replaced'])
+    const rollback = await exchange(apps, dir, 'rollback', 'on')
+    assert.equal(rollback.retry.status, 'duplicate')
+    assert.equal(rollback.replay.status, 'duplicate')
+    await assert.rejects(exchange(apps, dir, 'control', 'off'),
+      error => error.code === 'ERR_ASSERTION' && error.message.startsWith('receiver effects differ'))
+    const effects = stored(join(dir, 'control-receiver.sqlite'))
+    assert.deepEqual(effects, [...expected,[2,op,card],[3,op,card],[4,op,'replaced']])
     report = {ok: true, node: process.version, tree: 'test/native-session/fixtures/038/move.json', installations,
-      operation: op, interrupted, controls: [control]}
+      operation: op, interrupted, rollback, controls: [{name:'no-dedup',detected:true,effects}]}
   } finally {
     rmSync(dir, {recursive: true, force: true})
   }

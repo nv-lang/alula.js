@@ -122,6 +122,12 @@ try {
   assert.equal(checks.shrink.traces.length,12)
   assert.equal(checks.overlap.exchanges.length,16)
   assert.equal(checks.overlap.parallel,64)
+  for (const flow of [checks.delivery.interrupted, checks.delivery.rollback]) {
+    assert.deepEqual(flow.senderExitCodes, [3,0,0,2])
+    assert.equal(flow.effects.length, 1)
+  }
+  assert.equal(checks.delivery.controls[0].detected, true)
+  assert.equal(checks.delivery.controls[0].effects.length, 4)
   assert.equal(checks.race.scenarios.length,6)
   assert.deepEqual(checks.race.controls.map(c=>c.name).sort(),['broken-cas','split-effect','stale-overwrite'])
   assert.ok(checks.race.controls.every(c=>c.detected))

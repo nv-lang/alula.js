@@ -26,7 +26,7 @@ const transaction = work => {
 }
 const finish = (status, extra) => {
   console.log(JSON.stringify({status, pid: process.pid, ...extra}))
-  process.exitCode = {duplicate: 0, conflict: 2, unacked: 3}[status]
+  process.exitCode = {delivered: 0, duplicate: 0, conflict: 2, unacked: 3}[status]
 }
 
 try {
@@ -56,10 +56,12 @@ try {
     if (arg.tamper) payload = {...payload, answer: arg.tamper}
   }
 
-  deliver(payload)
+  await deliver(payload)
 } catch (error) {
   console.error(error.stack)
   process.exitCode = 1
+} finally {
+  db.close()
 }
 
 async function deliver(payload) {

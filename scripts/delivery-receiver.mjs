@@ -20,24 +20,24 @@ const server = createServer(async (request, response) => {
   let text = ''
   for await (const chunk of request) text += chunk
   const action = JSON.parse(text)
-  // Storage work is synchronous and has no await inside: one request at a time.
-  const stored = db.prepare('SELECT answer FROM effects WHERE id = ? ORDER BY seq').all(action.id)
-  if (arg.dedup !== 'off') {
-    if (stored.length) return reply(response, stored[0].answer === action.answer ? 200 : 409,
-      {duplicate: true, answer: stored[0].answer})
-  }
+  let saved, prior
   db.exec('BEGIN IMMEDIATE')
   try {
-    const saved = db.prepare('INSERT INTO effects(id, answer) VALUES (?, ?)').run(action.id, action.answer)
+    if (arg.dedup !== 'off') {
+      prior = db.prepare('SELECT answer FROM effects WHERE id = ? ORDER BY seq').get(action.id)
+    }
+    if (!prior) {
+      saved = db.prepare('INSERT INTO effects(id, answer) VALUES (?, ?)').run(action.id, action.answer)
+    }
     db.exec('COMMIT')
-    // A broken reply: the commit is durable, the response is withheld until
-    // the parent kills this process.
-    process.send({stage: 'committed', id: action.id, seq: Number(saved.lastInsertRowid)})
-    if (arg.crash) return
   } catch (error) {
     db.exec('ROLLBACK')
     throw error
   }
+  if (prior) return reply(response, prior.answer === action.answer ? 200 : 409,
+    {duplicate: true, answer: prior.answer})
+  process.send({stage: 'committed', id: action.id, seq: Number(saved.lastInsertRowid)})
+  if (arg.crash) return
   reply(response, 200, {duplicate: false, answer: action.answer})
 })
 
