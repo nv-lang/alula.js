@@ -555,3 +555,9 @@ Different trees with equal ranges still use independent bounds. The Offset exten
 ShiftDelta, ShiftReverse, ShiftSum and ShiftChain cover 44 histories and 252 steps. After validating both integer subtrees, the loader follows additions and subtractions with an integer literal on either side. It records the sign and total offset with BigInt. The remaining expressions must match canonically within the same scope. Opposite terms cancel in sums and like terms cancel in differences. Equal signs and offsets allow the repeated operand checks for products, division and remainder.
 
 Each intermediate must fit the safe integer range even when the final answer is small. This proof does not rearrange products or infer relationships between unrelated names.
+
+### Literal factors in group summaries
+
+ScaleDelta, ScaleReverse, ScaleSum and ScaleChain cover 44 histories and 252 steps. The Affine extension follows literal multiplication on either side in addition to the shifts above. It tracks an exact coefficient and offset for one common expression. Equal coefficients cancel in differences, opposite coefficients cancel in sums, and identical coefficients and offsets allow the repeated operand checks.
+
+When the coefficient would exceed the safe integer range, the loader stops decomposition at that product and compares the remaining trees directly. The original operands must still pass every type, divisor and intermediate range check. The proof does not combine unrelated variables or distribute products of two variable expressions.

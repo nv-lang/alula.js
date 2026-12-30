@@ -574,4 +574,12 @@ Base b09dc34e91c40b1e8c20c6fabf355a46ab2deeea. Both queue reads stable.
 
 - [x] Compare integer expressions with a common base and signed literal shifts after checking both intermediates.
 - [x] Exercise reversed subtraction, multi-step shifts, independent bases, zero and overflow, CLI replay and changed checkpoint identity.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Affine 0.38
+
+Base 5de56a904cff87040e774ee3d46c0607a28838a2. Both queue reads stable.
+
+- [x] Compare integer expressions with a common base, literal factors and shifts after validating the original operations.
+- [x] Exercise reversed subtraction, negative and zero factors, nested scaling, bounded coefficient growth, overflow and changed checkpoints.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

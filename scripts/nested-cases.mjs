@@ -2158,3 +2158,28 @@ export function offsetInvalid(){
     return pair
   }))
 }
+
+export const affineNames=['ScaleDelta','ScaleReverse','ScaleSum','ScaleChain']
+export function affineCases(name){
+  return countCases(name,(ok,lost)=>{
+    const share={ScaleDelta:36,ScaleReverse:-24,ScaleSum:18,ScaleChain:-14}[name]
+    const shares=[-4,ok-2,4].filter(n=>n>=-4&&n<=4).map(()=>share)
+    return 'answer:'+JSON.stringify({$record:name.slice(5)+'Series',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function affineInvalid(){
+  return affineNames.flatMap(name=>[0,1,2,3].map(index=>{
+    const {pair}=affineCases(name)
+    const d=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    const [factor,root,term,zero]={
+      ScaleDelta:[d.right.right,4,d.left.right.right,0],
+      ScaleReverse:[d.right.right.left,6,d.right.left,3],
+      ScaleSum:[d.right.left,-3,d.left.left.right,0],
+      ScaleChain:[d.right.left.right,11,d.right.right,-3]
+    }[name]
+    if(index===0) term.value=zero
+    else factor.value=[null,root,Number.MAX_SAFE_INTEGER,false][index]
+    return pair
+  }))
+}

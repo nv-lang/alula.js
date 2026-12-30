@@ -310,22 +310,28 @@ function repeatedBounds(op,operand) {
     return interval(low,left>right?left:right)
   }))
 }
-// Decompose only integer shifts. The residual expression is opaque and
-// must match in the same scope. BigInt offsets are proof data only.
-function shifted(node) {
-  let sign=1n,offset=0n
-  while(node.op==='+'||node.op==='-') {
+// Maintain scale * node + offset. Both original operands have already
+// passed inference, including every intermediate overflow check.
+function affine(node) {
+  let scale=1n,offset=0n
+  while(node.op==='+'||node.op==='-'||node.op==='*') {
     const {op,left,right}=node
-    if(right.op==='lit') {
-      offset+=sign*(op==='+'?1n:-1n)*BigInt(right.value)
-      node=left
-    } else if(left.op==='lit') {
-      offset+=sign*BigInt(left.value)
-      if(op==='-') sign=-sign
-      node=right
-    } else break
+    const literalRight=right.op==='lit'
+    if(!literalRight&&left.op!=='lit') break
+    const value=BigInt(literalRight?right.value:left.value)
+    if(op==='*') {
+      const next=scale*value
+      // Even long products over zero must have bounded proof cost.
+      // Keep the entire remaining subtree as the opaque base.
+      if(next>9007199254740991n||next< -9007199254740991n) break
+      scale=next
+    } else {
+      offset+=scale*(op==='-'&&literalRight?-value:value)
+      if(op==='-'&&!literalRight) scale=-scale
+    }
+    node=literalRight?left:right
   }
-  return {base:canonical(node),sign,offset}
+  return {base:canonical(node),scale,offset}
 }
 function segmentBounds(op,a,b) {
   if(op==='+') return interval(a.min+b.min,a.max+b.max)
@@ -756,11 +762,11 @@ function summaryReads(schema,value,collections,t) {
         check(a.type==='int','integer operands')
         if(['>=','>','<=','<'].includes(x.op)) return {type:'bool'}
         // Both children have already passed type, overflow and divisor checks.
-        const left=shifted(x.left),right=shifted(x.right)
+        const left=affine(x.left),right=affine(x.right)
         if(left.base===right.base) {
-          if(x.op==='-'&&left.sign===right.sign) return interval(left.offset-right.offset)
-          if(x.op==='+'&&left.sign!==right.sign) return interval(left.offset+right.offset)
-          if(['*','/','%'].includes(x.op)&&left.sign===right.sign&&left.offset===right.offset)
+          if(x.op==='-'&&left.scale===right.scale) return interval(left.offset-right.offset)
+          if(x.op==='+'&&left.scale===-right.scale) return interval(left.offset+right.offset)
+          if(['*','/','%'].includes(x.op)&&left.scale===right.scale&&left.offset===right.offset)
             return repeatedBounds(x.op,a)
         }
         return bounds(x.op,a,b)
