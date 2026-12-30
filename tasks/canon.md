@@ -39,3 +39,16 @@ Acceptance includes Router, exhaustive enum forks and error journals,
 The reference corpus still has 99 unsupported cases and one different
 refusal. Follow up with records and nested data, then child machines,
 timers and the event protocol. Keep each boundary independently tested.
+
+## ChatSession and structured data (base 3767d308)
+
+Run all 39 reference scenarios against the pinned native interpreter and
+the installed SDK in Node, Chromium, Firefox and WebKit. Compare every
+declared expectation and the complete observable snapshots of two runs,
+one continuously live and one restored through JSON between every step.
+Include accepted but undispatched requests, late progress, cancellation,
+deadline boundaries, Unicode and repeated delivery. Reject incompatible
+checkpoints and malformed nested values. Exercise deliberate faults in
+queue persistence and timer handling before crediting this profile.
+Keep existing loaders closed to these trees. Track unsupported features
+separately, including external delivery guarantees beyond the interpreter.

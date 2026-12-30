@@ -46,7 +46,7 @@ try {
     import {realpathSync} from 'node:fs'
     import {fileURLToPath} from 'node:url'
     import {resolve} from 'node:path'
-    for(const [name,file] of Object.entries({alula:'index','alula/session':'session','alula/operation':'operation','alula/local':'local','alula/contract':'contract'})){
+    for(const [name,file] of Object.entries({alula:'index','alula/session':'session','alula/chat':'chat','alula/operation':'operation','alula/local':'local','alula/contract':'contract'})){
       const expected=resolve('node_modules/alula/src/'+file+'.mjs')
       assert.equal(realpathSync(fileURLToPath(import.meta.resolve(name))),expected)
       await import(name)

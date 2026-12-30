@@ -1,5 +1,6 @@
 // Run the public SDK in Playwright chromium, firefox and webkit against the
 // exact installed package. Nothing is skipped: a missing browser or root fails.
+import {chatTrace,checkChat} from './chat-trace.mjs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readdirSync,readFileSync,realpathSync,statSync} from 'node:fs'
@@ -225,6 +226,12 @@ try {
           if(end.snapshot.answer.name!=='Review'||end.path.length!==3) throw Error('fork chain')
           return {restart:result.snapshot.answer.name,foreignRefused:refused,path:end.path}
         },{flags,access:read('test/local/access.alula.json')})
+        const cases=readdirSync(join(root,'test/chat/tests')).sort().map(f=>read('test/chat/tests/'+f))
+        assert.equal(cases.length,39)
+        const traces=await tab.evaluate(chatTrace,{tree:read('test/chat/chat.alula.json'),cases})
+        assert.equal(traces.length,cases.length)
+        cases.forEach((scenario,i)=>checkChat(scenario,traces[i]))
+        browser.checks.chat=traces.length
         browser.checks.operation=await tab.evaluate(async ({calc,router})=>{
           const {loadOperation}=await import('alula/operation')
           const factory=loadOperation(calc)

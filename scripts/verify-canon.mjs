@@ -1,3 +1,4 @@
+import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
 // Audit a supplied reference checkout without installing or fetching code.
 // A passing native test alone gives no credit to a JavaScript loader.
@@ -6,7 +7,7 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {readdirSync,readFileSync,realpathSync} from 'node:fs'
 import {join,relative,sep} from 'node:path'
-import {installedSDK,installedLocal,installedOperation} from './installed-sdk.mjs'
+import {installedSDK,installedLocal,installedOperation,installedChat} from './installed-sdk.mjs'
 import pin from './canon-038.json' with {type:'json'}
 import tags from './alula-tags.json' with {type:'json'}
 
@@ -46,6 +47,7 @@ try {
 
   const {load,loadDecision,loadSession}=await installedSDK(app)
   const {loadOperation}=await installedOperation(app)
+  const {loadChat}=await installedChat(app)
   const {loadLocal}=await installedLocal(app)
   const trees=new Map()
   function register(tree,path) {
@@ -53,7 +55,7 @@ try {
     assert.ok(!trees.has(name),name)
     trees.set(name,tree)
     const accepted=[],refused={}
-    for(const [key,fn] of Object.entries({load,loadDecision,loadSession,loadLocal,loadOperation})) {
+    for(const [key,fn] of Object.entries({load,loadDecision,loadSession,loadLocal,loadOperation,loadChat})) {
       try {fn(tree);accepted.push(key)}
       catch(error) {
         assert.ok(error instanceof TypeError && error.message.startsWith('Unsupported Alula'),error.message)
@@ -61,7 +63,7 @@ try {
       }
     }
     report.machines[name]={path,accepted,refused}
-    const expected=name==='Admission'?['load','loadDecision']:name==='SplitAdmission'?['loadLocal']:['Calc','Router'].includes(name)?['loadOperation']:[]
+    const expected=name==='Admission'?['load','loadDecision']:name==='SplitAdmission'?['loadLocal']:['Calc','Router'].includes(name)?['loadOperation']:name==='ChatSession'?['loadChat']:[]
     assert.deepEqual(accepted,expected,'Review changed coverage for '+name)
   }
   for(const file of files.filter(p=>p.startsWith('examples/')&&p.endsWith('.alula.json')))
@@ -77,7 +79,12 @@ try {
   for(const file of tests) {
     const {machine,steps}=JSON.parse(read(file))
     assert.ok(trees.has(machine),machine)
-    if(['Calc','Router'].includes(machine)) {
+    if(machine==='ChatSession') {
+      const scenario=JSON.parse(read(file))
+      const [trace]=await chatTrace({tree:trees.get(machine),cases:[scenario]},loadChat)
+      checkChat(scenario,trace)
+      report.traces[file]='chat-restart'
+    } else if(['Calc','Router'].includes(machine)) {
       replay(loadOperation,trees.get(machine),JSON.parse(read(file)))
       report.traces[file]='operation-step'
     } else if(machine==='Admission') {
@@ -110,7 +117,7 @@ try {
     } else report.traces[file]='unsupported'
   }
   report.counts=Object.fromEntries(Object.entries(Object.groupBy(Object.values(report.traces),v=>v)).map(([k,v])=>[k,v.length]))
-  assert.deepEqual(report.counts,{'decision-result':4,'different-refusal':1,'local-state-data-answer':1,'operation-step':8,unsupported:99})
+  assert.deepEqual(report.counts,{'decision-result':4,'different-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,unsupported:60})
   // Non-null answers must survive JSON, restart and native comparison even
   // when JavaScript would coerce them to false. Keep these out of the 113.
   report.answerChecks=[]

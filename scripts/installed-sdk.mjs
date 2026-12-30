@@ -37,3 +37,10 @@ export async function installedOperation(directory) {
   assert.equal(file,join(root,'node_modules/alula/src/operation.mjs'))
   return import(pathToFileURL(file))
 }
+
+export async function installedChat(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/chat'))
+  assert.equal(file,join(root,'node_modules/alula/src/chat.mjs'))
+  return import(pathToFileURL(file))
+}
