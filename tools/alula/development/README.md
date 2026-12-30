@@ -30,7 +30,7 @@ SHA и отчётов, не меняет Git и не публикует паке
 Из корня репозитория с Node.js 24 и CLI 0.38.0 выполните
 
 ```sh
-ALULA_CLI_038=/absolute/path/to/alula node workflows/development/check.mjs
+ALULA_CLI_038=/absolute/path/to/alula node tools/alula/development/check.mjs
 ```
 
 [Проверка](check.mjs) заново компилирует источник, сверяет байты дерева,
