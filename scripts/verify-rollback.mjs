@@ -1,8 +1,9 @@
+import {verdictCases} from './verdict-cases.mjs'
 import {keeperCases} from './keeper-cases.mjs'
 import {echoTree} from './echo-cases.mjs'
 import {alternateVariants} from './variant-cases.mjs'
 import {boundedRetry} from './retry-cases.mjs'
-import {installedAdmission,installedEcho,installedVariants,installedKeeper,installedRetry} from './installed-sdk.mjs'
+import {installedAdmission,installedEcho,installedVariants,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 // Both directories are isolated offline consumers prepared by verify-release.
 import assert from 'node:assert/strict'
@@ -108,6 +109,19 @@ async function verify(previousDir, candidateDir) {
   assert.deepEqual(back.pending().input,{task:'dispatch',attempts:2})
   assert.equal(back.feed(complete.event).outcome,'answer:yes')
   report.variants = {oldRefused:true,restored:true}
+  const {loadVerdict} = await installedVerdict(candidateDir)
+  const judgeTree = verdictCases().tree
+  const judge = loadVerdict(judgeTree)
+  const started = judge.create()
+  started.feed({kind:'start'})
+  const savedJudge = JSON.stringify(started.checkpoint())
+  assert.throws(()=>load(judgeTree),TypeError)
+  assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(savedJudge)),TypeError)
+  const resumedJudge = judge.restore(JSON.parse(savedJudge))
+  assert.equal(resumedJudge.pending().id,'judge-1')
+  assert.equal(resumedJudge.feed({kind:'answer',name:'answer',request:'judge-1',
+    input:{case:'Accepted',fields:{score:0}}}).outcome,'answer:accepted with 0')
+  report.verdict = {oldRefused:true,restored:true}
   const {loadKeeper} = await installedKeeper(candidateDir)
   const gate = keeperCases().tree
   const keeper = loadKeeper(gate)

@@ -12,6 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
+| Typed verdict `loadVerdict` | 0.38, revision 1 |
 | Gatekeeper signals `loadKeeper` | 0.38, revision 1 |
 | Agent retry and review `loadRetry` | 0.38, revision 1 |
 | Agent responses `loadVariants` | 0.38, one agent appeal, revision 1 |
@@ -138,6 +139,26 @@ npm run verify:package
 The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
+
+### Typed verdicts
+
+```js
+import { loadVerdict } from 'alula/verdict'
+const judge = loadVerdict(verdictTree)
+const m = judge.create({startAt:1000})
+m.feed({kind:'start'})
+const back = judge.restore(JSON.parse(JSON.stringify(m.checkpoint())))
+back.feed({kind:'answer',name:'answer',request:back.pending().id,
+  input:{case:'Accepted',fields:{score:0}}}).outcome // answer:accepted with 0
+```
+
+The profile supports one request with a literal prompt, three ordered
+cases (nonnegative safe integer, string, no fields) and one failure row.
+The tree defines bindings, journal parameters, concatenation and refusals.
+An invalid answer to the current request consumes it with event_malformed.
+A foreign request leaves it open. The host provides trusted storage,
+dispatch and explicit timeout events. Restore replays the saved response
+locally and clears the step journal. Outcomes expose the refusal code.
 
 ### Keeper signals
 

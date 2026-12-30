@@ -16,7 +16,7 @@ for (const key of ['ALULA_CLI','ALULA_CLI_035','ALULA_CLI_036','ALULA_CLI_037','
   assert.ok(env[key],key+' is required for package verification')
   env[key]=realpathSync(resolve(env[key]))
 }
-const installedTests=217
+const installedTests=221
 const space=mkdtempSync(join(tmpdir(),'alula installed '))
 const app=join(space,'consumer')
 function node(cwd,args) {
@@ -46,7 +46,7 @@ try {
     import {realpathSync} from 'node:fs'
     import {fileURLToPath} from 'node:url'
     import {resolve} from 'node:path'
-    for(const [name,file] of Object.entries({alula:'index','alula/session':'session','alula/chat':'chat','alula/echo':'echo','alula/variants':'variants','alula/keeper':'keeper','alula/retry':'retry','alula/admission':'admission','alula/operation':'operation','alula/local':'local','alula/contract':'contract'})){
+    for(const [name,file] of Object.entries({alula:'index','alula/session':'session','alula/chat':'chat','alula/echo':'echo','alula/variants':'variants','alula/verdict':'verdict','alula/keeper':'keeper','alula/retry':'retry','alula/admission':'admission','alula/operation':'operation','alula/local':'local','alula/contract':'contract'})){
       const expected=resolve('node_modules/alula/src/'+file+'.mjs')
       assert.equal(realpathSync(fileURLToPath(import.meta.resolve(name))),expected)
       await import(name)
@@ -55,7 +55,7 @@ try {
       assert.throws(()=>import.meta.resolve(name),{code:'ERR_PACKAGE_PATH_NOT_EXPORTED'})
   `])
   cpSync(join(root,'fixtures'),join(app,'fixtures'),{recursive:true})
-  for (const helper of ['keeper-cases.mjs','retry-cases.mjs','variant-cases.mjs','echo-cases.mjs','chat-trace.mjs','admission-cases.mjs','admission-interface.mjs','kanban-profile.mjs'])
+  for (const helper of ['verdict-cases.mjs','keeper-cases.mjs','retry-cases.mjs','variant-cases.mjs','echo-cases.mjs','chat-trace.mjs','admission-cases.mjs','admission-interface.mjs','kanban-profile.mjs'])
     cpSync(join(root,'scripts',helper),join(app,'scripts',helper))
   // The data-only unit suite imports private shape helpers. All public
   // suites must run from the isolated installation, including legacy tests.

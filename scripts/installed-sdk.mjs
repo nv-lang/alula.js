@@ -78,3 +78,9 @@ export async function installedKeeper(directory) {
   assert.equal(file,join(root,'node_modules/alula/src/keeper.mjs'))
   return import(pathToFileURL(file))
 }
+export async function installedVerdict(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/verdict'))
+  assert.equal(file,join(root,'node_modules/alula/src/verdict.mjs'))
+  return import(pathToFileURL(file))
+}

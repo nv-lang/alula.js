@@ -184,4 +184,13 @@ two stable queue reads. No temporary workers.
 - [x] Interpret signal rows, ordered effects, threshold fork and guarded ends.
 - [x] Compare three native histories and a changed program, including
   foreign signals before and after restart, terminal events and refusals.
-- [ ] Verify checkpoint rejection, installed packages, rollback and browsers.
+- [x] Verify checkpoint rejection, installed packages, rollback and browsers.
+
+## Verdict 0.38
+
+Base ad7136e46885fb1a023aa6bc162a12213b66186b. Keeper closed with
+two stable queue reads. No temporary workers.
+
+- [x] Compile typed agent answers, refusal and string concatenation.
+- [x] Compare the three histories and a changed program with CLI and restart.
+- [ ] Verify installed package, rollback, browsers and the full release gate.
