@@ -40,3 +40,21 @@ and loading Task, 20% each for a decision and for parsing, resuming and
 confirming Move, and 15% for retained JS heap per pending Move after GC.
 Module import and fixture I/O are excluded. These measurements cover the
 0.38 fixtures on the host in the report. They are not latency guarantees.
+
+## Next acceptance round — compatibility and endurance
+
+Release base `d1b9ec91`, clean source references `206df51`.
+Run all three checks against one installed candidate. Retain the package
+digest, CLI identity, exact inputs, measurements and reproduction commands.
+
+- Probe a supplied Alula compiler separately from strict release pins.
+  Compare real generated trees, results and refusals. An unknown format
+  must fail even when the executable reports a familiar version.
+- Compare at least 2,000 deterministic generated scenarios with the native
+  interpreter. Include restarts, invalid inputs and enough context to replay
+  a single discrepancy. Reject missing or truncated native results.
+- Run at least two million transitions. Measure live heap after warmup and
+  GC, validate checkpoints across process termination, and check that retries
+  do not duplicate host writes.
+- Prove each check fails on an injected fault. Keep runtime code, CLI pins,
+  package exports and the supported format matrix unchanged.
