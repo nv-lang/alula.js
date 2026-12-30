@@ -10,10 +10,10 @@ import {assertContract} from 'alula/contract'
 import {admissionInterface} from './admission-interface.mjs'
 
 const versions = new Map([
-  ['0.35',{key:'ALULA_CLI_035',fixtures:'fixtures',pin:'674e907c3923e6b4d1fd387d31b3cd33d48ca5dc'}],
-  ['0.36',{key:'ALULA_CLI_036',fixtures:'fixtures-036',pin:'560bbda788fb83b43077462df64933ec68c89075'}],
-  ['0.37',{key:'ALULA_CLI_037',fixtures:'fixtures-037',pin:'8ad4c72a7f687ff20f3e2cd907c7323e3bee72b1'}],
-  ['0.38',{key:'ALULA_CLI_038',fixtures:'fixtures-038',pin:'9703ea14dfbb83dc0fd0f60e7299526c2be0929c'}]
+  ['0.35',{key:'ALULA_CLI_035',fixtures:'fixtures',pin:'10448ef533798c9f032c3516d6ba8dbf9ab13748'}],
+  ['0.36',{key:'ALULA_CLI_036',fixtures:'fixtures-036',pin:'8e3c2db7be6a3fd42d910b3fb34fb4b696707548'}],
+  ['0.37',{key:'ALULA_CLI_037',fixtures:'fixtures-037',pin:'082874013c7cb29de1cc1d4688cbd86c455d0065'}],
+  ['0.38',{key:'ALULA_CLI_038',fixtures:'fixtures-038',pin:'0261e48beb5b87afe04dc3f2f96348b4c718c6bc'}]
 ])
 const [version='0.36',...extraArgs] = process.argv.slice(2)
 assert.ok(!extraArgs.length && versions.has(version), 'Expected an optional version: 0.35, 0.36, 0.37 or 0.38')

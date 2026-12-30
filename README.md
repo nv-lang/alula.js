@@ -48,7 +48,7 @@ tests fail the package check.
 
 For the strict Admission checks, point each run at its matching native
 source tree. The default remains 0.36. The 0.37 and 0.38 corpora are from
-the release tags at commits `8ad4c72` and `9703ea1`.
+the release tags at commits `0828740` and `0261e48`.
 
 ```sh
 ALULA_SRC=/path/to/source-038 node scripts/verify-admission.mjs 0.38

@@ -1,6 +1,6 @@
 {
   "tool": "alula 0.34.1 (Алула 0.34)",
-  "source": "nv-lang/nova-alula v0.34.1 (1fc9f25c92fe1a2775a21489368696701e80167e)",
+  "source": "nv-lang/nova-alula v0.34.1 (e381abb27fc96932aacb33257841f09364d47f2c)",
   "built_with": "Nova Oracle oracle-v0.1.15 (2f7a5f279756398d2e557f8d05f75e74e64f3f09)",
   "tree_sha256": "fed5079cbd9a4e27a05b804f88bbea47df36acba4965fb94a0ec1211770a211b",
   "pairs": {

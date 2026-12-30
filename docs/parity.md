@@ -40,7 +40,7 @@ the README does not fix the class, so the tests do not either.
 
 ## The reference
 
-Nova-Alula `v0.34.1` (`1fc9f25c92fe1a2775a21489368696701e80167e`), the program `alula` built from
+Nova-Alula `v0.34.1` (`e381abb27fc96932aacb33257841f09364d47f2c`), the program `alula` built from
 that tag with Nova Oracle `oracle-v0.1.15` (`2f7a5f279756398d2e557f8d05f75e74e64f3f09`) on Linux,
 `clang`. The sources were exported into a scratch directory; nothing was changed in the checkouts.
 
@@ -121,7 +121,7 @@ a contract or a checkpoint of 0.36 and the other way round
 
 ## Alula 0.38
 
-Use the CLI from tag `v0.38.0` (commit `9703ea1`) for `ALULA_CLI_038`.
+Use the CLI from tag `v0.38.0` (commit `0261e48`) for `ALULA_CLI_038`.
 The SDK accepts the checked enum and local signal subsets. The CLI
 also runs SplitAdmission, which uses boolean state outside these profiles.
 All three JS loaders reject that tree. See the Admission cases in `test/admission/README.md`
