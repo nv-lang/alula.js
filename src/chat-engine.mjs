@@ -59,7 +59,7 @@ export function compileChat(source) {
     declare(node.name, node.type)
     data.set(node.name, {type:node.type, initial:node.initial.expr, engine})
   }
-  check(data.has('open_requests'), 'open_requests datum')
+  check(data.get('open_requests')?.engine, 'open_requests datum')
 
   // Parties of the profile: free input waits for a word, an agent answers a request.
   // Parties of the tree and their fields, kept apart: the tree is not changed.
@@ -311,7 +311,6 @@ export function add(left, right) {
 export function same(left, right) {
   if (left === right) return true
   if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false
-  if (left.$variant !== undefined) return left.$variant === right.$variant && left.name === right.name
   if (Array.isArray(left) !== Array.isArray(right)) return false
   const a = Object.keys(left), b = Object.keys(right)
   return a.length === b.length && a.every(key => same(left[key], right[key]))

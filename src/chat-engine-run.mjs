@@ -46,9 +46,12 @@ export function restoreChat(plan, saved) {
       Number.isSafeInteger(count) && count >= 0 && !attempts.has(id), 'checkpoint attempts')
     attempts.set(id, count)
   }
+  const counts=new Map()
   for (const request of requests.values()) {
+    counts.set(request.party,(counts.get(request.party)??0)+1)
     check((attempts.get(request.party) ?? 0) >= request.attempt, 'checkpoint attempts')
   }
+  for (const [party,count] of attempts) check(counts.get(party)===count, 'checkpoint attempt count')
   const open = data.get('open_requests')
   const held = [...requests.values()].filter(request => !request.closed)
   check(held.every(request => request.home === record.state && plan.plans.has(request.home)) &&
@@ -73,13 +76,16 @@ export function restoreChat(plan, saved) {
     check(live.queue.filter(effect => effect.op === 'send' && effect.id === request.id).length === (request.sent ? 0 : 1),
       'checkpoint pending send')
   }
-  const sorted = items => [...items].sort()
-  // Every sent request has its receipt; a cancelled request has one or a cancel still in the queue.
-  check(sorted(live.sent).join() === sorted([...requests.values()].filter(request => request.sent).map(request => request.id)).join() &&
-    sorted([...live.cancelled, ...live.queue.filter(effect => effect.op === 'cancel').map(effect => effect.id)]).join() ===
-      sorted([...requests.values()].filter(request => request.cancelled).map(request => request.id)).join(), 'checkpoint receipts')
-  const end = plan.ends.has(record.state)
-  check(end === (live.outcome !== 'none'), 'checkpoint outcome')
+  // Compare exact identifiers. Joining them would confuse a single ID
+  // containing a comma with a pair of different receipts.
+  for (const [actual,flag] of [[live.sent,'sent'],
+      [[...live.cancelled,...effects.filter(e=>e.op==='cancel').map(e=>e.id)],'cancelled']]) {
+    const expected=new Set([...requests.values()].filter(r=>r[flag]).map(r=>r.id))
+    check(actual.length===expected.size && actual.every(id=>expected.delete(id)), 'checkpoint receipts')
+  }
+  const end = plan.ends.get(record.state)
+  const context = {data,state:record.state,event:new Map()}
+  check(live.outcome === (end ? terminalOutcome(end,context) : 'none'), 'checkpoint outcome')
   // The inbox holds the party events that wait for the pump; a signal is committed at once.
   for (const event of list(live.inbox, 'checkpoint inbox')) check(eventOf(plan, event).kind !== 'signal', 'checkpoint inbox')
   return instance(plan, {
@@ -114,6 +120,13 @@ function eventOf(plan, raw) {
 function initial(expr) {
   check(expr?.op === 'lit' || (expr.op === 'list' && Array.isArray(expr.items) && !expr.items.length), 'datum initial')
   return expr.op === 'lit' ? expr.value : []
+}
+
+function terminalOutcome(end, context) {
+  if (end.kind === 'answer') return 'answer:' + String(end.get(context))
+  const value = end.code(context)
+  check(value && value.$variant === 'FailCode', 'refusal code')
+  return 'refusal:' + value.name
 }
 
 function instance(plan, live) {
@@ -178,12 +191,7 @@ function instance(plan, live) {
     live.state = name
     const end = plan.ends.get(name)
     if (!end) return enter(name)
-    const value = end.kind === 'answer' ? end.get(ctx()) : end.code(ctx())
-    if (end.kind === 'answer') live.outcome = 'answer:' + (typeof value === 'string' ? value : String(value))
-    else {
-      check(value && value.$variant === 'FailCode', 'refusal code')
-      live.outcome = 'refusal:' + value.name
-    }
+    live.outcome = terminalOutcome(end,ctx())
   }
   function apply(row, values) {
     const context = ctx(values)
