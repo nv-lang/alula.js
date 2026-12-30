@@ -22,6 +22,9 @@ for (const key of ['PLAYWRIGHT_ROOT', 'ALULA_CLI', 'ALULA_CLI_035', 'ALULA_CLI_0
   assert.ok(env[key], key + ' is required')
   env[key] = realpathSync(env[key])
 }
+delete env.ALULA_RECORD_TAGS
+const preview = env.ALULA_CLI_CANDIDATE ? realpathSync(env.ALULA_CLI_CANDIDATE) : null
+const tagsFile = env.ALULA_TAGS_FILE ? realpathSync(env.ALULA_TAGS_FILE) : null
 const playwright = JSON.parse(readFileSync(join(env.PLAYWRIGHT_ROOT, 'node_modules/playwright/package.json')))
 assert.equal(playwright.version, pin.playwright, 'Use the pinned Playwright toolchain')
 
@@ -66,10 +69,18 @@ function install(role, file) {
 try {
   mkdirSync(source)
   run(source, 'tar', ['-xf', '-'], {input: run(root, 'git', ['archive', '--format=tar', commit])})
+  assert.equal(check('tag-controls', 'scripts/check-upstream.mjs').ok, true)
+  env.ALULA_RECORD_TAGS = join(output, 'upstream.tags')
+  const upstream = check('upstream', 'scripts/verify-upstream.mjs', ...(tagsFile ? [tagsFile] : []))
+  delete env.ALULA_RECORD_TAGS
+  assert.equal(upstream.ok, true)
   const old = join(space, 'previous.tgz')
   writeFileSync(old, oldBytes)
   const cli = Object.fromEntries(Object.keys(env).filter(k => /^ALULA_CLI(_03[5-8])?$/.test(k))
     .map(k => [k, {version: run(source, env[k], ['version']).toString().trim(), sha256: digest(readFileSync(env[k]))}]))
+  if (preview) cli.ALULA_CLI_CANDIDATE = {
+    version: run(source, preview, ['version']).toString().trim(), sha256: digest(readFileSync(preview))
+  }
   console.error('Checking source tests')
   const tests = run(source, process.execPath, ['--test', '--test-reporter=tap'], {log: 'source.tap'}).toString()
   for (const key of ['fail', 'skipped', 'cancelled', 'todo'])
@@ -82,11 +93,22 @@ try {
   const candidate = join(output, basename(packed.filename))
   assert.equal(digest(readFileSync(candidate)), pkg.sha256, 'Delivered archive differs from the tested package')
   const provenance = {previous: {commit: pin.commit, sha256: pin.sha256},
-    candidate: {commit, sha256: pkg.sha256}, node: process.version, npm: node(root, npm, '-v').trim(),
+    upstream, candidate: {commit, sha256: pkg.sha256}, node: process.version, npm: node(root, npm, '-v').trim(),
     playwright: playwright.version, hostValidationFlag: env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS ?? null, cli}
   save('inputs.json', provenance)
   const priorApp = install('prior', old)
   const app = install('current', candidate)
+  function verifyCompiler(label, compiler, identity) {
+    for (const stage of ['probe', 'diff']) {
+      const result = check(label + stage, '--expose-gc', 'scripts/verify-' + stage + '.mjs', app, compiler)
+      assert.equal(result.ok, true)
+      assert.equal(digest(readFileSync(compiler)), identity.sha256, 'CLI changed during verification')
+    }
+  }
+  verifyCompiler('', env.ALULA_CLI_038, cli.ALULA_CLI_038)
+  if (preview) verifyCompiler('candidate-', preview, cli.ALULA_CLI_CANDIDATE)
+  const endurance = check('endurance', '--expose-gc', 'scripts/verify-endurance.mjs', app)
+  assert.equal(endurance.ok, true)
   const rollback = check('rollback', 'scripts/verify-rollback.mjs', priorApp, app)
   assert.equal(rollback.ok, true)
   env.ALULA_PACKAGE_ROOT = join(app, 'node_modules/alula')

@@ -87,6 +87,25 @@ A missing success report means the run did not finish successfully. Preserve
 failed reports for diagnosis. Run the separate Admission checks above when
 updating the native corpora. See the [SDK convention](CONVENTION.md).
 
+### Checking new Alula releases
+
+Run `npm run verify:upstream` to compare public Git tags from v0.34.0
+onward with [the reviewed list](scripts/alula-tags.json). This reads
+references only. A new, removed or moved tag fails the check. Review the
+commit and its generated trees before changing the list. An observed tag
+does not by itself grant SDK support or change the five strict CLI pins.
+
+Release verification performs this lookup automatically. For an offline
+replay set `ALULA_TAGS_FILE` to a previous report's `upstream.tags`.
+The report identifies the snapshot and records its SHA-256. A snapshot
+cannot establish that the remote is still current.
+
+To compare a trusted additional compiler, set `ALULA_CLI_CANDIDATE`
+to its executable path before running `npm run verify:release`.
+The stable and additional compilers run separately against the same
+installed package. A preview CLI emitting 0.38 trees is checked as 0.38.
+The SDK continues to reject trees marked 0.39.
+
 ## Inspect the application interface
 
 Call `describe()` on the result of `loadDecision(tree)` or on a
