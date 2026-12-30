@@ -88,3 +88,23 @@ Use isolated installed packages and real processes. No runtime API changes.
 
 Record inputs, evidence and limitations. Independently review and rerun
 against the release archive before local integration and worker cleanup.
+
+## Delivery, storage recovery and compiler assessment
+
+Base `c2d42a40692327644237a5e30c86e9ade170bb8f`. Preserve the API, strict CLI
+pins and supported formats. Use isolated installed SDKs and local fixtures.
+
+- Persist an outgoing action and its checkpoint together. Interrupt delivery
+  after the receiver commits but before the acknowledgment arrives. Restart
+  with the other SDK, retry the same ID and verify exactly one stored effect.
+  Refuse a different payload under the same ID.
+- Detect damaged records and unsafe fallback. Preserve originals, restore
+  a verified backup and replay committed work through the other SDK. Refuse
+  gaps, corrupt backups and mismatched trees without dispatching effects.
+- Assess a supplied CLI separately. Compare the real emitted format, tree
+  shape, content and SDK acceptance across the retained corpus. Distinguish
+  version labels, serialization drift and semantic changes. Never enable
+  an unreviewed format automatically.
+
+Record reproducible failure inputs, independent fault controls and explicit
+limits. Submit the archive, bundle and logs for review before local merge.
