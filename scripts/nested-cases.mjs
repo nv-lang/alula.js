@@ -1246,3 +1246,53 @@ export function rowCompareInvalid(){
   })
   return [...comparisons,...guards]
 }
+
+export const emptyListNames=['EmptyDefault','EmptyBranch','EmptyOption','EmptyGrid']
+export function emptyListCases(name){
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const [type,fields]={
+      EmptyDefault:['DefaultReport',{missed:lost,selected:answers.includes(true)?answers:[]}],
+      EmptyBranch:['BranchReport',{names:ok?missing:[],received:ok}],
+      EmptyOption:['OptionReport',{missed:lost,row:ok?{$some:[]}:null}],
+      EmptyGrid:['GridReport',{missed:lost,rows:ok?[answers,[]]:[]}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function emptyListInvalid(){
+  const lit=value=>({op:'lit',value})
+  const list=(...items)=>({op:'list',items})
+  const ref=name=>({op:'name',name})
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=emptyListCases(name)
+    change(pair.parent.ends.rows[0].answer.value.fields[key])
+    return pair
+  })
+  return [
+    ...mutate('EmptyDefault','selected',[
+      x=>x.right.extra=true,
+      x=>x.right.items={},
+      x=>x.right={op:'let',name:'untyped',value:list(),body:ref('votes')},
+      x=>x.right=list(lit(0))
+    ]),
+    ...mutate('EmptyBranch','names',[
+      x=>x.else=ref('votes'),
+      x=>x.else=lit(null),
+      x=>x.else=list(list()),
+      x=>{x.cond=lit(true);x.else=list(lit(false))}
+    ]),
+    ...mutate('EmptyOption','row',[
+      x=>x.then.operand=lit(null),
+      x=>x.then.operand=list(lit('false')),
+      x=>x.then.operand=list(list()),
+      x=>x.then.operand.extra=true
+    ]),
+    ...mutate('EmptyGrid','rows',[
+      x=>x.then.items[1]=lit(null),
+      x=>x.then.items[1]=list(list()),
+      x=>x.then.items[1]=ref('absent'),
+      x=>x.else=list(lit(true))
+    ])
+  ]
+}

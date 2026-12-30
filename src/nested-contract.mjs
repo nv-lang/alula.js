@@ -345,20 +345,28 @@ function summaryReads(schema,value,collections,t) {
       output(x.else,guarded(guards,x.cond,false),expected)
       return {type:expected}
     }
-    const list=expected.startsWith('[]?')
-    if(!list&&x.op==='lit'&&x.value===null) {
+    if(sequence(expected)) {
+      if(rows(expected)&&x.op==='list') {
+        keys(x,'op items')
+        for(const row of list(x.items,'summary rows')) output(row,guards,expected.slice(2))
+      } else if(!emptyLiteral(x)) check(infer(x,guards).type===expected,'summary list type')
+      return {type:expected}
+    }
+    const optionalItems=expected.startsWith('[]?')
+    if(!optionalItems&&x.op==='lit'&&x.value===null) {
       keys(x,'op value')
       return {type:expected}
     }
-    if(!list&&x.op==='some') {
+    if(!optionalItems&&x.op==='some') {
       keys(x,'op operand')
       const inner=expected.slice(1)
-      if(inner.startsWith('?')) output(x.operand,guards,inner)
+      if(inner.startsWith('?')||scalarList(inner)) output(x.operand,guards,inner)
       else check(infer(x.operand,guards).type===inner,'explicit optional payload')
       return {type:expected}
     }
-    const bare=list?'[]'+expected.slice(3):expected.slice(1)
-    const actual=inspect(x,guards,list?expected.slice(2):null).type
+    const bare=optionalItems?'[]'+expected.slice(3):expected.slice(1)
+    if(!optionalItems&&scalarList(bare)&&emptyLiteral(x)) return {type:expected}
+    const actual=inspect(x,guards,optionalItems?expected.slice(2):null).type
     const scalarType=expected.replace('??','')
     check(actual===bare||actual===expected||(expected.includes('??')&&actual===scalarType),
       'optional field value')
@@ -533,6 +541,8 @@ function summaryReads(schema,value,collections,t) {
       case '??': {
         keys(x,'op left right')
         const left=visit(x.left)
+        if(left.type.startsWith('?')&&scalarList(left.type.slice(1))&&emptyLiteral(x.right))
+          return {type:left.type.slice(1)}
         const right=visit(x.right)
         check(left.type==='?'+right.type,'optional fallback type')
         // The fallback bounds alone say nothing about a matched integer.
@@ -602,15 +612,10 @@ function summaryReads(schema,value,collections,t) {
   for(const f of schema.fields) {
     keys(f,'name type')
     const expr=value.fields[f.name]
-    if(rows(f.type)&&expr.op==='list') {
-      keys(expr,'op items')
-      const rowType=f.type.slice(2)
-      for(const row of list(expr.items,'summary rows')) {
-        if(!emptyLiteral(row)) check(infer(row).type===rowType,'summary row type')
-      }
+    if(sequence(f.type)) {
+      output(expr,[],f.type)
       continue
     }
-    if(scalarList(f.type)&&emptyLiteral(expr)) continue
     if(f.type.startsWith('?')||f.type.startsWith('[]?')) {
       check(/^(?:[?](?:\[\]|[?])?|\[\][?]{1,2})(?:bool|int|str)$/.test(f.type),'optional field type')
       output(expr,[],f.type)

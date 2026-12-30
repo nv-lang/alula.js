@@ -411,3 +411,9 @@ Base 8906ec44526bbf6b3d141b7353524ea63e876eec. Both queue reads stable.
 
 - [x] Compare tagged rows and absence, reject ambiguous, mixed and unguarded inputs.
 - [x] Check order, empty rows, four native programs, replay, browsers and installed rollback.
+
+## Group summaries — contextual empty lists
+Base db8c0d1031a9d69def3d58d4810270cff7ed0bb1. Both queue reads stable.
+
+- [x] Resolve empty lists only from a typed context and reject mismatched or ambiguous elements.
+- [x] Check empty and absent values, four native programs, replay, browsers and installed rollback.
