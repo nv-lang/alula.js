@@ -375,3 +375,9 @@ Base 8e4d78cd1bea3a64796e6f063f2592e45ffbecae. Both queue reads stable.
 
 - [x] Compare typed options, none and present none without implicit lifting or ordering.
 - [x] Verify guarded extraction, native parity, invalid operands, replay, browsers and rollback.
+
+## Group summaries — scalar sequences (AL-105)
+Base a8d29b2c4cbf183b6a8e42ee94f014d85960b18a. Both queue reads stable.
+
+- [x] Validate typed list literals and equality with ordered, repeated and empty items.
+- [x] Verify native programs, invalid operands, replay, browsers and installed rollback.

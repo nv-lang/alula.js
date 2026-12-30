@@ -327,6 +327,12 @@ function summaryReads(schema,value,collections,t) {
   exact(value.fields,names,'constructed fields')
   const used=new Set()
   const scalar=['str','bool','int']
+  const sequence=type=>type.startsWith('[]')&&scalar.includes(type.slice(2))
+  function emptyLiteral(x) {
+    if(x.op!=='list') return false
+    keys(x,'op items')
+    return list(x.items,'summary items').length===0
+  }
   // The declared field supplies context for none only at the output
   // boundary. A nullable map item cannot leak into untyped arithmetic.
   function output(x,guards,expected) {
@@ -381,6 +387,14 @@ function summaryReads(schema,value,collections,t) {
   function inspect(x,guards,optionalItem=null) {
     const visit=node=>infer(node,guards)
     switch(x.op) {
+      case 'list': {
+        keys(x,'op items')
+        const items=list(x.items,'summary items',false)
+        const type=visit(items[0]).type
+        check(scalar.includes(type),'scalar list item')
+        for(const item of items.slice(1)) check(visit(item).type===type,'mixed list')
+        return {type:'[]'+type}
+      }
       case 'let': {
         keys(x,'op name value body')
         const name=id(x.name)
@@ -539,7 +553,12 @@ function summaryReads(schema,value,collections,t) {
         return {type:'bool'}
       case '==': case '!=': {
         keys(x,'op left right')
-        // Only a literal absence can take its type from the other operand.
+        // An empty literal requires a typed peer. Two empty literals have none.
+        if(emptyLiteral(x.left)||emptyLiteral(x.right)) {
+          const peer=emptyLiteral(x.left)?x.right:x.left
+          check(sequence(visit(peer).type),'typed list comparison')
+          return {type:'bool'}
+        }
         // A bare scalar never acquires an implicit tag in a comparison.
         const operand=node=>{
           if(!noneLiteral(node)) return visit(node).type
@@ -550,7 +569,7 @@ function summaryReads(schema,value,collections,t) {
         const type=left??right
         if(left===null||right===null) check(type?.startsWith('?'),'typed absence')
         else check(left===right,'operand types')
-        check(scalar.includes(type)||/^[?]{1,2}(bool|int|str)$/.test(type),'equality type')
+        check(sequence(type)||scalar.includes(type)||/^[?]{1,2}(bool|int|str)$/.test(type),'equality type')
         return {type:'bool'}
       }
       case 'and': case 'or':
@@ -575,6 +594,7 @@ function summaryReads(schema,value,collections,t) {
   for(const f of schema.fields) {
     keys(f,'name type')
     const expr=value.fields[f.name]
+    if(sequence(f.type)&&emptyLiteral(expr)) continue
     if(f.type.startsWith('?')||f.type.startsWith('[]?')) {
       check(/^(?:[?](?:\[\]|[?])?|\[\][?]{1,2})(?:bool|int|str)$/.test(f.type),'optional field type')
       output(expr,[],f.type)

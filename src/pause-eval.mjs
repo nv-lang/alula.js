@@ -6,6 +6,7 @@ export function evaluate(x,ctx) {
   const run=y=>evaluate(y,ctx)
   switch(x.op) {
     case 'lit':return x.value
+    case 'list':return x.items.map(run)
     case 'some':return {$some:run(x.operand)}
     case 'let':return evaluate(x.body,{...ctx,[x.name]:run(x.value)})
     case '??': {

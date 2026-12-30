@@ -950,7 +950,7 @@ export function equalityInvalid() {
     x=>{x.left=lit(null);x.right=lit(null)},
     x=>{x.left=lit(null);x.right=lit(false)},
     x=>x.right={...lit(null),extra:true},
-    x=>{x.left=ref('votes');x.right=ref('votes')},
+    x=>{x.left=ref('votes');x.right=ref('absent')},
     (_,b)=>b.cond.op='==',
     (_,b)=>b.cond.left=some(lit('a')),
     (_,b)=>b.cond.right=some(lit('a')),
@@ -960,6 +960,50 @@ export function equalityInvalid() {
     const {pair}=equalityCases('NameTest')
     const fields=pair.parent.ends.rows[0].answer.value.fields
     change(fields.different,fields.selected.body)
+    return pair
+  })
+}
+
+export const sequenceNames=['OrderCheck','Repeats','NoVotes','CountsPair']
+export function sequenceCases(name) {
+  return countCases(name,(ok,lost,answers)=>{
+    const [type,fields]={
+      OrderCheck:['Ordering',{backward:ok===2&&answers[0]&&!answers[1],
+        forward:ok===2&&!answers[0]&&answers[1],missed:lost}],
+      Repeats:['Repetition',{distinct:ok!==1||answers[0],missing:lost,
+        twice:ok===2&&!answers[0]&&!answers[1]}],
+      NoVotes:['AttendanceLog',{empty:!ok,missing:lost>0,names:[]}],
+      CountsPair:['MetricsPair',{counts:[ok,lost],equals:ok===1&&lost===2,same:!answers.includes(false)}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function sequenceInvalid() {
+  const lit=value=>({op:'lit',value})
+  const items=(...items)=>({op:'list',items})
+  const ref=name=>({op:'name',name})
+  return [
+    x=>x.left=items(),
+    x=>x.left=lit(null),
+    x=>x.left=lit(false),
+    x=>x.left=items(lit(false),lit(0)),
+    x=>x.left=items(items(lit(true))),
+    x=>x.left=items(lit(null)),
+    x=>x.left=items(lit(1.5)),
+    x=>x.left=items(ref('unknown')),
+    x=>x.left=items(lit(1),{op:'/',left:lit(1),right:lit(0)}),
+    x=>x.right.extra=true,
+    x=>x.right.items={},
+    x=>delete x.right.items,
+    x=>x.op='<',
+    x=>x.right=ref('absent'),
+    (_,f)=>f.names=items(lit(true)),
+    (_,f)=>f.names=items(ref('votes'))
+  ].map(change=>{
+    const {pair}=sequenceCases('NoVotes')
+    const fields=pair.parent.ends.rows[0].answer.value.fields
+    change(fields.empty,fields)
     return pair
   })
 }
