@@ -98,7 +98,20 @@ independent decision and an observed Git update remain mandatory.
 - [x] Add a separate structured profile for supported Admission input.
   Compare state, outcome, open requests, sends and ordered journal fields
   against native execution. Preserve valid answers and legacy exceptions.
-- [ ] Cover the installed package, browsers, negative controls and rollback.
+- [x] Cover the installed package, browsers, negative controls and rollback.
   Credit only verified examples in the canon audit. Preserve older pins.
-- [ ] Require independent review, clean release confirmation and closure
+- [x] Require independent review, clean release confirmation and closure
   before selecting the next uncovered scenario.
+
+## Echo 0.38 journal and recovery
+
+Base 17dabdda091824f1f3fb5bf89b2fd471e41453ac. Admission finished
+Continue / NextBatch after independent review and a clean release merge.
+Two queue reads preserved the journal, events and snapshot.
+
+- [ ] Compare all four Echo traces with CLI 0.38.0, including journal order,
+  message count, last content, immediate close and the final integer answer.
+- [ ] Restore at every boundary. Reject inconsistent checkpoints and ensure
+  replay never re-emits a previously recorded journal entry.
+- [ ] Verify installed package, three browsers, rollback and old loader refusals.
+  Submit the bundle and reports for independent review before merging.
