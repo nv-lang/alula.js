@@ -1,6 +1,6 @@
 // Two installed SDKs run in separate long-lived processes while this script
-// is the host: it stores every record with a writer and a write version and
-// refuses stale, foreign and altered records before any process sees them.
+// controls which writer and revision can commit each operation. This check
+// deliberately lets both SDKs compute results before the host chooses a write.
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {readFileSync, realpathSync} from 'node:fs'
@@ -50,10 +50,12 @@ function channel(name, directory) {
     else pending.reject(Object.assign(new Error(message.error.message), {name: message.error.name}))
   })
   state.stop = () => {
+    const timer = setTimeout(()=>child.kill('SIGKILL'),5000)
     if (child.connected) child.send({id: 0, op: 'stop'})
-    return state.exited
+    return state.exited.finally(()=>clearTimeout(timer))
   }
   state.request = message => new Promise((resolve, reject) => {
+    if (!child.connected) return reject(new Error(name + ' disconnected'))
     const id = next++
     const timer = setTimeout(() => { waiting.delete(id); child.kill('SIGKILL'); reject(new Error(name + ' timed out')) }, 15000)
     waiting.set(id, {

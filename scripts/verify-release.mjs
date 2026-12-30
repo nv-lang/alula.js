@@ -132,17 +132,26 @@ try {
   assert.equal(endurance.leakControl.detected, true)
   assert.equal(endurance.interruption.duplicateWriteDetected, true)
   assert.equal(check('reduction', 'scripts/check-reduction.mjs', app, env.ALULA_CLI_038).ok,true)
+  const checks = {}
   for (const stage of ['shrink','overlap','race']) {
     const result = check(stage, 'scripts/verify-' + stage + '.mjs', priorApp, app)
     assert.equal(result.ok, true, stage)
+    checks[stage] = result
   }
+  assert.equal(checks.shrink.traces.length,12)
+  assert.equal(checks.overlap.exchanges.length,16)
+  assert.equal(checks.overlap.parallel,64)
+  assert.equal(checks.race.scenarios.length,6)
+  assert.deepEqual(checks.race.controls.map(c=>c.name).sort(),['broken-cas','split-effect','stale-overwrite'])
+  assert.ok(checks.race.controls.every(c=>c.detected))
   if (legacyBytes) {
     const file = join(space, 'legacy.tgz')
     writeFileSync(file, legacyBytes)
     const legacy = install('legacy', file)
     const overlap = check('legacy-overlap', 'scripts/verify-overlap.mjs', legacy, app, '--legacy')
     assert.equal(overlap.ok, true)
-    assert.equal(overlap.unsupported.length, 4)
+    assert.equal(overlap.exchanges.length,8)
+    assert.deepEqual(overlap.unsupported.sort(),['move-0.37','move-0.38','note-0.37','note-0.38'])
   }
   const rollback = check('rollback', 'scripts/verify-rollback.mjs', priorApp, app)
   assert.equal(rollback.ok, true)

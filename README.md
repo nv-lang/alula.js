@@ -132,6 +132,36 @@ termination before and after a simulated host write. The journal models a
 single writer with persistent operation IDs. This does not test concurrent
 writers, a remote service or loss of power.
 
+### Reducing failures and testing overlapping upgrades
+
+For a reproducible discrepancy on a valid generated case, the differential
+check removes blocks of commands and recomputes expectations. It keeps
+the same failing operation and diagnostic, then checks every remaining
+single deletion. The start event stays fixed. This establishes local
+minimality, not a globally shortest trace. An incomplete batch or an
+infrastructure error can still fail without a reducible example.
+
+Inspect `reduction` in the failed differential report. A verified example
+is also saved as `diff.minimal.alula.test.json` or
+`candidate-diff.minimal.alula.test.json`. Use the reported tree and CLI
+with `alula run TREE EXAMPLE`. For a JS-only error the native replay should
+succeed. Reproduce the SDK failure using the original seed and case ID.
+The `shrink.json` and `reduction.json` controls exercise deliberate faults.
+
+`overlap.json` covers two running consumers, both transfer directions and
+64 concurrent exchanges. The host checks a revision even when two pending
+checkpoints are byte-for-byte identical. To additionally test against the
+pre-0.37 SDK, set `ALULA_LEGACY_ARCHIVE` to the archive pinned under
+`legacy` in `scripts/release-baseline.json`. Check `legacy-overlap.json`
+for refusal of newer trees and continued work on shared versions.
+
+`race.json` tests two independent processes writing to one SQLite database
+using Node 24. It covers conflicting revisions and termination immediately
+before and after commit. The host writes the completed checkpoint and
+an effect record in one transaction. This is a local test fixture. Delivery
+to an external system still needs a durable operation ID and deduplication
+by that system. The check does not simulate power failure.
+
 ## Inspect the application interface
 
 Call `describe()` on the result of `loadDecision(tree)` or on a
