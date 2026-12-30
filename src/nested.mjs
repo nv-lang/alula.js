@@ -1,61 +1,12 @@
 import {canonical,dataOnlyCopy,exact,list,requireShape as check,text} from './shape.mjs'
 import {FAIL_VALUES} from './chat-engine.mjs'
 import {evaluate} from './pause-eval.mjs'
+import {validate} from './nested-contract.mjs'
 
 const profile='alula/nested/1'
 const string=x=>typeof x==='string'
 const natural=x=>Number.isSafeInteger(x)&&x>=0
 const keys=(obj,names)=>exact(obj,names.split(' '),'nested '+names)
-
-// Pin the unsupported surface (including library expansion and error handlers)
-// to the three audited 0.38 pairs. Only these typed expression slots may vary.
-// The interpreter below executes the original trees, never the projection.
-async function validate(pair) {
-  keys(pair,'parent child')
-  const {parent,child}=JSON.parse(JSON.stringify(pair))
-  function slot(node,valid) {
-    keys(node,'op value')
-    check(node.op==='lit'&&valid(node.value),'literal')
-    node.value=null
-  }
-  const group=parent.machine==='fan'||parent.machine==='Batch'
-  const inputs=parent.states.find(s=>s.kind==='appeal').inputs
-  slot(inputs[1].value,natural)
-  if(group) {
-    slot(parent.parties[0].profile.left,string)
-    slot(parent.params?.[0].default??parent.constants[0].value,v=>natural(v)&&v>0)
-  } else slot(parent.parties[0].profile,string)
-  slot(child.params[0].default,v=>natural(v)&&v>0)
-  function source(obj,key,sourceName,valid) {
-    const node=obj[key]
-    if(node.op==='lit') slot(node,valid)
-    else {
-      keys(node,'op name')
-      check(node.op==='name'&&node.name===sourceName,'source')
-    }
-    obj[key]=null
-  }
-  source(inputs[0],'value',group?'party':'task',string)
-  source(child.ends.rows[0].answer.value.fields,'score','count',natural)
-  for(const tree of [parent,child]) {
-    text(tree.title,'title')
-    tree.title=null
-    for(const row of tree.ends.rows) if(row.answer.kind==='refusal') {
-      check(FAIL_VALUES.has(row.answer.code.name),'refusal code')
-      row.answer.code.name=null
-    }
-  }
-  check(globalThis.crypto?.subtle,'Web Crypto required')
-  const bytes=new TextEncoder().encode(canonical({parent,child}))
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
-    b=>b.toString(16).padStart(2,'0')).join('')
-  const shapes=new Map([
-    ['fan','f98a6534f07b2955dff0f4589a2eafeca2ad99294bc93b940446411509f37b47'],
-    ['Batch','91aea7b79ca3571a2bc6fd8e53667bb82f03390e36e3ddd9fb3ad1a696bddd80'],
-    ['caller','c9c9c9bc33f93d9f6fdafda6f6e3f0cd225c18eb27f58abdcc0845a265462feb']
-  ])
-  check(shapes.get(parent.machine)===hash,'nested shape '+hash)
-}
 
 function machine(tree,request,input) {
   const data={}
@@ -90,7 +41,7 @@ function runtime(pair,startAt,limit,roots={parent:null}) {
   const appeal=parent.states.find(s=>s.kind==='appeal')
   const group=!!appeal.set
   const partyOf=request=>request.slice(0,request.lastIndexOf('-'))
-  const silence=child.params[0].default.value
+  const silence=child.params?.[0].default.value??child.states[0].silence.value
   let now=startAt
   function enter(m,t) {
     const p=t.parties[0]
@@ -233,7 +184,7 @@ function runtime(pair,startAt,limit,roots={parent:null}) {
       if(group) {
         const names=list(e.input[field],'members')
         check(new Set(names).size===names.length&&names.every(s=>string(s)&&/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(s)),'unique members')
-      } else check(string(e.input.task),'task')
+      } else check(string(e.input[field]),'input')
       const p=roots.parent=machine(parent,text(e.request,'request'),e.input)
       p.seq++
       settle(p,parent)
@@ -296,7 +247,7 @@ function runtime(pair,startAt,limit,roots={parent:null}) {
 
 export async function loadNested(source) {
   const pair=dataOnlyCopy(source)
-  try {await validate(pair)} catch(error) {
+  try {validate(pair)} catch(error) {
     if(error instanceof TypeError) check(false,'unsupported nested pair')
     throw error
   }

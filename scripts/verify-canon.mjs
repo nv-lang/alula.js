@@ -1,4 +1,4 @@
-import {groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -86,6 +86,10 @@ try {
     register(JSON.parse(readFileSync('test/admission/fixtures-038/'+key+'.json')),src)
   }
   const {loadNested}=await installedNested(app)
+  const independent=independentCases()
+  const extraRuns=await nestedTrace(independent,loadNested)
+  nativeNested(cli,independent,checkNested(independent,extraRuns))
+  report.independent={histories:extraRuns.length,steps:extraRuns.flat().length}
   const nested=nestedCases(false,join(root,'examples'),false)
   for(const tree of trees.values()) await assert.rejects(loadNested(tree),TypeError)
   const runs=await nestedTrace(nested,loadNested)

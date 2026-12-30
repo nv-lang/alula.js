@@ -156,11 +156,16 @@ const back = factory.restore(JSON.parse(JSON.stringify(call.checkpoint())))
 back.step({do:'pump'}).parent.outcome // answer:hi
 ```
 
-This opt-in profile runs the 0.38 caller, fan or Batch examples with callee in memory.
-The async loader uses Web Crypto SHA-256 to check the fixed tree structure
-after validating the variable slots. Those include the task label, count,
-profile, child deadline, returned score and refusal codes. Both complete
-trees identify the checkpoint. A browser needs a secure context.
+The async loader checks a restricted 0.38 pair in memory. It validates the
+child interface, scope, typed expressions, Pause expansion, response rows,
+journal arguments, queue counters, joins and output guards. Both complete
+trees identify the checkpoint. A change to either tree requires a new run.
+
+The independent IndexCard and Caption programs in `test/independent/`
+illustrate a single request. Caption adds two to a count of six and returns
+a CallOutput. IndexCard combines its text and score into `blue8`. Group
+calls support a bounded queue with a list or count result. The child
+interface and supported control flow remain restricted to this profile.
 
 Use accept for the initial commit before dispatch. A parent restart step
 requeues an open request with its original ID. Dispatch reuses the child

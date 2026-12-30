@@ -238,12 +238,13 @@ two stable queue reads. No temporary workers.
 
 - [x] Execute group calls, bounded dispatch, joins and Batch empty input.
 - [x] Compare native histories and changed programs, restart both queues.
-- [ ] Verify installed package, rollback, browsers and the full release gate.
+- [x] Verify installed package, rollback, browsers and the full release gate.
 
 ## Semantic validation and independent programs
+Base d488ff387028f65734b51c98bdcf85fda788d6af. Both queue reads stable.
 
-- [ ] Replace normalized structure SHA admission with semantic validation
+- [x] Replace normalized structure SHA admission with semantic validation
   of scope, types, bindings, reachable actions and parent/child contracts.
-- [ ] Compile independently authored programs with the pinned CLI, compare
+- [x] Compile independently authored programs with the pinned CLI, compare
   full observations after restart and reject invalid programs. Keep exact
   checkpoint identity separate from validation of executable semantics.

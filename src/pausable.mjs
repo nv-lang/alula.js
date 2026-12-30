@@ -1,3 +1,4 @@
+import {checkPause} from './pause-contract.mjs'
 import {evaluate} from './pause-eval.mjs'
 import {canonical,dataOnlyCopy,exact,list,requireShape as check,text} from './shape.mjs'
 import {FAIL_VALUES} from './chat-engine.mjs'
@@ -22,33 +23,8 @@ const ref=name=>({op:'name',name})
 const literal=value=>({op:'lit',value})
 const call=(fn,x)=>({op:'call',fn,args:[x]})
 const pair=(op,left,right)=>({op,left,right})
-const not=operand=>({op:'not',operand})
 const variant=name=>({op:'variant',type:'PauseReason',name})
-const eventId={op:'field',of:ref('event'),name:'id'}
 const required=name=>call('require',ref(name))
-const empty={op:'list',items:[]}
-
-// Only the already expanded English Pause library with no nested calls.
-// Validate its metadata as well as its executable rows.
-function library(t) {
-  same(t.includes,[{name:'pause',hash:'4aff70efe097',file:'libs/pause.en.alula.md',heading:'Pause',
-    args:[['halt_signal',literal('halt')],['nested',empty],['request_cancel',literal('mechanics')],
-      ['reentry',literal('nothing')]].map(([name,value])=>({name,value})),
-    brings:{types:['PauseReason'],data:['previous','reason'],common_events:6,states:['Pause'],
-      signals:['human_stop','parent_stop','cancel_request','parent_continue','parent_halt']}}])
-  same(t.types,{variants:[{name:'PauseReason',cases:[{name:'Halted'},{name:'Cancelled'}],
-    values:[['Halted','pause_halt'],['Cancelled','cancel_request']]}]})
-  const fields=(...names)=>names.map(name=>({name,type:'str'}))
-  const human=fields('human_word','author','source')
-  same(t.signals,[{name:'human_stop',fields:human},...t.includes[0].brings.signals.slice(1).map(name=>({name,fields:fields('id')}))])
-  same(t.parties[1],{name:'enhanced',id:'enhanced',kind:'enhanced',counter:'enhanced_attempt',
-    signals:[{name:'continue',fields:human},{name:'halt'}]})
-  same(t.data.slice(0,4),[
-    {name:'call_request_id',type:'str',initial:{expr:literal('')},engine:true},
-    {name:'open_requests',type:'[]str',initial:{expr:empty},engine:true},
-    {name:'previous',type:'?State',initial:{expr:literal(null)}},
-    {name:'reason',type:'?PauseReason',initial:{expr:literal(null)}}])
-}
 
 function compile(t) {
   keys(t,'kind alula_version machine revision title types data parties request_limit signals includes initial error_end common_events states ends')
@@ -59,7 +35,6 @@ function compile(t) {
   keys(agent,'name id kind result counter')
   check(agent.kind==='agent'&&agent.result==='str'&&id(agent.name)===agent.id&&agent.name!==human.name,'worker')
   const [,,,,reply,stop]=tuple(t.data,6)
-  library(t)
   const names=[...t.data.map(d=>id(d.name)),id(agent.counter),human.counter,'state','event','ends']
   check(new Set(names).size===names.length,'data names')
   same(reply,{name:reply.name,type:'?str',initial:{expr:literal(null)}})
@@ -80,47 +55,13 @@ function compile(t) {
   same(halt,{name:halt.name,kind:'end',reads:['reason',stop.name],except:{field:stop.name,values:['']}})
   same(error,{name:error.name,kind:'end',reads_all:true,entry:[
     {do:'journal_value',value:ref('transition_note')},{do:'journal_all'}]})
-  keys(pause,'name kind reads party inputs rows')
-  check(pause.kind==='appeal'&&pause.party===human.name,'pause')
-  same(pause.reads,['call_request_id','previous'])
-  same(pause.inputs,[{field:'previous',value:required('previous'),reads:'party'},
-    {field:'call_request_id',value:ref('call_request_id'),reads:'party'}])
-
-  const end=call('end',ref('state')),active=pair('and',not(end),pair('!=',ref('state'),literal(pause.name)))
-  const match=pair('==',ref('id'),ref('call_request_id'))
-  const prev=call('text',required('previous'))
-  const request={request:ref('id'),event:eventId}
-  const humanLog={author:ref('author'),source:ref('source'),event:eventId}
-  const save={do:'assign',target:'previous',value:ref('state')}
-  const cancel={do:'cancel_open'}
-  const reason=name=>({do:'assign',target:'reason',value:variant(name)})
   function log(a,params) {
     keys(a,'do code params')
     check(a.do==='journal','journal')
     id(a.code)
     same(a.params,Object.entries(params).map(([name,value])=>({name,value})))
   }
-  function signal(row,n,name,bind,cond,to,params,actions) {
-    keys(row,'n event actions to'+(cond?' cond':''))
-    check(row.n===n&&row.to===to,'signal destination')
-    same(row.event,{kind:'signal',name,...(bind.length?{bind:Object.fromEntries(bind.map(k=>[k,k]))}:{})})
-    if(cond) same(row.cond,cond)
-    const xs=tuple(row.actions,actions.length+Number(!!params))
-    if(params) log(xs[0],params)
-    same(xs.slice(params?1:0),actions)
-  }
-  const [interrupt,parent,foreign,closed,abort,fallback]=tuple(t.common_events,6)
-  signal(interrupt,1,'human_stop',['human_word','author','source'],active,pause.name,humanLog,[save,cancel])
-  signal(parent,2,'parent_stop',['id'],pair('and',active,match),pause.name,request,[save,cancel])
-  signal(foreign,3,'cancel_request',['id'],pair('!=',match.left,match.right),'@same',request,[])
-  signal(closed,4,'cancel_request',['id'],pair('and',match,end),'@same',request,[])
-  signal(abort,5,'cancel_request',['id'],pair('and',match,not(end)),halt.name,request,[reason('Cancelled'),cancel])
-  same(fallback,{n:6,event:abort.event,else:true,actions:[{do:'machine_error',code:'cancel_parse_no_match'}]})
-  const [resume,quit,again,finish]=tuple(pause.rows,4)
-  signal(resume,1,'continue',['author','source'],null,'@previous',{previous:prev,...humanLog},[])
-  signal(quit,2,'halt',[],null,halt.name,null,[reason('Halted')])
-  signal(again,3,'parent_continue',['id'],match,'@previous',{previous:prev,...request},[])
-  signal(finish,4,'parent_halt',['id'],match,halt.name,null,[reason('Halted')])
+  checkPause(t,pause,halt)
   for(const [i,row] of tuple(work.rows,2).entries()) {
     keys(row,'n event actions to')
     keys(row.event,'kind bind')

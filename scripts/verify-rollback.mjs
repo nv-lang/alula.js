@@ -1,4 +1,4 @@
-import {groupCases,nestedCases} from './nested-cases.mjs'
+import {independentCases,groupCases,nestedCases} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -114,6 +114,19 @@ async function verify(previousDir, candidateDir) {
   assert.equal(back.feed(complete.event).outcome,'answer:yes')
   report.variants = {oldRefused:true,restored:true}
   const {loadNested} = await installedNested(candidateDir)
+  const independent=independentCases()
+  const catalog=await loadNested(independent.pair)
+  const writer=catalog.create()
+  for(const {expect,also,...command} of independent.cases[1].steps.slice(0,3)) writer.step(command)
+  const pendingCard=JSON.stringify(writer.checkpoint())
+  assert.throws(()=>load(independent.pair.parent),TypeError)
+  assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(pendingCard)),TypeError)
+  const card=catalog.restore(JSON.parse(pendingCard))
+  assert.deepEqual(card.snapshot().parent.queue,['send writer-1','in answer'])
+  for(const {expect,also,...command} of independent.cases[1].steps.slice(3)) card.step(command)
+  assert.equal(card.snapshot().parent.outcome,'answer:blue8')
+  assert.deepEqual(card.snapshot().parent.queue,[])
+  report.independent={oldRefused:true,restored:true}
   report.groups=[]
   for(const name of ['fan','batch']) {
     const suite=groupCases(name)

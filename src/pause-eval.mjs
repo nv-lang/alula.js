@@ -32,6 +32,7 @@ export function evaluate(x,ctx) {
         case 'end':return ctx.ends.has(arg)
         case 'has':return arg!==null
         case 'require':return arg.$some
+        case 'concat':return arg+run(x.args[1])
         case 'text':return typeof arg==='object'?FAIL_VALUES.get(arg.name):String(arg)
       }
     }

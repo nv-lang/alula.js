@@ -128,3 +128,26 @@ export function groupCases(name,changed=false,dir=root,extra=true) {
   }
   return {pair,cases}
 }
+
+export function independentCases() {
+  const tree=name=>JSON.parse(readFileSync(join(root,'../independent',name+'.alula.json')))
+  const pair={parent:tree('IndexCard'),child:tree('Caption')}
+  const on='writer-1',request='editor-1'
+  const start={do:'feed',event:{kind:'start',request:'root-1',input:{accession:'A'}},
+    also:{[on]:{state:'Describe',data:{label:'A',count:6,profile:'catalog'}}}}
+  const reply={do:'feed',on,event:{kind:'answer',request,input:'blue'}}
+  const finish={do:'pump',expect:{state:'Published',outcome:'answer:blue8'}}
+  const fail={do:'pump',expect:{state:'Unavailable',outcome:'refusal:NoResult'}}
+  const signal=name=>({do:'feed',event:{kind:'signal',name,input:{human_word:'ok',author:'a',source:'s'}}})
+  const cases=[]
+  function add(name,...steps) {
+    cases.push({kind:'test',machine:'IndexCard',name,start_at:1000,steps:structuredClone([start,...steps])})
+  }
+  add('publish',reply,finish)
+  add('pending reply',reply,{do:'restart'},{do:'dispatch'},finish,{do:'pump'})
+  add('failure',{do:'feed',on,event:{kind:'failure',request,code:'ModelRefused'}},fail)
+  add('pause',signal('human_stop'),signal('continue'),reply,{...reply,event:{...reply.event,request:'editor-2'}},finish)
+  for(const ms of [239,240,241])
+    add('deadline '+ms,{do:'advance',on,ms},{do:'pump',on},...ms<240?[reply,finish]:[fail])
+  return {pair,cases}
+}
