@@ -116,11 +116,13 @@ try {
   assert.equal(endurance.interruption.duplicateWriteDetected, true)
   assert.equal(check('reduction', 'scripts/check-reduction.mjs', app, env.ALULA_CLI_038).ok,true)
   const checks = {}
-  for (const stage of ['shrink','overlap','race','delivery','restore']) {
+  for (const stage of ['shrink','overlap','race','delivery','journal','restore']) {
     const result = check(stage, 'scripts/verify-' + stage + '.mjs', priorApp, app)
     assert.equal(result.ok, true, stage)
     checks[stage] = result
   }
+  assert.equal(checks.journal.scenarios.length,16)
+  assert.ok(checks.journal.scenarios.every(s=>s.refused===6 && s.unsafeReadDetected))
   assert.equal(checks.shrink.traces.length,12)
   assert.equal(checks.overlap.exchanges.length,16)
   assert.equal(checks.overlap.parallel,64)
