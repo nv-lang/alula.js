@@ -357,3 +357,9 @@ Base bcbd0c90086ed3748ac361a717cd9df0db63d391. Both queue reads stable.
 
 - [x] Distinguish an absent list, a present empty list and missing scalar elements.
 - [x] Compare four independent programs, schema errors, replay, browser parity and installed rollback.
+
+## Group summaries — explicit optional layers (AL-154 and AL-156)
+Base b3412d95a00859e4fecca483a94cb9871cce52d2. Both queue reads stable.
+
+- [x] Distinguish none, present none and nested values in fields and mapped elements.
+- [x] Compare native programs, invalid constructors, replay, browsers and installed rollback.

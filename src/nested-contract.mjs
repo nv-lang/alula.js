@@ -337,9 +337,18 @@ function summaryReads(schema,value,collections,t) {
       keys(x,'op value')
       return {type:expected}
     }
+    if(!list&&x.op==='some') {
+      keys(x,'op operand')
+      const inner=expected.slice(1)
+      if(inner.startsWith('?')) output(x.operand,guards,inner)
+      else check(infer(x.operand,guards).type===inner,'explicit optional payload')
+      return {type:expected}
+    }
     const bare=list?'[]'+expected.slice(3):expected.slice(1)
     const actual=inspect(x,guards,list?expected.slice(2):null).type
-    check(actual===bare||actual===expected,'optional field value')
+    const scalarType=expected.replace('??','')
+    check(actual===bare||actual===expected||(expected.includes('??')&&actual===scalarType),
+      'optional field value')
     return {type:expected}
   }
   function infer(x,guards=[]) {
@@ -530,7 +539,7 @@ function summaryReads(schema,value,collections,t) {
     keys(f,'name type')
     const expr=value.fields[f.name]
     if(f.type.startsWith('?')||f.type.startsWith('[]?')) {
-      check(/^(?:[?](?:\[\])?|\[\][?])(?:bool|int|str)$/.test(f.type),'optional field type')
+      check(/^(?:[?](?:\[\]|[?])?|\[\][?]{1,2})(?:bool|int|str)$/.test(f.type),'optional field type')
       output(expr,[],f.type)
     } else check(infer(expr).type===f.type,'summary field type')
   }

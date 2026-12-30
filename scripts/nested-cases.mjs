@@ -783,7 +783,7 @@ export function optionalInvalid() {
     f=>f.blank=ref('absent'),
     f=>f.missed=optionalCases('FirstChoice').pair.parent.ends.rows[0].answer.value.fields.choice,
     f=>delete f.spare,
-    (_,t)=>t.type='??int',
+    (_,t)=>t.type='???int',
     (_,t)=>t.type='?[]Reviewer',
     (_,t)=>t.type='?Missing',
     (_,t)=>t.type='?',
@@ -815,7 +815,7 @@ export function presenceInvalid() {
   return [
     (f,t)=>t.type='?[]bool',
     (f,t)=>t.type='[]int',
-    (f,t)=>t.type='[]??int',
+    (f,t)=>t.type='[]???int',
     (f,t)=>t.type='?[]?int',
     (f,t)=>t.type='[]?Reviewer',
     (f,t)=>t.type='[]?str',
@@ -832,6 +832,48 @@ export function presenceInvalid() {
   ].map(change=>{
     const {pair}=presenceCases('Sparse')
     change(pair.parent.ends.rows[0].answer.value.fields,pair.parent.types.records[1].fields[1])
+    return pair
+  })
+}
+
+export const layerNames=['TriState','Envelope','Depth','History']
+export function layerCases(name) {
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const some=value=>({$some:value})
+    const [type,fields]={
+      TriState:['VoteStatus',{choice:ok?some(answers.includes(true)?null:some(false)):null,missed:lost}],
+      Envelope:['EnvelopeResult',{first:some(lost?some(missing[0]):null),received:ok}],
+      Depth:['LayerCounts',{empty:some(null),found:some(answers.includes(false)?some(0):null),
+        missed:some(lost),zero:some(some(0))}],
+      History:['HistoryResult',{labels:answers.map(v=>v?null:some(some(''))),missed:lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function layerInvalid() {
+  const lit=value=>({op:'lit',value})
+  const some=operand=>({op:'some',operand})
+  return [
+    f=>f.zero=some(some(some(lit(0)))),
+    f=>f.zero=some(some(lit(null))),
+    f=>f.zero=some(some(lit(false))),
+    f=>f.zero=some(lit('0')),
+    f=>f.zero=some(lit(Number.MAX_SAFE_INTEGER+1)),
+    f=>f.zero=some(lit({$some:0})),
+    f=>f.zero.operand.extra=true,
+    f=>delete f.zero.operand,
+    f=>f.missed=some(lit(null)),
+    f=>f.missed=some(some(lit(0))),
+    f=>f.empty=some({op:'name',name:'votes'}),
+    f=>f.empty=some({op:'name',name:'unknown'}),
+    f=>f.found=some(some(f.found.operand)),
+    f=>f.zero=some({op:'/',left:lit(1),right:lit(0)}),
+    (_,t)=>t.type='???int',
+    (_,t)=>t.type='??Reviewer'
+  ].map(change=>{
+    const {pair}=layerCases('Depth')
+    change(pair.parent.ends.rows[0].answer.value.fields,pair.parent.types.records[1].fields[0])
     return pair
   })
 }

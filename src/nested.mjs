@@ -19,9 +19,11 @@ function machine(tree,request,input) {
   return {state:tree.initial,data,seq:1,journal:[],sent:[],cancelled:[],inbox:[],result:null,
     outgoing:[],deadline:null}
 }
-function present(value) {
-  if(value===null||Object.hasOwn(value,'$some')) return value
-  return {$some:value}
+// Complete missing tags at typed positions while preserving a present none.
+function present(value,type) {
+  if(value===null||!type.startsWith('?')) return value
+  const inner=Object.hasOwn(value,'$some')?value.$some:value
+  return {$some:present(inner,type.slice(1))}
 }
 function observe(m) {
   const result=m.result
@@ -172,14 +174,12 @@ function runtime(pair,startAt,limit,roots={parent:null}) {
     check(end,'end condition')
     const a=end.answer
     const result=a.kind==='answer'?evaluate(a.value,m.data):null
-    // The typed writer wraps bare fields or elements once. Searches already
-    // return a tagged value or null, including when the match is falsy.
     if(t===parent&&a.kind==='answer'&&a.value.op==='record') {
       const schema=t.types.records.find(r=>r.name===a.value.type)
       for(const field of schema.fields) {
         const value=result.fields[field.name]
-        if(field.type.startsWith('?')) result.fields[field.name]=present(value)
-        if(field.type.startsWith('[]?')) result.fields[field.name]=value.map(present)
+        if(field.type.startsWith('?')) result.fields[field.name]=present(value,field.type)
+        if(field.type.startsWith('[]?')) result.fields[field.name]=value.map(item=>present(item,field.type.slice(2)))
       }
     }
     m.result=a.kind==='answer'?{kind:'answer',input:result,request:m.data.call_request_id}:

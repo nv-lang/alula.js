@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {layerNames,layerCases,layerInvalid,presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames,...layerNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -766,4 +766,57 @@ test('Replay distinguishes absent lists, empty lists and missing elements',async
       assert.deepEqual(factory.restore(point).snapshot(),run.snapshot())
     }
   }
+})
+
+test('Nested options in group results match CLI across restarts',{skip:!cli},async()=>{
+  for(const name of layerNames) {
+    const suite=layerCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,63)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    cases[0].steps.at(-1).expect.outcome='answer:{}'
+    nativeNested(cli,suite,[cases[0]],/outcome:/)
+  }
+})
+
+test('Optional constructor shape, depth and payload safety are checked',async()=>{
+  assert.equal(await arithmeticRefusals(layerInvalid(),loadNested),16)
+})
+
+test('Typed writes complete missing tags and replay refuses changed depth',{skip:!cli},async()=>{
+  for(const depth of [0,1,2]) {
+    const suite=layerCases('Depth')
+    const fields=suite.pair.parent.ends.rows[0].answer.value.fields
+    let expr={op:'lit',value:0}
+    for(let i=0;i<depth;i++) expr={op:'some',operand:expr}
+    fields.zero=expr
+    const cases=checkNested(suite,await nestedTrace(suite,loadNested))
+    nativeNested(cli,suite,cases)
+    const factory=await loadNested(suite.pair)
+    const run=factory.create()
+    for(const {expect,also,...command} of suite.cases[1].steps) run.step(command)
+    for(const value of [null,{$some:null},{$some:0},{$some:{$some:{$some:0}}}]) {
+      const bad=JSON.parse(JSON.stringify(run.checkpoint()))
+      const output=JSON.parse(bad.view.parent.outcome.slice('answer:'.length))
+      output.fields.zero=value
+      bad.view.parent.outcome='answer:'+JSON.stringify(output)
+      assert.throws(()=>factory.restore(bad),TypeError)
+      assert.deepEqual(factory.restore(run.checkpoint()).snapshot(),run.snapshot())
+    }
+  }
+})
+
+test('Depth mismatch in mutated JSON: native preserves a third tag and SDK refuses',{skip:!cli},async()=>{
+  const suite=layerCases('Depth')
+  const fields=suite.pair.parent.ends.rows[0].answer.value.fields
+  fields.zero={op:'some',operand:fields.zero}
+  await assert.rejects(loadNested(suite.pair),TypeError)
+  const empty=suite.cases[1]
+  nativeNested(cli,suite,[empty],/outcome:/)
+  const expect=empty.steps[0].expect
+  const result=JSON.parse(expect.outcome.slice('answer:'.length))
+  result.fields.zero={$some:result.fields.zero}
+  expect.outcome='answer:'+JSON.stringify(result)
+  nativeNested(cli,suite,[empty])
 })
