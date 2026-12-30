@@ -99,16 +99,32 @@ try {
   const priorApp = install('prior', old)
   const app = install('current', candidate)
   function verifyCompiler(label, compiler, identity) {
+    let digestOfCases
     for (const stage of ['probe', 'diff']) {
       const result = check(label + stage, '--expose-gc', 'scripts/verify-' + stage + '.mjs', app, compiler)
       assert.equal(result.ok, true)
+      if (stage === 'probe') {
+        assert.equal(result.cli.sha256, identity.sha256)
+        assert.equal(result.trees.length, 7)
+        assert.equal(result.decisions.kanban, 36)
+      } else {
+        assert.equal(result.scenarios, 2400)
+        assert.equal(result.refused, 160)
+        assert.ok(result.distinctSignalSequences >= 2000)
+        assert.match(result.digest, /^[0-9a-f]{64}$/)
+        digestOfCases = result.digest
+      }
       assert.equal(digest(readFileSync(compiler)), identity.sha256, 'CLI changed during verification')
     }
+    return digestOfCases
   }
-  verifyCompiler('', env.ALULA_CLI_038, cli.ALULA_CLI_038)
-  if (preview) verifyCompiler('candidate-', preview, cli.ALULA_CLI_CANDIDATE)
+  const cases = verifyCompiler('', env.ALULA_CLI_038, cli.ALULA_CLI_038)
+  if (preview) assert.equal(verifyCompiler('candidate-', preview, cli.ALULA_CLI_CANDIDATE), cases)
   const endurance = check('endurance', '--expose-gc', 'scripts/verify-endurance.mjs', app)
   assert.equal(endurance.ok, true)
+  assert.ok(endurance.transitions >= 2000000)
+  assert.equal(endurance.leakControl.detected, true)
+  assert.equal(endurance.interruption.duplicateWriteDetected, true)
   const rollback = check('rollback', 'scripts/verify-rollback.mjs', priorApp, app)
   assert.equal(rollback.ok, true)
   env.ALULA_PACKAGE_ROOT = join(app, 'node_modules/alula')
@@ -120,7 +136,7 @@ try {
   const performance = check('performance', '--expose-gc', 'scripts/verify-performance.mjs', priorApp, app)
   assert.equal(performance.ok, true)
   assert.equal(digest(readFileSync(candidate)), pkg.sha256)
-  const report = {...provenance, sourceTests: passed, installedTests: pkg.tests}
+  const report = {...provenance, cases, transitions:endurance.transitions, sourceTests: passed, installedTests: pkg.tests}
   save('release.json', report)
   console.log(JSON.stringify(report))
 } finally {
