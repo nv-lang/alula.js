@@ -447,3 +447,9 @@ Base 560a44ee4100becc83e9e64472311f74dacea0fc. Both queue reads stable.
 
 - [x] Infer a single optional scalar layer from typed map bodies before map, filter, count and first_where.
 - [x] Check row-local searches, guarded extraction, absent matches, native programs, replay, browsers and rollback.
+
+## Group summaries — equality of optional lists
+Base 3be12c13523469995d9da8a31524a6cdeeff86c9. Both queue reads stable.
+
+- [x] Compare homogeneous lists of optional scalars in order, preserving tags, length and empty context.
+- [x] Check missing versus false, reversed order, mismatched types, native programs, replay, browsers and rollback.

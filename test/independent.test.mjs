@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {optionalMapNames,optionalMapCases,optionalMapInvalid,layerGuardNames,layerGuardCases,layerGuardInvalid,optionalReduceNames,optionalReduceCases,optionalReduceInvalid,optionalOpNames,optionalOpCases,optionalOpInvalid,optionalItemNames,optionalItemCases,optionalItemInvalid,emptyListNames,emptyListCases,emptyListInvalid,rowCompareNames,rowCompareCases,rowCompareInvalid,rowFoldNames,rowFoldCases,rowFoldInvalid,rowSearchNames,rowSearchCases,rowSearchInvalid,rowOpNames,rowOpCases,rowOpInvalid,rowNames,rowCases,rowInvalid,sequenceNames,sequenceCases,sequenceInvalid,equalityNames,equalityCases,equalityInvalid,coalesceNames,coalesceCases,coalesceInvalid,layerNames,layerCases,layerInvalid,presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {optionalEqualityNames,optionalEqualityCases,optionalEqualityInvalid,optionalMapNames,optionalMapCases,optionalMapInvalid,layerGuardNames,layerGuardCases,layerGuardInvalid,optionalReduceNames,optionalReduceCases,optionalReduceInvalid,optionalOpNames,optionalOpCases,optionalOpInvalid,optionalItemNames,optionalItemCases,optionalItemInvalid,emptyListNames,emptyListCases,emptyListInvalid,rowCompareNames,rowCompareCases,rowCompareInvalid,rowFoldNames,rowFoldCases,rowFoldInvalid,rowSearchNames,rowSearchCases,rowSearchInvalid,rowOpNames,rowOpCases,rowOpInvalid,rowNames,rowCases,rowInvalid,sequenceNames,sequenceCases,sequenceInvalid,equalityNames,equalityCases,equalityInvalid,coalesceNames,coalesceCases,coalesceInvalid,layerNames,layerCases,layerInvalid,presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames,...layerNames,...coalesceNames,...equalityNames,...sequenceNames,...rowNames,...rowOpNames,...rowSearchNames,...rowFoldNames,...rowCompareNames,...emptyListNames,...optionalItemNames,...optionalOpNames,...optionalReduceNames,...layerGuardNames,...optionalMapNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames,...layerNames,...coalesceNames,...equalityNames,...sequenceNames,...rowNames,...rowOpNames,...rowSearchNames,...rowFoldNames,...rowCompareNames,...emptyListNames,...optionalItemNames,...optionalOpNames,...optionalReduceNames,...layerGuardNames,...optionalMapNames,...optionalEqualityNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -1322,5 +1322,59 @@ test('Intermediate map fallback changes only an absent head across replay',{skip
     value.fields.heads[0]=false
     step.expect.outcome='answer:'+JSON.stringify(value)
   }
+  nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
+})
+
+test('Optional list comparisons in group results match CLI across restarts',{skip:!cli},async()=>{
+  for(const name of optionalEqualityNames) {
+    const suite=optionalEqualityCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,63)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    cases[0].steps.at(-1).expect.outcome='answer:{}'
+    nativeNested(cli,suite,[cases[0]],/outcome:/)
+  }
+})
+
+test('Optional list comparison types and empty literals are checked',async()=>{
+  assert.equal(await arithmeticRefusals(optionalEqualityInvalid(),loadNested),16)
+})
+
+test('Optional list comparison follows compiler AL-85 even when JSON executes',{skip:!cli},async()=>{
+  const cwd=mkdtempSync(join(tmpdir(),'vacancy-'))
+  try {
+    const file='NameVacancy.alula.md'
+    for(const f of ['libs','registry.md','journal.md']) cpSync(join('test/independent',f),join(cwd,f),{recursive:true})
+    const source=readFileSync(join('test/independent',file),'utf8')
+    writeFileSync(join(cwd,file),source.replace(/ == .*?, received:/,' == [], received:'))
+    const bad=spawnSync(resolve(cli),['compile',file,'-o','bad.alula.json'],{cwd,encoding:'utf8',timeout:30000})
+    assert.equal(bad.status,1,bad.stdout+bad.stderr)
+    assert.match(bad.stdout+bad.stderr,/AL-85/)
+    const suite=optionalEqualityCases('NameVacancy')
+    const cases=checkNested(suite,await nestedTrace(suite,loadNested))
+    suite.pair.parent.ends.rows[0].answer.value.fields.empty.right={op:'list',items:[]}
+    await assert.rejects(loadNested(suite.pair),TypeError)
+    nativeNested(cli,suite,cases)
+  } finally {rmSync(cwd,{recursive:true,force:true})}
+})
+
+test('Optional list comparison rejects a checkpoint after reversing item order',{skip:!cli},async()=>{
+  const suite=optionalEqualityCases('VoteOrder')
+  const factory=await loadNested(suite.pair)
+  const run=factory.create()
+  const scenario=suite.cases[0]
+  for(const {expect,also,...command} of scenario.steps) run.step(command)
+  const point=JSON.parse(JSON.stringify(run.checkpoint()))
+  const value=JSON.parse(point.view.parent.outcome.slice(7))
+  assert.equal(value.fields.exact,true)
+  value.fields.exact=false
+  point.view.parent.outcome='answer:'+JSON.stringify(value)
+  assert.throws(()=>factory.restore(point),TypeError)
+  suite.pair.parent.ends.rows[0].answer.value.fields.exact.right.items.reverse()
+  const changed=await loadNested(suite.pair)
+  assert.throws(()=>changed.restore(run.checkpoint()),TypeError)
+  for(const step of scenario.steps) if(step.expect?.outcome) step.expect.outcome=point.view.parent.outcome
+  suite.cases=[scenario]
   nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
 })

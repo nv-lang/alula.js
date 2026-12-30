@@ -1548,3 +1548,53 @@ export function optionalMapInvalid(){
     ])
   ]
 }
+
+export const optionalEqualityNames=['VoteOrder','NameVacancy','ScoreChange','GapOrder']
+export function optionalEqualityCases(name){
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const [type,fields]={
+      VoteOrder:['OrderReport',{exact:ok===2&&!answers[0]&&answers[1],missed:lost}],
+      NameVacancy:['VacancyReport',{empty:missing.every(s=>s==='a'),received:ok}],
+      ScoreChange:['ChangeReport',{different:ok!==1||answers[0]===true,missed:lost}],
+      GapOrder:['GapOrderReport',{missed:lost,same:answers[0]===false}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function optionalEqualityInvalid(){
+  const lit=value=>({op:'lit',value})
+  const some=operand=>({op:'some',operand})
+  const list=(...items)=>({op:'list',items})
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=optionalEqualityCases(name)
+    change(pair.parent.ends.rows[0].answer.value.fields[key])
+    return pair
+  })
+  return [
+    ...mutate('VoteOrder','exact',[
+      x=>x.right=list(lit(false),lit(true)),
+      x=>x.right=list(some(lit(0))),
+      x=>x.right=list(some(lit('false'))),
+      x=>x.right=list(some(some(lit(false)))),
+      x=>x.right=list(lit(null)),
+      x=>x.right=lit(null),
+      x=>x.right.items.push(lit(false)),
+      x=>x.op='<'
+    ]),
+    ...mutate('NameVacancy','empty',[
+      x=>x.right=list(),
+      x=>{x.right=x.left;x.left=list()},
+      x=>x.right.args[1].body=lit(0),
+      x=>x.left.args[0].args[1].body=lit(null)
+    ]),
+    ...mutate('ScoreChange','different',[
+      x=>x.right=list(some(lit(false))),
+      x=>x.right.items[0].extra=true
+    ]),
+    ...mutate('GapOrder','same',[
+      x=>x.left.items[1]=lit(false),
+      x=>x.right.items[1]=some(lit(''))
+    ])
+  ]
+}

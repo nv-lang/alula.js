@@ -331,6 +331,7 @@ function summaryReads(schema,value,collections,t) {
   const scalarList=type=>type.startsWith('[]')&&scalar.includes(type.slice(2))
   const rows=type=>type.startsWith('[]')&&scalarList(type.slice(2))
   const sequence=type=>scalarList(type)||rows(type)
+  const comparableList=type=>sequence(type)||(type.startsWith('[]')&&optionalScalar(type.slice(2)))
   function emptyLiteral(x) {
     if(x.op!=='list') return false
     keys(x,'op items')
@@ -598,7 +599,7 @@ function summaryReads(schema,value,collections,t) {
         const type=left??right
         if(left===null||right===null) check(type?.startsWith('?'),'typed absence')
         else check(left===right,'operand types')
-        check(sequence(type)||(type.startsWith('?')&&scalarList(type.slice(1)))||scalar.includes(type)||/^[?]{1,2}(bool|int|str)$/.test(type),'equality type')
+        check(comparableList(type)||(type.startsWith('?')&&scalarList(type.slice(1)))||scalar.includes(type)||/^[?]{1,2}(bool|int|str)$/.test(type),'equality type')
         return {type:'bool'}
       }
       case 'and': case 'or':
