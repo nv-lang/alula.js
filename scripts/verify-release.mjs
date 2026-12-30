@@ -30,6 +30,7 @@ const legacyBytes = env.ALULA_LEGACY_ARCHIVE ? readFileSync(env.ALULA_LEGACY_ARC
 if (legacyBytes) assert.equal(digest(legacyBytes), pin.legacy.sha256, 'Unexpected legacy SDK archive')
 if (rollout) {
   env.ALULA_NOVA_UI_ARCHIVE = realpathSync(env.ALULA_NOVA_UI_ARCHIVE)
+  env.ALULA_CANON_ROOT = realpathSync(env.ALULA_CANON_ROOT)
   env.CANOPUS = realpathSync(env.CANOPUS)
   env.ALULA_OUTAGE_MS = '60000'
 }
@@ -165,6 +166,9 @@ try {
   assert.equal(digest(readFileSync(candidate)), pkg.sha256)
   let application
   if (rollout) {
+    const canon=check('canon','scripts/verify-canon.mjs',app,env.ALULA_CLI_038,env.ALULA_CANON_ROOT)
+    assert.equal(canon.ok,true)
+    assert.equal(canon.native,113)
     const ui = check('novaui', 'scripts/verify-novaui.mjs', priorApp, app, output)
     assert.equal(ui.ok, true)
     assert.deepEqual(ui.layouts.map(item=>[item.layout,item.pass,item.skipped]), [['checkout',895,0],['npm',895,0]])
@@ -186,7 +190,7 @@ try {
     assert.equal(queue.controls[0].effects,queue.count+1)
     assert.deepEqual(queue.controls.map(c=>c.name),['no-dedup','wrong-answer','wrong-id'])
     assert.ok(queue.controls.every(c=>c.detected))
-    application={novaUI:ui.commit, archive:ui.digest, tests:ui.layouts,
+    application={canon:canon.counts,novaUI:ui.commit, archive:ui.digest, tests:ui.layouts,
       rollbacks:fallback.attempts.length, outageMs:queue.backlog.outage.ms, effects:queue.backlog.effects}
     checkInstallation(app,candidate)
     checkInstallation(priorApp,old)

@@ -11,9 +11,10 @@ executables and the [verification commands](README.md#verification).
 | `load(tree)` | Checks the tree and its format for typed Kanban. Its result has no `describe()`. |
 | `loadDecision(tree)` | Checks a named enum decision and exposes `describe()` and `explain()`. |
 | `loadSession(tree)` | Checks a local string session and returns a factory for `create()` and `resume()`. |
-| `assertContract(loaded, expected)` | Checks a trusted `alula/decision/1` decision or `alula/session/1` factory against the host's requirements. |
+| `loadLocal(tree)` | Checks compiled 0.38 local data, signal bindings, ordered automatic forks and answers. |
+| `assertContract(loaded, expected)` | Checks a trusted `alula/decision/1` decision, `alula/session/1` or `alula/local/1` factory against the host's requirements. |
 
-A machine/2 tree can omit `alula_version` for legacy compatibility.
+Only the original three loaders allow a machine/2 tree to omit `alula_version` for legacy compatibility.
 An explicit unsupported value fails at load time. A supported label alone
 cannot prove which compiler produced the tree. The format, machine revision,
 SDK package version and CLI release are independent.

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.mjs",
     "./session": "./src/session.mjs",
+    "./local": "./src/local.mjs",
     "./contract": "./src/contract.mjs"
   },
   "scripts": {

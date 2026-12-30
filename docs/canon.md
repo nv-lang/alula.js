@@ -1,8 +1,8 @@
 # Canonical coverage matrix: Alula.js against the 0.38 specification
 
 This page maps the Russian normative documents of release 0.38 to what the
-three JavaScript profiles really accept, restrict and refuse. It records
-measured behaviour only. A section is listed as covered when a loader accepts
+original three profiles accept, restrict and refuse. The new local profile
+is listed separately below. A section is listed as covered when a loader accepts
 the construct and a test exercises it. Nothing here is a completeness claim
 for the language.
 
@@ -14,6 +14,36 @@ Reference documents (tag `v0.38.0`, commit `0261e48`):
 | SPEC-7-12 | `spec/alula-spec-7-12.md`, sections 7–12 |
 | EVENTS | `spec/alula-event-protocol.md` |
 | CODEC | `spec/alula-value-codec.md` |
+
+## Local profile L, added separately in 0.38 coverage work
+
+`alula/local` exports `loadLocal`. All K, D and S rows below describe only
+the original entry points. L has the following independent acceptance rules.
+
+| Reference | L behaviour | Boundary |
+|---|---|---|
+| SPEC §§1, 6 | Explicit 0.38 machine, named states and parties | No absent version, source parsing, input or general metadata |
+| §2 | Boolean, string and fieldless enum data, named signal fields | No numbers, records as data, collections or optional values |
+| §3 | Literals, enum constructors, names, typed equality and inequality, `not`, `and`, `or` | Pure expressions only |
+| §§4.1–4.4 | Initial appeal, one row per globally unique signal per state, same-state actions and named bindings | Only free input and human signal declarations. Human counter names are checked, with no gate or counter execution |
+| §4.5 | Operation states rejected | No tools or host calls |
+| §4.6 | Acyclic immediate forks in row order, first matching condition and final else | No automatic cycles or automatic initial state |
+| §4.7 | One unconditional typed answer per end | No refusal or conditional output |
+| §5 | Sequential whole-variable assignment | No paths, pushes, journaling or other effects |
+| §§7–12, EVENTS, CODEC | No additional implementation | Local signals and checkpoints are SDK interfaces, not the native protocol |
+
+Evidence is in `test/local.test.mjs`, `scripts/verify-local.mjs` and the three
+browser reports. On the 0.38 reference corpus the native CLI runs 113 tests.
+JS compares four Admission decisions and one SplitAdmission state trace.
+Missing capacity gives a JS exception and a native refusal with a journal
+entry. The other 107 cases are recorded as unsupported. These counts apply
+to the example corpus only. The 71 generated tests independently exercise
+63 flag histories and eight combinations of typed Access inputs.
+
+`scripts/canon-038.json` pins the paths and bytes under `spec/` and
+`examples/` as one digest, plus individual top-level spec digests.
+Review a new upstream commit and its actual emitted trees before changing
+these pins or the expected loader acceptance sets.
 
 ## How to read the matrix
 
@@ -399,7 +429,7 @@ These are measured and deliberate. They are not conformance.
 | Trees accepted by `alula check` but outside a profile | Refused at load | Accepted | `test/data/mutations.json` |
 | Restore format | `alula/session/1` checkpoint | Native `restart` | `test/restart-matrix.test.mjs` |
 
-## Consolidated gaps
+## Consolidated gaps in K, D and S
 
 1. Only fieldless enums (K, D) and strings (S) exist as values.
 2. No composite values, numbers, booleans as data, optionals, records, lists or maps.
@@ -407,7 +437,7 @@ These are measured and deliberate. They are not conformance.
 4. No conditions on signal rows, no `иначе` rows, no common events.
 5. No entry work, on-accept blocks, journals, machine errors or the ОШИБКА end.
 6. No `Отказ`, no conditional output rows, no `Кроме`.
-7. Parties: only `free_input` and a counterless `human` without gates (S); none (K, D).
+7. Parties: only `free_input` and `human` with a required counter name but no counter updates (S); none (K, D).
 8. No tools, no host bindings, no author functions, no catalogue functions.
 9. No libraries, including the implicit `контракт` and Pause.
 10. No event protocol: envelopes, receipts, arbitration, dedup, storage.

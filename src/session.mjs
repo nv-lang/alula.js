@@ -1,4 +1,4 @@
-import {dataOnlyCopy, describeMachine, exact, index, list, requireShape, text} from './shape.mjs'
+import {canonical, dataOnlyCopy, describeMachine, exact, index, list, requireShape, text} from './shape.mjs'
 
 function literal(expr) {
   exact(expr, ['op','value'], 'string literal')
@@ -130,15 +130,6 @@ function readAppeal(state, states, signals, data) {
 
 // Public name of the lifecycle profile carried by every checkpoint.
 export const sessionProfile = 'alula/session/1'
-
-// Canonical JSON text of a validated tree: object keys are sorted, array order is kept.
-function canonical(value) {
-  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
-  if (value !== null && typeof value === 'object') {
-    return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}'
-  }
-  return JSON.stringify(value)
-}
 
 // The whole tree is compiled into plain values; no reference to it survives.
 function compile(tree) {

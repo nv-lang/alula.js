@@ -195,9 +195,36 @@ try {
         progress(name+' '+browser.version+': kanban')
         browser.checks.kanban=await tab.evaluate(runs.kanban,{trees,pairs})
         browser.checks.kanbanNegatives=await tab.evaluate(runs.kanbanNegatives,{tree:trees['fixtures/kanban/task.json'],admission})
+        const flags=read('test/admission/fixtures-038/flags.json')
+        await tab.evaluate(async tree=>{
+          const {loadLocal}=await import('alula/local')
+          const run=loadLocal(tree).create()
+          run.transition('work_waiting')
+          sessionStorage.setItem('local',JSON.stringify(run.checkpoint()))
+        },flags)
         progress(name+': session save')
         browser.checks.saved=await tab.evaluate(runs.save,{trees:sessions,versions})
         await tab.reload()
+        browser.checks.local=await tab.evaluate(async ({flags,access})=>{
+          const {loadLocal}=await import('alula/local')
+          const {assertContract}=await import('alula/contract')
+          const saved=JSON.parse(sessionStorage.getItem('local'))
+          const factory=loadLocal(flags)
+          assertContract(factory,factory.describe())
+          const run=factory.resume(saved)
+          run.transition('slot_available')
+          const result=run.transition('decide')
+          if(result.snapshot.answer.name!=='Reserve'||result.path[1].row!==3) throw Error('local restart')
+          const other=loadLocal(access)
+          let refused=false
+          try {other.resume(saved)} catch(error){refused=error instanceof TypeError}
+          if(!refused) throw Error('foreign local checkpoint accepted')
+          const test=other.create()
+          test.transition('set',{valid:false,mode:{$variant:'Role',name:'Guest'},note:'review'})
+          const end=test.transition('submit')
+          if(end.snapshot.answer.name!=='Review'||end.path.length!==3) throw Error('fork chain')
+          return {restart:result.snapshot.answer.name,foreignRefused:refused,path:end.path}
+        },{flags,access:read('test/local/access.alula.json')})
         progress(name+': session restore')
         browser.checks.session=await tab.evaluate(runs.resume,{trees:sessions,contracts:sessionContracts,versions})
         browser.ok=Object.keys(browser.checks.kanban).length===10 &&

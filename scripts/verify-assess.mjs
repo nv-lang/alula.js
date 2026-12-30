@@ -5,7 +5,7 @@ import {cpSync,mkdtempSync,readFileSync,realpathSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {corpus} from './compiler-corpus.mjs'
-import {installedSDK} from './installed-sdk.mjs'
+import {installedSDK,installedLocal} from './installed-sdk.mjs'
 import {classifyTree} from './assess-diff.mjs'
 import {controls} from './assess-control.mjs'
 
@@ -15,6 +15,7 @@ const actions=new Set()
 const dir=mkdtempSync(join(tmpdir(),'Alula compiler review '))
 try {
   const sdk=await installedSDK(process.argv[2])
+  sdk.loadLocal=(await installedLocal(process.argv[2])).loadLocal
   const cli=realpathSync(process.argv[3])
   function run(args) {
     const r=spawnSync(cli,args,{cwd:dir,timeout:15000,encoding:'utf8'})
@@ -34,7 +35,7 @@ try {
     actions.add('Check the supplied executable and version command.')
   }
   function acceptance(tree) {
-    return Object.fromEntries(['load','loadDecision','loadSession'].map(key=>{
+    return Object.fromEntries(['load','loadDecision','loadSession','loadLocal'].map(key=>{
       try {sdk[key](tree);return [key,true]}
       catch(error){if(!(error instanceof TypeError)) throw error;return [key,false]}
     }))
@@ -43,7 +44,7 @@ try {
     const bytes=readFileSync(ref)
     const retained={bytes,tree:JSON.parse(bytes)}
     if(name==='task') report.controls=controls(retained)
-    const allowed=name==='flags'?[]:['move','note'].includes(name)?['loadSession']:['load','loadDecision']
+    const allowed=name==='flags'?['loadLocal']:['move','note'].includes(name)?['loadSession','loadLocal']:['load','loadDecision']
     const row={name,ref,reference:sha(bytes),allowed}
     report.trees.push(row)
     const file=name+'.alula.md',out=name+'.json'

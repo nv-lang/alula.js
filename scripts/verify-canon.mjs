@@ -1,0 +1,107 @@
+// Audit a supplied reference checkout without installing or fetching code.
+// A passing native test alone gives no credit to a JavaScript loader.
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {readdirSync,readFileSync,realpathSync} from 'node:fs'
+import {join,relative,sep} from 'node:path'
+import {installedSDK,installedLocal} from './installed-sdk.mjs'
+import pin from './canon-038.json' with {type:'json'}
+import tags from './alula-tags.json' with {type:'json'}
+
+const report={ok:false,commit:pin.commit,changes:[],machines:{},traces:{}}
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
+const [app,cli,directory]=process.argv.slice(2)
+try {
+  assert.equal(pin.commit,tags['v0.38.0'])
+  const root=realpathSync(directory)
+  const read=file=>readFileSync(join(root,file))
+  const files=['spec','examples'].flatMap(folder=>
+    readdirSync(join(root,folder),{recursive:true,withFileTypes:true}).flatMap(entry=>{
+      assert.ok(entry.isDirectory()||entry.isFile(),'unexpected symlink '+entry.name)
+      return entry.isFile()?[relative(root,join(entry.parentPath,entry.name)).split(sep).join('/')]:[]
+    })).sort()
+  const entries=files.map(file=>[file,hash(read(file))])
+  const digests=new Map(entries)
+  for(const [doc,expected] of Object.entries(pin.documents)) {
+    if(digests.get(doc)!==expected) report.changes.push(doc)
+  }
+  report.digest=hash(JSON.stringify(entries))
+  assert.equal(report.digest,pin.sha256,'Review changed spec or examples before execution')
+  assert.equal(files.length,pin.files)
+  assert.deepEqual(report.changes,[])
+  const native=args=>execFileSync(cli,args,{encoding:'utf8',timeout:60000}).trim()
+  assert.equal(native(['version']),'alula 0.38.0 (Алула 0.38)')
+  const tests=files.filter(p=>p.startsWith('examples/') && p.endsWith('.alula.test.json'))
+  const results=native(['test',join(root,'examples'),'-v']).split(/\r?\n/)
+  assert.equal(results.pop(),'113 of 113 tests passed')
+  assert.equal(tests.length,113)
+  assert.deepEqual(results.sort(),tests.map(file=>'ok '+join(root,file)).sort())
+  report.native=tests.length
+
+  const {load,loadDecision,loadSession}=await installedSDK(app)
+  const {loadLocal}=await installedLocal(app)
+  const trees=new Map()
+  function register(tree,path) {
+    const name=tree.machine
+    assert.ok(!trees.has(name),name)
+    trees.set(name,tree)
+    const accepted=[],refused={}
+    for(const [key,fn] of Object.entries({load,loadDecision,loadSession,loadLocal})) {
+      try {fn(tree);accepted.push(key)}
+      catch(error) {
+        assert.ok(error instanceof TypeError && error.message.startsWith('Unsupported Alula'),error.message)
+        refused[key]=error.message
+      }
+    }
+    report.machines[name]={path,accepted,refused}
+    const expected=name==='Admission'?['load','loadDecision']:name==='SplitAdmission'?['loadLocal']:[]
+    assert.deepEqual(accepted,expected,'Review changed coverage for '+name)
+  }
+  for(const file of files.filter(p=>p.startsWith('examples/')&&p.endsWith('.alula.json')))
+    register(JSON.parse(read(file)),file)
+  for(const key of ['choose','flags']) {
+    const src='examples/admission/'+key+'.alula.md'
+    assert.deepEqual(read(src),readFileSync('test/admission/fixtures-038/'+key+'.alula.md'))
+    register(JSON.parse(readFileSync('test/admission/fixtures-038/'+key+'.json')),src)
+  }
+  const decision=loadDecision(trees.get('Admission'))
+  const typed=load(trees.get('Admission'))
+  const flags=loadLocal(trees.get('SplitAdmission'))
+  for(const file of tests) {
+    const {machine,steps}=JSON.parse(read(file))
+    assert.ok(trees.has(machine),machine)
+    if(machine==='Admission') {
+      assert.equal(steps.length,1)
+      const {event,expect}=steps[0]
+      const named=Object.fromEntries(Object.entries(event.input).map(([k,v])=>[k,v.name]))
+      if(expect.outcome==='refusal:NoResult') {
+        assert.throws(()=>typed(event.input),TypeError)
+        assert.throws(()=>decision(named),TypeError)
+        report.traces[file]='different-refusal'
+        continue
+      }
+      const result=decision.explain(named)
+      assert.equal(result.end,expect.state)
+      assert.equal('answer:'+JSON.stringify(result.result),expect.outcome)
+      assert.deepEqual(typed(event.input),result.result)
+      report.traces[file]='decision-result'
+    } else if(machine==='SplitAdmission') {
+      let run=flags.create()
+      for(const {do:action,event,expect} of steps) {
+        if(action==='restart') run=flags.resume(JSON.parse(JSON.stringify(run.checkpoint())))
+        else if(action==='feed' && event.kind==='signal') run.transition(event.name)
+        else assert.deepEqual([action,event],['feed',{kind:'start'}])
+        const snapshot=run.snapshot()
+        assert.equal(snapshot.state,expect.state)
+        if(expect.data) assert.deepEqual(snapshot.data,expect.data)
+        assert.equal(snapshot.answer?'answer:'+JSON.stringify(snapshot.answer):'none',expect.outcome)
+      }
+      report.traces[file]='local-state-data-answer'
+    } else report.traces[file]='unsupported'
+  }
+  report.counts=Object.fromEntries(Object.entries(Object.groupBy(Object.values(report.traces),v=>v)).map(([k,v])=>[k,v.length]))
+  assert.deepEqual(report.counts,{'decision-result':4,'different-refusal':1,'local-state-data-answer':1,unsupported:107})
+  report.ok=true
+} catch(error) { report.error=error.stack;process.exitCode=1 }
+console.log(JSON.stringify(report))

@@ -1,0 +1,17 @@
+{
+  "commit": "0261e48beb5b87afe04dc3f2f96348b4c718c6bc",
+  "documents": {
+    "spec/alula-changelog.en.md": "feb2e008d71a57196dc7b14a0831ef579d598cf15e837ba0fcae27a44cc7b163",
+    "spec/alula-changelog.md": "9e718a8acba30c1706f08acdcdcd7a05d3e13d125e79a748239102a708259aac",
+    "spec/alula-event-protocol.md": "ef9c859c43ed3fd9896f943c9c0b54117f8169ad566e0aa88692a432027a87da",
+    "spec/alula-interaction-profiles.json": "b2b0395bde1e394edc786738bb5b7411c9a6b371acde494f247fb5cce5685453",
+    "spec/alula-keywords.tsv": "77c04ace7e44a3ac03ce89c5639c64a02dd4a35cc6040fb31fdf14f16fb877ff",
+    "spec/alula-spec-7-12.en.md": "17cfccd0a3ce458669d95e0130dfed2fd42358f9fb48b61bb990b5d2284874b6",
+    "spec/alula-spec-7-12.md": "0f8c58befe62c7bc41b703eb9db94c8c8952cf43bcd891a8666948b880130b00",
+    "spec/alula-spec.en.md": "96b45db50a5aa4d93e19881063f0b5bfc110fd63fefbcc6c1626c045737f2b30",
+    "spec/alula-spec.md": "9f096e5b41d314d188a0341223703f95d88a74552674722638223ae51547fcb5",
+    "spec/alula-value-codec.md": "aade8bbcd220721f24b768ffd61d18af90cceeb047f4019baf91d3148c636569"
+  },
+  "files": 176,
+  "sha256": "2bd5e54774362d40ce429143f3d0ddb7a55d38b93ad29cb9507ef9582830ee8c"
+}

@@ -8,7 +8,7 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 // Diagnose changes before the strict checks stop on the first incompatibility.
 export function verifyCompiler(check, app, compiler, identity, label = '') {
   let digestOfCases
-  for (const stage of ['assess', 'probe', 'diff']) {
+  for (const stage of ['assess', 'probe', 'local', 'diff']) {
     const result = check(label + stage, '--expose-gc', 'scripts/verify-' + stage + '.mjs', app, compiler)
     assert.equal(result.ok, true)
     if (stage === 'assess') {
@@ -21,6 +21,11 @@ export function verifyCompiler(check, app, compiler, identity, label = '') {
       assert.equal(result.cli.sha256, identity.sha256)
       assert.equal(result.trees.length, 7)
       assert.equal(result.decisions.kanban, 36)
+    } else if (stage === 'local') {
+      assert.equal(result.scenarios,71)
+      assert.equal(result.restarts,266)
+      assert.equal(result.wrongStateRefused,true)
+      assert.equal(result.digest,'65dee42088fc3650fbec8f0b5cd0f05fecf987c332aa1193ccad232b33b1cf70')
     } else {
       assert.equal(result.scenarios, 2400)
       assert.equal(result.refused, 160)

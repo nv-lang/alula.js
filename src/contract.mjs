@@ -68,7 +68,7 @@ function compare(expected,actual,schema,path,scope=[]) {
   }
 }
 
-// The caller supplies the output of loadDecision or loadSession, which may
+// The caller supplies the output of loadDecision, loadSession or loadLocal, which may
 // come from another installed copy. Do not pass an untrusted implementation.
 export function assertContract(loaded,expected) {
   const wanted = dataOnlyCopy(expected)
@@ -76,7 +76,7 @@ export function assertContract(loaded,expected) {
   const describe = loaded && Object.getOwnPropertyDescriptor(loaded,'describe')?.value
   if (typeof describe !== 'function') fail('$','expected a decision or a session factory')
   const actual = describe.call(loaded)
-  if (!record(actual) || ![decision,session].includes(actual.profile) || actual.profile !== wanted.profile)
+  if (!record(actual) || ![decision,session,'alula/local/1'].includes(actual.profile) || actual.profile !== wanted.profile)
     fail('$.profile','unsupported or mismatched profile')
   const schema = {...common,input,types,parties}
   if (actual.profile === decision) {

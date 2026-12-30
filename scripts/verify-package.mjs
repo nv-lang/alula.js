@@ -16,7 +16,7 @@ for (const key of ['ALULA_CLI','ALULA_CLI_035','ALULA_CLI_036','ALULA_CLI_037','
   assert.ok(env[key],key+' is required for package verification')
   env[key]=realpathSync(resolve(env[key]))
 }
-const installedTests=164
+const installedTests=172
 const space=mkdtempSync(join(tmpdir(),'alula installed '))
 const app=join(space,'consumer')
 function node(cwd,args) {
@@ -46,7 +46,7 @@ try {
     import {realpathSync} from 'node:fs'
     import {fileURLToPath} from 'node:url'
     import {resolve} from 'node:path'
-    for(const [name,file] of Object.entries({alula:'index','alula/session':'session','alula/contract':'contract'})){
+    for(const [name,file] of Object.entries({alula:'index','alula/session':'session','alula/local':'local','alula/contract':'contract'})){
       const expected=resolve('node_modules/alula/src/'+file+'.mjs')
       assert.equal(realpathSync(fileURLToPath(import.meta.resolve(name))),expected)
       await import(name)

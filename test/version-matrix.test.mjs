@@ -185,6 +185,7 @@ test('the shipped compatibility table matches the tested profile corpora', () =>
   assert.deepEqual(supported('Named decisions'),
     [...new Set([...Object.keys(kanban), ...Object.keys(admission)])].sort())
   assert.deepEqual(supported('Local signals'), Object.keys(sessions.Move).sort())
+  assert.deepEqual(supported('Stateful local tables'), ['0.38'])
   assert.match(readme, /\]\(CONVENTION\.md\)/)
   assert.ok(readFileSync(new URL('CONVENTION.md', root), 'utf8').trim())
 })

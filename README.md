@@ -10,9 +10,10 @@ Supported machine/2 versions by entry point
 | Typed Kanban `load` and `start` | 0.34, 0.36, 0.37, 0.38 |
 | Named decisions `loadDecision` | 0.34, 0.35, 0.36, 0.37, 0.38 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
+| Stateful local tables `loadLocal` | 0.38 |
 
 These are restricted profiles. Unsupported constructs fail at load time.
-For named decisions and sessions, `describe()` reports the tree version.
+For named decisions, sessions and local tables, `describe()` reports the tree version.
 Use that exact version in `assertContract`. To resume a checkpoint, retain
 the original tree. Recompile sources with the new CLI and start a fresh
 session when changing versions. Editing a version header alone cannot
@@ -23,10 +24,44 @@ The root entry point exports `loadDecision`, `load` and `start`. Keep the
 last two for the typed Kanban profile. For a local install, run `npm pack`
 then install the resulting archive in the consumer. No publication is needed.
 For native browser modules, serve the contents of `src/` together and
-import the relative modules `./index.mjs`, `./session.mjs` and `./contract.mjs` as needed.
+import the relative modules `./index.mjs`, `./session.mjs`, `./local.mjs` and `./contract.mjs` as needed.
 
 See the [SDK convention](CONVENTION.md) for format changes and rollback.
 For component lifecycle and writes, see [NovaUI integration](#novaui-integration).
+
+## Stateful local tables
+
+Use `loadLocal` from `alula/local` for explicitly versioned 0.38 machines
+with signals and automatic forks. The [coverage matrix](docs/canon.md)
+lists the exact boundaries. Existing loaders keep their previous limits.
+
+```js
+import {loadLocal} from 'alula/local'
+
+// Compile examples/admission/flags.alula.md with Alula 0.38.0.
+const machine = loadLocal(flagsTree)
+const run = machine.create()
+run.transition('work_waiting')
+const saved = JSON.stringify(run.checkpoint())
+const restored = machine.resume(JSON.parse(saved))
+restored.transition('slot_available')
+const {path, snapshot} = restored.transition('decide')
+// path = [{state:'Collect',row:3}, {state:'Choose',row:3}]
+// snapshot.answer = {$variant:'Plan',name:'Reserve'}
+```
+
+This example is intentionally a counterexample. Two observations collected
+at different times do not guarantee that a slot and work were available
+together. The host still needs to check its current revision before acting.
+
+Pass named signal fields as one record, for example
+`run.transition('drop', {card:'7'})` on Move. Omit the record for a
+fieldless signal. A known signal without a matching row returns
+`status: 'ignored'` and an empty path. A malformed or unknown signal throws
+before any change. An applied step follows all immediate forks and returns
+the selected rows in order. Checkpoints use `alula/local/1` and cannot be
+exchanged with `alula/session/1`, even for the same tree. Keep the original
+SDK, tree and record for rollback.
 
 ## Verification
 
@@ -90,7 +125,7 @@ updating the native corpora. See the [SDK convention](CONVENTION.md).
 ### Application rollout rehearsal
 
 Run `npm run verify:rollout` for application acceptance. This runs the
-entire release check, then requires all three additional stages before
+entire release check, then requires all additional stages before
 writing `release.json`. Check its `application` field. The standalone SDK
 check above does not certify applications.
 
@@ -101,11 +136,16 @@ from the locally accepted 012 bundle. The archive is verified before use.
 
 ```sh
 export CANOPUS=/path/to/canopus
+# Clean export of nova-alula v0.38.0 with spec/ and examples/
+export ALULA_CANON_ROOT=/path/to/nova-alula-0.38.0
 export ALULA_NOVA_UI_ARCHIVE=/path/to/novaui.tar
 git -C /path/to/nova-ui archive --format=tar 497db13d4bf55339a32208f7799cbc856e31950e > "$ALULA_NOVA_UI_ARCHIVE"
 npm run verify:rollout -- /path/to/previous.tgz /path/to/new-report
 ```
 
+- `canon.json` compares the reviewed specification and example file hashes,
+  runs the 113 reference tests and records JS coverage separately. Native
+  success does not imply JavaScript support. See [coverage](docs/canon.md).
 - `novaui.json` requires all 895 Node tests in each layout with the 0.36.0
   CLI. Separate TAP logs cover the SDK checkout and installed candidate.
   Kanban proposals cross installations in both directions. Only the Node
@@ -156,7 +196,8 @@ digest. An executable's self-reported version cannot establish its origin.
 
 Read `compatibility.json` first. The check stops at the first failing stage.
 `assess.json` covers the seven compiled trees, `probe.json` checks behavior
-and refusals, and `diff.json` compares generated scenarios. A nonzero
+and refusals of the original profiles, `local.json` checks 71 stateful
+cases, and `diff.json` compares generated scenarios. A nonzero
 exit requires review even when the SDK can load a changed tree.
 Compare the exact emitted format, the loader and the path of a change
 before deciding which fixtures, contracts or interpreter code to update.

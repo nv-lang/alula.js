@@ -22,3 +22,11 @@ export async function installedSDK(directory) {
   const {assertContract} = await entry('alula/contract')
   return {version, load, loadDecision, start, loadSession, assertContract}
 }
+
+// Older baseline packages intentionally have no local profile.
+export async function installedLocal(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/local'))
+  assert.equal(file,join(root,'node_modules/alula/src/local.mjs'))
+  return import(pathToFileURL(file))
+}
