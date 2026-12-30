@@ -5,17 +5,17 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
-test('Compile both independent sources from scratch and reject an unbound name',{skip:!cli},()=>{
+test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},()=>{
   const cwd=mkdtempSync(join(tmpdir(),'index-card-'))
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    for(const f of ['libs','registry.md','journal.md','Caption.alula.md','IndexCard.alula.md'])
+    for(const f of ['libs','registry.md','journal.md','Caption.alula.md','IndexCard.alula.md','Rating.alula.md','Consent.alula.md'])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
-    for(const name of ['Caption','IndexCard']) {
+    for(const name of ['Caption','IndexCard','Rating','Consent']) {
       const result=compile(name)
       assert.equal(result.status,0,result.stdout+result.stderr)
       const file=name+'.alula.json'
@@ -95,5 +95,56 @@ test('Reject broken scope, types, transitions, Pause expansion and group semanti
     const {pair}=groupCases('batch')
     change(pair.parent)
     await assert.rejects(loadNested(pair),TypeError)
+  }
+})
+
+test('Typed results survive restart and match native answers, refusals and timeouts',{skip:!cli},async()=>{
+  for(const name of ['Rating','Consent']) for(const changed of [false,true]) {
+    const suite=resultCases(name,changed)
+    const traces=await nestedTrace(suite,loadNested)
+    assert.equal(traces.flat().length,29)
+    const cases=checkNested(suite,traces)
+    nativeNested(cli,suite,cases)
+    const empty=cases[2]
+    empty.steps.at(-1).expect.outcome='none'
+    nativeNested(cli,suite,[empty],/outcome:/)
+    const refusal=cases[3]
+    refusal.steps[3].expect.outcome='refusal:Cancelled'
+    nativeNested(cli,suite,[refusal],/outcome:/)
+  }
+})
+
+test('Typed results reject mismatched expressions, foreign pending work and lost false or zero',async()=>{
+  for(const name of ['Rating','Consent']) {
+    const suite=resultCases(name,true)
+    const f=await loadNested(suite.pair)
+    const other=await loadNested(resultCases(name).pair)
+    const m=f.create()
+    const commands=suite.cases[2].steps.map(({expect,also,...command})=>command)
+    for(const step of commands.slice(0,3)) m.step(step)
+    const saved=m.checkpoint()
+    assert.throws(()=>other.restore(saved),TypeError)
+    const resumed=f.restore(JSON.parse(JSON.stringify(saved)))
+    for(const step of commands.slice(3)) resumed.step(step)
+    const end=resumed.checkpoint()
+    assert.equal(end.view.parent.outcome,name==='Rating'?'answer:0':'answer:false')
+    end.view.parent.outcome='none'
+    assert.throws(()=>f.restore(end),TypeError)
+    for(const change of [
+      t=>t.ends.result=name==='Rating'?'bool':'int',
+      t=>t.ends.result='str',
+      t=>t.ends.rows[0].answer.value=name==='Rating'?{op:'lit',value:1}:{op:'lit',value:false},
+      t=>t.ends.rows[1].answer.code.name='MissingCode',
+      t=>t.ends.rows[1].answer.kind='answer',
+      t=>t.ends.rows[1].when.value=false,
+      t=>t.ends.rows[1].answer.text.name='reply',
+      t=>{const x=t.ends.rows[0].answer.value
+        if(name==='Rating') x.name='answer'
+        else x.right.value=1}
+    ]) {
+      const bad=structuredClone(suite.pair)
+      change(bad.parent)
+      await assert.rejects(loadNested(bad),TypeError)
+    }
   }
 })

@@ -151,3 +151,32 @@ export function independentCases() {
     add('deadline '+ms,{do:'advance',on,ms},{do:'pump',on},...ms<240?[reply,finish]:[fail])
   return {pair,cases}
 }
+
+export function resultCases(name,changed=false) {
+  assert.ok(['Rating','Consent'].includes(name))
+  const tree=n=>JSON.parse(readFileSync(join(root,'../independent',n+'.alula.json')))
+  const pair={parent:tree(name),child:tree('Caption')}
+  const rating=name==='Rating'
+  if(changed) {
+    if(rating) pair.child.ends.rows[0].answer.value.fields.score={op:'lit',value:0}
+    else pair.parent.ends.rows[0].answer.value.right.value='no'
+    pair.parent.ends.rows[1].answer.code.name='Timeout'
+  }
+  const code=changed?'Timeout':rating?'ModelRefused':'NoResult'
+  const start={do:'feed',event:{kind:'start',request:'root-1',input:{[rating?'sample':'prompt']:'review'}}}
+  const on='writer-1',request='editor-1'
+  const cases=[]
+  function add(label,...steps) {
+    cases.push({kind:'test',machine:name,name:name+' '+label,start_at:1000,steps:structuredClone([start,...steps])})
+  }
+  for(const input of ['yes','no','']) {
+    const expected=rating?(changed?0:5):input===(changed?'no':'yes')
+    add('reply '+JSON.stringify(input),{do:'feed',on,event:{kind:'answer',input,request}},
+      {do:'restart',expect:{queue:['send writer-1','in answer']}},{do:'dispatch'},
+      {do:'pump',expect:{outcome:'answer:'+expected,state:'Recorded'}},{do:'pump',expect:{queue:[],outcome:'answer:'+expected}})
+  }
+  const refusal={do:'pump',expect:{outcome:'refusal:'+code,state:'Declined'}}
+  add('explicit refusal',{do:'feed',on,event:{kind:'failure',request,code:'ModelRefused'}},{do:'restart'},refusal,{do:'pump'})
+  add('timeout',{do:'advance',on,ms:240},{do:'pump',on},{do:'restart'},refusal,{do:'pump'})
+  return {pair,cases}
+}

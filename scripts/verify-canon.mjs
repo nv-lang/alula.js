@@ -1,4 +1,4 @@
-import {independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -90,6 +90,13 @@ try {
   const extraRuns=await nestedTrace(independent,loadNested)
   nativeNested(cli,independent,checkNested(independent,extraRuns))
   report.independent={histories:extraRuns.length,steps:extraRuns.flat().length}
+  report.results=[]
+  for(const name of ['Rating','Consent']) for(const changed of [false,true]) {
+    const suite=resultCases(name,changed)
+    const runs=await nestedTrace(suite,loadNested)
+    nativeNested(cli,suite,checkNested(suite,runs))
+    report.results.push({name,changed,histories:runs.length,steps:runs.flat().length})
+  }
   const nested=nestedCases(false,join(root,'examples'),false)
   for(const tree of trees.values()) await assert.rejects(loadNested(tree),TypeError)
   const runs=await nestedTrace(nested,loadNested)

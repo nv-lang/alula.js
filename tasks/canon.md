@@ -248,3 +248,11 @@ Base d488ff387028f65734b51c98bdcf85fda788d6af. Both queue reads stable.
 - [x] Compile independently authored programs with the pinned CLI, compare
   full observations after restart and reject invalid programs. Keep exact
   checkpoint identity separate from validation of executable semantics.
+
+## Typed parent results and refusals
+Base b860177f87183ef028a4458b990e532beb902f6e. Both queue reads stable.
+
+- [x] Compile independent single-call machines with integer and boolean
+  responses. Bind each result type to its supported expression.
+- [x] Compare refusal, timeout, false, zero, pending reply and restart
+  with native execution and check wrong answers and foreign checkpoints.

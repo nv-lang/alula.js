@@ -193,9 +193,23 @@ function single(t,child,increment) {
   same(done,{name:done.name,kind:'end',reads:[proof]},'parent answer reads')
   same(failed,{name:failed.name,kind:'end',reads:[fault]},'failure reads')
   const answer=field(required(proof),'answer')
-  const value=t.ends.rows[0].answer.value.op==='call'?
-    call('concat',answer,call('text',field(required(proof),'score'))):answer
-  ends(t,done,'str',value,[[failed.name,1,lit(true),fault],[error.name,1,lit(true)]])
+  const score=field(required(proof),'score')
+  const expr=t.ends.rows[0].answer.value
+  const result=t.ends.result
+  let value
+  switch(result) {
+    case 'str':
+      value=expr.op==='call'?call('concat',answer,call('text',score)):answer
+      break
+    case 'int':
+      value=score
+      break
+    case 'bool':
+      value=binary('==',answer,lit(literal(expr.right,string)))
+      break
+    default: check(false,'parent result type')
+  }
+  ends(t,done,result,value,[[failed.name,1,lit(true),fault],[error.name,1,lit(true)]])
 }
 
 function group(t,child,increment) {

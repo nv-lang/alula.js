@@ -163,7 +163,10 @@ trees identify the checkpoint. A change to either tree requires a new run.
 
 The independent IndexCard and Caption programs in `test/independent/`
 illustrate a single request. Caption adds two to a count of six and returns
-a CallOutput. IndexCard combines its text and score into `blue8`. Group
+a CallOutput. IndexCard combines its text and score into `blue8`. Rating
+returns the integer score. Consent compares the answer to a string literal
+and returns a boolean. The step view encodes zero as `answer:0` and false
+as `answer:false`. A refusal has its own `refusal:CODE` outcome. Group
 calls support a bounded queue with a list or count result. The child
 interface and supported control flow remain restricted to this profile.
 

@@ -1,4 +1,4 @@
-import {independentCases,groupCases,nestedCases} from './nested-cases.mjs'
+import {resultCases,independentCases,groupCases,nestedCases} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -127,6 +127,21 @@ async function verify(previousDir, candidateDir) {
   assert.equal(card.snapshot().parent.outcome,'answer:blue8')
   assert.deepEqual(card.snapshot().parent.queue,[])
   report.independent={oldRefused:true,restored:true}
+  report.results=[]
+  for(const name of ['Rating','Consent']) {
+    const suite=resultCases(name,true)
+    const factory=await loadNested(suite.pair)
+    const run=factory.create()
+    const commands=suite.cases[2].steps.map(({expect,also,...command})=>command)
+    for(const step of commands.slice(0,3)) run.step(step)
+    const point=JSON.stringify(run.checkpoint())
+    assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(point)),TypeError)
+    const restored=factory.restore(JSON.parse(point))
+    for(const step of commands.slice(3)) restored.step(step)
+    const outcome=restored.snapshot().parent.outcome
+    assert.equal(outcome,name==='Rating'?'answer:0':'answer:false')
+    report.results.push({name,outcome,restored:true})
+  }
   report.groups=[]
   for(const name of ['fan','batch']) {
     const suite=groupCases(name)
