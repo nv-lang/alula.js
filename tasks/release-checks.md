@@ -23,3 +23,20 @@ Leave the interpreter, public entry points and supported formats unchanged.
   Show that a deliberately slower candidate fails.
 - Run the pinned CLI matrix and installed tests without skips. Submit
   evidence for independent acceptance before merging into the release branch.
+
+## Candidate for independent review
+
+Run `npm run verify:release` as described in the README. Inspect `inputs.json`
+and `package.json` in the output directory for provenance and reproducibility.
+Check `rollback.json` for exactly one host write in each direction on every
+Move version. A replay of pending work can apply again. The negative control
+disables operation ID deduplication and must detect the second write.
+Inspect `chromium.json`, `firefox.json` and `webkit.json` separately.
+
+The performance comparison alternates the order of the two consumers.
+After three warmup rounds it records all nine pairs. Six pairs above the
+budget fail that metric. The initial local budgets are 35% for parsing
+and loading Task, 20% each for a decision and for parsing, resuming and
+confirming Move, and 15% for retained JS heap per pending Move after GC.
+Module import and fixture I/O are excluded. These measurements cover the
+0.38 fixtures on the host in the report. They are not latency guarantees.
