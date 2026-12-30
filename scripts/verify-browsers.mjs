@@ -1,5 +1,6 @@
 // Run the public SDK in Playwright chromium, firefox and webkit against the
 // exact installed package. Nothing is skipped: a missing browser or root fails.
+// Stdout carries one JSON report with a result per engine, stderr the progress.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readdirSync,readFileSync,realpathSync,statSync} from 'node:fs'
@@ -158,10 +159,16 @@ const runs={
   }
 }
 
+// Progress goes to stderr; stdout carries the single JSON report.
+const progress=message=>process.stderr.write('[verify-browsers] '+message+'\n')
+progress('node '+report.node+', playwright '+report.playwright+', alula '+report.package.version+
+  ', sameSource '+report.sameSource)
 try {
   for (const [name,type] of Object.entries({chromium,firefox,webkit})) {
-    const browser={browser:name}
+    // One result per engine; a failed step leaves the earlier ones in place.
+    const browser={browser:name,checks:{}}
     report.browsers[name]=browser
+    progress(name+': launch')
     try {
       const instance=await type.launch({headless:true})
       try {
@@ -169,23 +176,28 @@ try {
         const tab=await context.newPage()
         await tab.goto(origin)
         browser.version=instance.version()
-        browser.kanban=await tab.evaluate(runs.kanban,{trees,pairs})
-        browser.kanbanNegatives=await tab.evaluate(runs.kanbanNegatives,{tree:trees['fixtures/kanban/task.json']})
-        browser.saved=await tab.evaluate(runs.save,{trees:sessions})
+        progress(name+' '+browser.version+': kanban')
+        browser.checks.kanban=await tab.evaluate(runs.kanban,{trees,pairs})
+        browser.checks.kanbanNegatives=await tab.evaluate(runs.kanbanNegatives,{tree:trees['fixtures/kanban/task.json']})
+        progress(name+': session save')
+        browser.checks.saved=await tab.evaluate(runs.save,{trees:sessions})
         await tab.reload()
-        browser.session=await tab.evaluate(runs.resume,{trees:sessions,contracts:sessionContracts})
-        browser.ok=Object.values(browser.kanban).length===10&&Object.keys(browser.session).length===4
+        progress(name+': session restore')
+        browser.checks.session=await tab.evaluate(runs.resume,{trees:sessions,contracts:sessionContracts})
+        browser.ok=Object.keys(browser.checks.kanban).length===10&&Object.keys(browser.checks.session).length===4
       } finally {
         await instance.close()
       }
     } catch (error) {
       browser.ok=false
-      browser.error=String(error.message??error).slice(0,500)
+      browser.error=String(error.message??error).split('\n')[0].slice(0,300)
     }
+    progress(name+': '+(browser.ok?'ok':'FAIL '+browser.error))
   }
 } finally {
   server.close()
 }
 report.ok=report.sameSource&&Object.values(report.browsers).every(browser=>browser.ok)
+progress(report.ok?'ok':'FAIL')
 console.log(JSON.stringify(report,null,2))
 process.exit(report.ok?0:1)
