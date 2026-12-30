@@ -1985,3 +1985,52 @@ export function predicateBoundInvalid(){
     ])
   ]
 }
+
+export const choiceBoundNames=['ChoiceHit','ChoiceDebt','ChoiceFilter','ChoiceRows']
+export function choiceBoundCases(name){
+  return countCases(name,(ok,lost)=>{
+    const [type,fields]={
+      ChoiceHit:['ChoiceReport',{missed:lost,share:ok?Math.trunc(60/ok):15}],
+      ChoiceDebt:['DebtReport',{received:ok,share:lost===1?-60:lost>=3?Math.trunc(-60/lost):-15}],
+      ChoiceFilter:['RangeReport',{missed:lost,shares:ok===1?[60,20]:[20]}],
+      ChoiceRows:['GridReport',{missed:lost,shares:ok?[Math.trunc(60/ok),30]:[30]}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+export function choiceBoundInvalid(){
+  const lit=value=>({op:'lit',value})
+  const mutate=(name,changes)=>changes.map(change=>{
+    const {pair}=choiceBoundCases(name)
+    const {share,shares}=pair.parent.ends.rows[0].answer.value.fields
+    const search=shares?.args[0]??share?.value??share.right.left
+    change(search.args[1].body,share??shares)
+    return pair
+  })
+  return [
+    ...mutate('ChoiceHit',[
+      x=>x.left.right=lit(0),
+      x=>x.right.left=lit(0),
+      x=>x.right=lit(true),
+      (_,share)=>share.right.right=lit(0)
+    ]),
+    ...mutate('ChoiceDebt',[
+      x=>x.left.right=lit(0),
+      x=>x.right.right=lit(0),
+      x=>x.left.op='!=',
+      x=>x.right.left=lit(-4)
+    ]),
+    ...mutate('ChoiceFilter',[
+      x=>x.left.left.op='>=',
+      x=>x.right.right=lit(0),
+      x=>x.left.op='or',
+      x=>x.right.left={op:'call',fn:'length',args:[{op:'name',name:'absent'}]}
+    ]),
+    ...mutate('ChoiceRows',[
+      x=>x.operand.left.right=lit(0),
+      x=>x.operand.right.right=lit(0),
+      x=>x.operand.left.op='==',
+      x=>x.operand.right.left.args[0].name='absent'
+    ])
+  ]
+}

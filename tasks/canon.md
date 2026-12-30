@@ -537,3 +537,9 @@ Base a7b90b5ab56b6fa2ed7041de4019e2beea82ae64. Both queue reads stable.
 
 - [x] Refine matched integer values and retained row lengths on guaranteed predicate edges. Keep filtered collections potentially empty.
 - [x] Verify independent programs, unsafe alternatives, changed conditions, CLI, browser replay and installed rollback.
+
+## §3 — alternative predicate bounds
+Base 8a95034d2b2597ade0d44d125bd2ef40dfce899c. Both queue reads stable.
+
+- [x] Join ranges from alternative predicates without carrying facts between siblings. Handle negation, conjunction and excluded endpoints.
+- [x] Compare independent machines with CLI and browsers, reject unsafe alternatives and verify upgrade and rollback.

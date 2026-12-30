@@ -402,7 +402,7 @@ function summaryReads(schema,value,collections,t) {
     const result=inspect(x,guards)
     if(result.type!=='int'||!guards.length) return result
     const key=canonical(x)
-    return narrow(result,key,guards)
+    return narrow(result,key,guards)??result
   }
   function narrow(result,key,guards) {
     let {min,max}=result
@@ -413,25 +413,38 @@ function summaryReads(schema,value,collections,t) {
       if(op==='>='&&min<value) min=value
       if(op==='<='&&max>value) max=value
       if(op==='==') {
-        if(min>value||max<value) return result
+        if(min>value||max<value) return null
         min=max=value
       }
       if(op==='!='&&min===value) min++
       if(op==='!='&&max===value) max--
-      // No successful item can inhabit a contradiction. Keep the
-      // original range instead of manufacturing an impossible interval.
-      if(min>max) return result
+      if(min>max) return null
     }
     return interval(min,max)
+  }
+  // Each predicate node is visited once. Conjunction refines the
+  // previous range. Alternatives start from the same input and retain
+  // every possible match without expanding to disjunctive normal form.
+  function predicateRange(source,key,test,truth=true) {
+    if(test.op==='not') return predicateRange(source,key,test.operand,!truth)
+    if(test.op!=='and'&&test.op!=='or')
+      return narrow(source,key,guarded([],test,truth,true))
+    const left=predicateRange(source,key,test.left,truth)
+    if((test.op==='and')===truth)
+      return left && predicateRange(left,key,test.right,truth)
+    const right=predicateRange(source,key,test.right,truth)
+    if(!left||!right) return left??right
+    return union(left,right)
   }
   function matchedItem(collection,name,body) {
     const item=collection.type.slice(2)
     const source=item==='int'?intItem(collection):rows(collection.type)?rowItem(collection):{type:item}
     if(name==='_' || (item!=='int'&&!scalarList(item))) return source
-    const facts=guarded([],body,true,true)
-    if(item==='int') return narrow(source,canonical(ref(name)),facts)
+    // A wholly impossible predicate gets no extra proof.
+    if(item==='int') return predicateRange(source,canonical(ref(name)),body)??source
     const key=canonical({op:'call',fn:'length',args:[ref(name)]})
-    const size=narrow(interval(minItems(source),maxItems(source)),key,facts)
+    const lengths=interval(minItems(source),maxItems(source))
+    const size=predicateRange(lengths,key,body)??lengths
     return {...source,minimum:size.min,limit:size.max}
   }
   function inspect(x,guards,optionalItem=null) {
