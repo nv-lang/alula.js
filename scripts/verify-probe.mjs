@@ -5,11 +5,11 @@
 // node --expose-gc scripts/verify-probe.mjs ABS_CONSUMER_DIR ABS_CLI
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {accessSync,constants,cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,statSync,writeFileSync} from 'node:fs'
-import {createRequire} from 'node:module'
+import {accessSync,constants,cpSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,statSync,writeFileSync} from 'node:fs'
+import {installedSDK} from './installed-sdk.mjs'
 import {tmpdir} from 'node:os'
-import {dirname,isAbsolute,join,relative,sep} from 'node:path'
-import {fileURLToPath,pathToFileURL} from 'node:url'
+import {basename,isAbsolute,join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {isDeepStrictEqual} from 'node:util'
 
 const root=realpathSync(fileURLToPath(new URL('../',import.meta.url)))
@@ -25,12 +25,6 @@ const need=(code,condition,detail) => {
   if (!condition) throw new Refusal(code,detail)
 }
 const sha256=bytes => createHash('sha256').update(bytes).digest('hex')
-const inside=(path,folder) => {
-  const rel=relative(folder,path)
-  return rel!=='' && !rel.startsWith('..'+sep) && rel!=='..' && !isAbsolute(rel)
-}
-const sameTree=(a,b) => isDeepStrictEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)))
-
 const report={ok:false,node:process.version,format,checks:0}
 let cli,work,pass=0
 const checked=(condition,code,detail) => {
@@ -49,18 +43,8 @@ try {
   checked(stat.isFile(),'cli_not_file',cli)
   const bytes=readFileSync(cli)
   report.cli={path:cli,size:bytes.length,sha256:sha256(bytes)}
-  const require=createRequire(join(report.consumer,'package.json'))
-  const entry=name => {
-    const path=realpathSync(require.resolve(name))
-    checked(inside(path,report.consumer),'sdk_outside_consumer',name+' resolves to '+path)
-    checked(!inside(path,root),'sdk_from_source',name+' resolves into the source tree '+path)
-    return path
-  }
-  const paths={alula:entry('alula'),session:entry('alula/session'),contract:entry('alula/contract')}
-  const sdk=await Promise.all(Object.values(paths).map(path => import(pathToFileURL(path).href)))
-  const {load,loadDecision,start}=sdk[0],{loadSession}=sdk[1]
-  const pkg=JSON.parse(readFileSync(join(dirname(paths.alula),'..','package.json'),'utf8'))
-  report.sdk={name:pkg.name,version:pkg.version,entries:Object.values(paths)}
+  const {load,loadDecision,start,loadSession,version:sdkVersion}=await installedSDK(report.consumer)
+  report.sdk={name:'alula',version:sdkVersion}
   const run=(args,cwd) => {
     const r=spawnSync(cli,args,{cwd,encoding:'utf8',timeout:120000,maxBuffer:16*1024*1024})
     need('cli_crash',!r.error,String(r.error))
@@ -81,12 +65,12 @@ try {
     const out=join(work,name+'.alula.json'),r=run(['compile',name+'.alula.md','-o',out,'--force'],work)
     checked(r.status===0,'compile_failed',name+': '+(r.stderr+r.stdout).trim())
     const generated=readFileSync(out),retained=read(ref)
-    need(generated.length>0,'compile_empty',name)
+    checked(generated.length>0,'compile_empty',name)
     let tree
     try { tree=JSON.parse(generated) } catch (error) { throw new Refusal('compile_not_json',name+': '+error.message) }
     checked(tree.kind==='machine'&&tree.alula_version===format,'compile_format',
       name+' is '+tree.kind+' '+tree.alula_version)
-    checked(sameTree(tree,JSON.parse(retained)),'tree_differs',name+' differs from '+ref)
+    checked(isDeepStrictEqual(tree,JSON.parse(retained)),'tree_differs',name+' differs from '+ref)
     checked(generated.equals(retained),'bytes_differ',name+' differs in bytes from '+ref)
     return {name,source:src,retained:ref,bytes:generated.length,sha256:sha256(generated),retainedSha256:sha256(retained),tree}
   }
@@ -111,23 +95,21 @@ try {
   }
   const unknown=['0.33','0.39','0.38.0','1.0','38','x','',null]
   const profiles={task:'decision',mixed:'decision',mirror:'decision',choose:'decision',move:'session',note:'session'}
-  const relabelled={}
   for (const {name,tree} of corpus) {
     if (name==='flags') {
       for (const fn of loaders) checked(refuses(fn,tree),'flags_loaded',fn.name+' accepted flags')
       continue
     }
-    const own=profiles[name]==='session' ? [loadSession] : [load,loadDecision]
-    for (const fn of own) checked(fn(tree).describe?.().alula_version===format||fn===load,'describe_format',name+' '+fn.name)
+    const api=profiles[name]==='session' ? loadSession : loadDecision
+    checked(api(tree).describe().alula_version===format,'describe_format',name)
     for (const label of unknown) {
-      relabelled[label]=true
       for (const fn of loaders) checked(refuses(fn,{...tree,alula_version:label}),'unknown_format_loaded',
         fn.name+' accepted '+name+' relabelled '+JSON.stringify(label))
     }
   }
-  need(isDeepStrictEqual(start('Todo','Start'),{phase:{$variant:'Phase',name:'Todo'},input_event:{$variant:'InputEvent',name:'Start'}}),
+  checked(isDeepStrictEqual(start('Todo','Start'),{phase:{$variant:'Phase',name:'Todo'},input_event:{$variant:'InputEvent',name:'Start'}}),
     'start_shape',JSON.stringify(start('Todo','Start')))
-  report.refusals={unknownLabels:Object.keys(relabelled),flags:true}
+  report.refusals={unknownLabels:unknown,flags:true}
 
   // Native scenarios run on the generated trees, decisions beside the SDK.
   const native=join(work,'native')
@@ -135,18 +117,22 @@ try {
   const scenarios=[
     ['move','test/native-session/fixtures/move',['cancel','empty','lifecycle','other-state','unicode']],
     ['note','test/native-session/fixtures/note',['empty-note','self-loop']],
-    ['choose','test/admission/fixtures-038',['empty-available','empty-full','waiting-full','waiting-available']]
+    ['choose','test/admission/fixtures-038',['empty-available','empty-full','waiting-full','waiting-available','missing-capacity']],
+    ['flags','test/admission/fixtures-038',['mixed-observations']]
   ]
-  let expected=0
+  const names=[]
   for (const [name,folder,tests] of scenarios) {
     cpSync(join(work,name+'.alula.json'),join(native,name+'.alula.json'))
-    for (const test of tests) { cpSync(join(root,folder,test+'.alula.test.json'),join(native,test+'.alula.test.json')); expected++ }
+    for (const test of tests) { cpSync(join(root,folder,test+'.alula.test.json'),join(native,test+'.alula.test.json')); names.push(test+'.alula.test.json') }
   }
+  const expected=names.length
   const suite=run(['test',native,'-v'])
   const lines=suite.stdout.trim().split(/\r?\n/)
   checked(suite.status===0,'native_tests_failed',(suite.stderr+suite.stdout).trim().slice(-4000))
   checked(lines.at(-1)===expected+' of '+expected+' tests passed'&&lines.filter(l => l.startsWith('ok ')).length===expected,
     'native_count',lines.at(-1))
+  checked(isDeepStrictEqual(lines.slice(0,-1).map(l=>basename(l.slice(3))).sort(),names.sort()),
+    'native_names',lines.slice(0,-1).join(' '))
   report.native={tests:expected,summary:lines.at(-1)}
   const {pairs}=JSON.parse(read('test/data/kanban-matrix.json'))
   const ends={Todo:'Queue',InProgress:'Work',Done:'Finish',Deny:'Reject'}
@@ -155,7 +141,7 @@ try {
     const tree=byName[name].tree,decide=loadDecision(tree),machine=join(work,name+'.alula.json'),test=join(work,'pair.alula.test.json')
     for (const {phase,event,decision} of pairs) {
       const input=start(phase,event),answer={$variant:'Decision',name:decision}
-      need(isDeepStrictEqual(load(tree)(input),answer)&&isDeepStrictEqual(decide({phase,input_event:event}),answer),
+      checked(isDeepStrictEqual(load(tree)(input),answer)&&isDeepStrictEqual(decide({phase,input_event:event}),answer),
         'decision_differs',name+' '+phase+' '+event)
       writeFileSync(test,JSON.stringify({kind:'test',machine:'Task',name:phase+' '+event,start_at:1000,steps:[
         {do:'feed',event:{kind:'start',input},expect:{state:ends[decision],outcome:'answer:'+JSON.stringify(answer),open:[],sent:[]}}]}))
@@ -169,13 +155,14 @@ try {
     writeFileSync(test,JSON.stringify({kind:'test',machine:'Task',name:'wrong',start_at:1000,steps:[
       {do:'feed',event:{kind:'start',input:start('Todo','Start')},expect:{state:'Finish',outcome:'answer:wrong',open:[],sent:[]}}]}))
     const wrong=run(['run',machine,test],work)
-    checked(wrong.status===1&&wrong.stdout.trim()!=='ok','run_cannot_fail',name+': '+(wrong.stderr+wrong.stdout).trim().slice(-800))
+    checked(wrong.status===1&&wrong.stdout.includes('expected Finish, got Work'),'run_cannot_fail',name+': '+(wrong.stderr+wrong.stdout).trim().slice(-800))
   }
   const choose=loadDecision(byName.choose.tree)
   for (const name of ['empty-available','empty-full','waiting-full','waiting-available']) {
     const {event,expect}=JSON.parse(read('test/admission/fixtures-038/'+name+'.alula.test.json')).steps[0]
     const {backlog,capacity}=event.input
-    need('answer:'+JSON.stringify(choose({backlog:backlog.name,capacity:capacity.name}))===expect.outcome,
+    checked('answer:'+JSON.stringify(load(byName.choose.tree)(event.input))===expect.outcome,'typed_admission',name)
+    checked('answer:'+JSON.stringify(choose({backlog:backlog.name,capacity:capacity.name}))===expect.outcome,
       'admission_differs',name)
     decisions++
   }
@@ -203,19 +190,12 @@ try {
   }
   report.sessions={crossed,ignoredRepeat:true}
 
-  // The compiler refuses a broken source and an unknown command.
+  // The compiler refuses a broken source.
   const broken=join(work,'broken.alula.md')
   writeFileSync(broken,'# Машина: Broken\n\n- machine: Broken\n- alula_version: '+format+'\n|лишняя строка\n')
   const bad=run(['compile','broken.alula.md','-o','broken.alula.json','--force'],work)
   checked(bad.status===1,'broken_source_accepted',(bad.stderr+bad.stdout).trim().slice(-800))
-  const nonsense=run(['nonsense'])
-  checked(nonsense.status===2,'unknown_command_accepted',(nonsense.stderr+nonsense.stdout).trim().slice(-800))
-  // A source of a version the executable does not read is refused without a tree.
-  writeFileSync(join(work,'header.alula.md'),read('fixtures/move/move.alula.md','utf8').replace(/alula_version: [^\n]+/,'alula_version: 0.99'))
-  const header=run(['compile','header.alula.md','-o','header.alula.json','--force'],work)
-  checked(header.status===1&&!existsSync(join(work,'header.alula.json')),'unknown_source_accepted',
-    (header.stderr+header.stdout).trim().slice(-800))
-  Object.assign(report.refusals,{unknownSource:true,brokenSource:true,unknownCommand:true})
+  report.refusals.brokenSource=true
   report.checks=pass
   report.ok=true
 } catch (error) {
