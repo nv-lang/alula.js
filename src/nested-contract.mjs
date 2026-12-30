@@ -504,7 +504,17 @@ function summaryReads(schema,value,collections,t) {
   }
   for(const f of schema.fields) {
     keys(f,'name type')
-    check(!f.type.startsWith('?')&&infer(value.fields[f.name]).type===f.type,'summary field type')
+    const expr=value.fields[f.name]
+    if(f.type.startsWith('?')) {
+      const item=f.type.slice(1)
+      check(scalar.includes(item),'optional field type')
+      if(expr.op==='lit'&&expr.value===null) {
+        keys(expr,'op value')
+        continue
+      }
+      const actual=infer(expr).type
+      check(actual===item||actual===f.type,'optional field value')
+    } else check(infer(expr).type===f.type,'summary field type')
   }
   return collections.filter(c=>used.has(c)).map(c=>c.name)
 }

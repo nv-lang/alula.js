@@ -1,4 +1,4 @@
-import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
+import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,optionalInvalid,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -259,6 +259,16 @@ try {
         assert.equal(browser.checks.arithmeticRefused,18)
         browser.checks.conditionalRefused=await tab.evaluate(arithmeticRefusals,conditionalInvalid())
         assert.equal(browser.checks.conditionalRefused,16)
+        browser.checks.optionalRefused=await tab.evaluate(arithmeticRefusals,optionalInvalid())
+        assert.equal(browser.checks.optionalRefused,16)
+        browser.checks.optionals=[]
+        for(const name of optionalNames) {
+          const suite=optionalCases(name)
+          const runs=await tab.evaluate(nestedTrace,suite)
+          assert.deepEqual(runs,await nestedTrace(suite,loadNested))
+          checkNested(suite,runs)
+          browser.checks.optionals.push({name,histories:runs.length,steps:runs.flat().length})
+        }
         browser.checks.searchRefused=await tab.evaluate(arithmeticRefusals,searchInvalid())
         assert.equal(browser.checks.searchRefused,16)
         browser.checks.searches=[]

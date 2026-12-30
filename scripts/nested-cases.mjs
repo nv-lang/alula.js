@@ -752,3 +752,45 @@ export function searchInvalid() {
     return pair
   })
 }
+
+export const optionalNames=['FirstChoice','MissingName','Codes','Defaults']
+export function optionalCases(name) {
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const some=value=>({$some:value})
+    const [type,fields]={
+      FirstChoice:['DecisionNote',{choice:ok?some(answers[0]):null,missed:lost}],
+      MissingName:['MissingNote',{name:lost?some(missing[0]):null,received:ok}],
+      Codes:['OptionalCodes',{code:answers.includes(false)?some(0):null,
+        label:ok?some(answers[0]?'pass':''):null,skipped:lost}],
+      Defaults:['EmptyNote',{blank:some(''),disabled:some(false),missed:some(lost),spare:null,total:ok}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function optionalInvalid() {
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  return [
+    f=>f.blank=lit(false),
+    f=>f.disabled=lit(0),
+    f=>f.missed=lit('0'),
+    f=>f.total=lit(null),
+    f=>f.spare.extra=true,
+    f=>f.missed=lit(Number.MAX_SAFE_INTEGER+1),
+    f=>f.spare=lit({$some:0}),
+    f=>f.disabled=ref('votes'),
+    f=>f.blank=ref('absent'),
+    f=>f.missed=optionalCases('FirstChoice').pair.parent.ends.rows[0].answer.value.fields.choice,
+    f=>delete f.spare,
+    (_,t)=>t.type='??int',
+    (_,t)=>t.type='?[]str',
+    (_,t)=>t.type='?Missing',
+    (_,t)=>t.type='?',
+    (_,t)=>t.type='int'
+  ].map(change=>{
+    const {pair}=optionalCases('Defaults')
+    change(pair.parent.ends.rows[0].answer.value.fields,pair.parent.types.records[1].fields[3])
+    return pair
+  })
+}

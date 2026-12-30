@@ -345,3 +345,9 @@ Base 1c7f7877bcf3e1aa6f4fcf9ad1db41b92f2d3b32. Both queue reads stable.
 
 - [x] Check typed first_where, has and guarded require, including false, zero and empty text.
 - [x] Compare native programs, invalid guards, recovery, browsers and installed rollback.
+
+## Group summaries — optional scalar fields
+Base 6f5486e1a3db3b1f5e8a9309111ac5a5244b51cd. Both queue reads stable.
+
+- [x] Verify native encoding for absent and present scalar fields, including false, empty text and zero.
+- [x] Check independent programs, schema errors, replay, browser parity and installed rollback.

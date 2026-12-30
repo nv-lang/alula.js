@@ -168,6 +168,16 @@ function runtime(pair,startAt,limit,roots={parent:null}) {
     check(end,'end condition')
     const a=end.answer
     const result=a.kind==='answer'?evaluate(a.value,m.data):null
+    // The typed writer wraps bare scalar fields once. Searches already
+    // return a tagged value or null, including when the match is falsy.
+    if(t===parent&&a.kind==='answer'&&a.value.op==='record') {
+      const schema=t.types.records.find(r=>r.name===a.value.type)
+      for(const field of schema.fields) {
+        if(!field.type.startsWith('?')) continue
+        const value=result.fields[field.name]
+        if(value!==null&&typeof value!=='object') result.fields[field.name]={$some:value}
+      }
+    }
     m.result=a.kind==='answer'?{kind:'answer',input:result,request:m.data.call_request_id}:
       {kind:'failure',code:a.code.name,request:m.data.call_request_id}
     if(t===child) roots.parent.inbox.push(m.result)

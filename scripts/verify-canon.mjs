@@ -1,4 +1,4 @@
-import {dashboardControl,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {dashboardControl,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,optionalInvalid,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -101,6 +101,15 @@ try {
   assert.equal(report.arithmeticRefused,18)
   report.conditionalRefused=await arithmeticRefusals(conditionalInvalid(),loadNested)
   assert.equal(report.conditionalRefused,16)
+  report.optionalRefused=await arithmeticRefusals(optionalInvalid(),loadNested)
+  assert.equal(report.optionalRefused,16)
+  report.optionals=[]
+  for(const name of optionalNames) {
+    const suite=optionalCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    nativeNested(cli,suite,checkNested(suite,runs))
+    report.optionals.push({name,histories:runs.length,steps:runs.flat().length})
+  }
   report.searchRefused=await arithmeticRefusals(searchInvalid(),loadNested)
   assert.equal(report.searchRefused,16)
   report.searches=[]
