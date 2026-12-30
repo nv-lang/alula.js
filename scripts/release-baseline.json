@@ -1,5 +1,9 @@
 {
   "commit": "98746343795676d82d527c22bc370cdd85c32a68",
   "sha256": "956a460ced22196a7a8e6b2863c4c578523e85c963feeca78f14b75294af313f",
-  "playwright": "1.66.1"
+  "playwright": "1.66.1",
+  "legacy": {
+    "commit": "8d0d30c94f990cb72ce950f942eec406365e944f",
+    "sha256": "f8ae2e89b1a42c3a3b06eb7256ec5fdb178f4fe975d5090858a4e0adde939516"
+  }
 }

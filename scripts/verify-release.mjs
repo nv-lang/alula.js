@@ -23,6 +23,8 @@ for (const key of ['PLAYWRIGHT_ROOT', 'ALULA_CLI', 'ALULA_CLI_035', 'ALULA_CLI_0
   env[key] = realpathSync(env[key])
 }
 delete env.ALULA_RECORD_TAGS
+const legacyBytes = env.ALULA_LEGACY_ARCHIVE ? readFileSync(env.ALULA_LEGACY_ARCHIVE) : null
+if (legacyBytes) assert.equal(digest(legacyBytes), pin.legacy.sha256, 'Unexpected legacy SDK archive')
 const preview = env.ALULA_CLI_CANDIDATE ? realpathSync(env.ALULA_CLI_CANDIDATE) : null
 const tagsFile = env.ALULA_TAGS_FILE ? realpathSync(env.ALULA_TAGS_FILE) : null
 const playwright = JSON.parse(readFileSync(join(env.PLAYWRIGHT_ROOT, 'node_modules/playwright/package.json')))
@@ -96,7 +98,7 @@ try {
     '--pack-destination', output))
   const candidate = join(output, basename(packed.filename))
   assert.equal(digest(readFileSync(candidate)), pkg.sha256, 'Delivered archive differs from the tested package')
-  const provenance = {previous: {commit: pin.commit, sha256: pin.sha256},
+  const provenance = {legacy: legacyBytes ? pin.legacy : null, previous: {commit: pin.commit, sha256: pin.sha256},
     upstream, candidate: {commit, sha256: pkg.sha256}, node: process.version, npm: node(root, npm, '-v').trim(),
     playwright: playwright.version, hostValidationFlag: env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS ?? null, cli}
   save('inputs.json', provenance)
@@ -133,6 +135,14 @@ try {
   for (const stage of ['shrink','overlap','race']) {
     const result = check(stage, 'scripts/verify-' + stage + '.mjs', priorApp, app)
     assert.equal(result.ok, true, stage)
+  }
+  if (legacyBytes) {
+    const file = join(space, 'legacy.tgz')
+    writeFileSync(file, legacyBytes)
+    const legacy = install('legacy', file)
+    const overlap = check('legacy-overlap', 'scripts/verify-overlap.mjs', legacy, app, '--legacy')
+    assert.equal(overlap.ok, true)
+    assert.equal(overlap.unsupported.length, 4)
   }
   const rollback = check('rollback', 'scripts/verify-rollback.mjs', priorApp, app)
   assert.equal(rollback.ok, true)
