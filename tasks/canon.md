@@ -314,3 +314,10 @@ Base 4ea00937768abed190a4e827d2099a47a714c7a0. Both queue reads stable.
   narrow bounds only under matching integer guards.
 - [x] Check empty and mixed groups, unsafe guards, canonical CLI outcomes,
   restart, installed rollback and browser parity.
+
+## Group summaries — §3 expression blocks
+Base b11c4758e738d117d9373de1fd2dc9a62742f6bb. Both queue reads stable.
+
+- [x] Validate ordered local bindings and isolate nested scopes and guard facts.
+- [x] Exercise independent programs with CLI, invalid references, replay,
+  browsers and installed upgrade and rollback.

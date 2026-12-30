@@ -6,6 +6,7 @@ export function evaluate(x,ctx) {
   const run=y=>evaluate(y,ctx)
   switch(x.op) {
     case 'lit':return x.value
+    case 'let':return evaluate(x.body,{...ctx,[x.name]:run(x.value)})
     case 'if':return run(x.cond)?run(x.then):run(x.else)
     case 'name':return ctx[x.name]
     case 'variant':return {$variant:x.type,name:x.name}

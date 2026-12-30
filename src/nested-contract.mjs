@@ -307,7 +307,10 @@ function guarded(guards,test,truth) {
 
 // Infer from the two completed collections. Constructor field order does
 // not define the schema or the order of the compiler's data dependencies.
-function summaryReads(schema,value,collections) {
+function summaryReads(schema,value,collections,t) {
+  const reserved=new Set(['party','event','state','input',...t.parties.map(p=>p.counter),
+    ...[...t.data,...t.constants,...t.parties,...t.input.fields].map(d=>d.name)])
+  const locals=new Map()
   keys(schema,'name fields')
   keys(value,'op type fields')
   check(value.op==='record'&&value.type===schema.name,'summary constructor')
@@ -341,8 +344,18 @@ function summaryReads(schema,value,collections) {
   function inspect(x,guards) {
     const visit=node=>infer(node,guards)
     switch(x.op) {
+      case 'let': {
+        keys(x,'op name value body')
+        const name=id(x.name)
+        // A guard on an outer name must never apply to a different binding.
+        check(!reserved.has(name)&&!locals.has(name),'summary shadow')
+        const binding=visit(x.value)
+        locals.set(name,binding)
+        try { return visit(x.body) } finally { locals.delete(name) }
+      }
       case 'name': {
         keys(x,'op name')
+        if(locals.has(x.name)) return locals.get(x.name)
         const source=collections.find(c=>c.name===x.name)
         check(source,'summary binding')
         used.add(source)
@@ -484,7 +497,7 @@ function group(t,child,{output,increment}) {
   if(summary) {
     const type=id(summary.name)
     const value=t.ends.rows[0].answer.value
-    const reads=summaryReads(summary,value,[answered,lost])
+    const reads=summaryReads(summary,value,[answered,lost],t)
     same(done,{name:done.name,kind:'end',reads},'summary reads')
     ends(t,done,type,value,[[error.name,1,lit(true)]])
     return

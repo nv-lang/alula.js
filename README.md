@@ -189,7 +189,7 @@ branches, and execution evaluates only the selected branch. The right
 operand of `and` or `or` is evaluated only when needed. A comparison with
 zero can narrow the range of the exact expression tested, only where the
 comparison guarantees that range. For example, Turnout returns zero on an
-empty panel and divides by the panel size on the other branch.
+empty panel and divides by the panel size on the other branch. Group result fields also support ordered local bindings. Each initializer runs once in its enclosing scope. A name can be reused in separate fields, but cannot hide an active local or machine datum. Locals never enter saved machine data.
 
 Summaries support unary minus and `+`, `-`, `*`, `/`, `%`. Integer division
 truncates toward zero. Remainders follow the dividend sign. Before starting

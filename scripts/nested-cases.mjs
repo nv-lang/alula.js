@@ -380,7 +380,7 @@ function countCases(name,outcome) {
     scenario.name=name+' '+scenario.name
     for(const {expect} of scenario.steps) if(expect?.outcome) {
       const {answers,missing}=JSON.parse(expect.outcome.slice('answer:'.length)).fields
-      expect.outcome=outcome(answers.length,missing.length)
+      expect.outcome=outcome(answers.length,missing.length,answers)
     }
   }
   for(const [ok,lost] of [[1,1],[0,2],[1,2],[2,2],[2,0]]) {
@@ -390,7 +390,7 @@ function countCases(name,outcome) {
       const event=i<ok?{kind:'answer',input:'hold'}:{kind:'failure',code:'ModelRefused'}
       steps.push({do:'feed',on:id+'-1',event:{...event,request:'editor-1'}},{do:'pump'})
     }
-    steps.at(-1).expect={outcome:outcome(ok,lost)}
+    steps.at(-1).expect={outcome:outcome(ok,lost,Array(ok).fill(false))}
     cases.push({kind:'test',machine:name,name:name+' counts '+ok+' '+lost,start_at:1000,steps})
   }
   return {pair,cases}
@@ -526,6 +526,48 @@ export function conditionalInvalid() {
   ].map(expr=>{
     const {pair}=conditionalCases('Remainders')
     pair.parent.ends.rows[0].answer.value.fields.unused=expr
+    return pair
+  })
+}
+
+export const blockNames=['Ratio','Branches','Delegates','NestedBlock']
+export function blockCases(name) {
+  return countCases(name,(ok,lost,answers)=>{
+    const [type,fields]={
+      Ratio:['Proportion',{label:'missing='+lost,percent:ok+lost?Math.floor(ok*100/(ok+lost)):0}],
+      Branches:['Status',{description:ok>lost?'lead='+(ok-lost):'gap='+(lost-ok),positive:ok>0}],
+      Delegates:['Roster',{responses:answers,vacancies:lost}],
+      NestedBlock:['Review',{score:3*(ok-2*lost),stable:lost===0||ok>=lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  })
+}
+
+export function blockInvalid() {
+  const ref=name=>({op:'name',name})
+  const zero={op:'lit',value:0}
+  const bind=(name,value,body)=>({op:'let',name,value,body})
+  return [
+    x=>x.value=ref('n'),
+    x=>x.value=ref('size'),
+    x=>x.body.value=ref('size'),
+    x=>x.body.body.else=bind('size',zero,x.body.body.else),
+    x=>x.body.body.else=bind('other',zero,{...x.body.body.else,right:ref('other')}),
+    x=>x.value=ref('votes'),
+    x=>x.body.body.then=ref('absent'),
+    x=>x.body.body.then=bind('dead',ref('unknown'),zero),
+    x=>x.body.body.then=bind('votes',zero,zero),
+    x=>x.body.body.then=bind('SEATS',zero,zero),
+    x=>x.body.body.then=bind('enhanced_attempt',zero,zero),
+    x=>x.body.body.then=bind('__proto__',zero,zero),
+    x=>x.body.extra=true,
+    x=>delete x.body.value,
+    (_,fields)=>fields.label.value=ref('size'),
+    (_,fields,t)=>t.states.find(s=>s.name==='Report').reads.push('n')
+  ].map(change=>{
+    const {pair}=blockCases('Ratio')
+    const fields=pair.parent.ends.rows[0].answer.value.fields
+    change(fields.percent,fields,pair.parent)
     return pair
   })
 }
