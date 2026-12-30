@@ -306,3 +306,11 @@ Base c0813fad3e2b810478dd8f63f142b1c320b4b4f8. Both queue reads stable.
   Reject potential zero denominators and unsafe intermediate values.
 - [x] Exercise negative quotients, remainders and computed divisors on
   independent programs, CLI, replay, browsers and installed rollback.
+
+## Group summaries — §3 conditional expressions
+Base 4ea00937768abed190a4e827d2099a47a714c7a0. Both queue reads stable.
+
+- [x] Validate both branches, evaluate only the selected branch and
+  narrow bounds only under matching integer guards.
+- [x] Check empty and mixed groups, unsafe guards, canonical CLI outcomes,
+  restart, installed rollback and browser parity.

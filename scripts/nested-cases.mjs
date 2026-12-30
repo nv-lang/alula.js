@@ -485,3 +485,47 @@ export async function arithmeticRefusals(pairs,loader) {
   }
   return pairs.length
 }
+
+export const conditionalNames=['Turnout','Remainders','Margins','Eligibility']
+export function conditionalCases(name) {
+  return countCases(name,(ok,lost)=>{
+    const total=ok+lost
+    const [type,fields]={
+      Turnout:['Rate',{percent:total?Math.floor(ok*100/total):0,status:!ok?'silent':lost?'partial':'full'}],
+      Remainders:['SplitResult',{exact:ok>0&&lost%ok===0,unused:ok?lost%ok:-1}],
+      Margins:['Distance',{ratio:ok<lost?Math.trunc(12/(ok-lost)):0,side:ok>lost?'above':'other'}],
+      Eligibility:['Limits',{ready:ok>0&&lost<2*ok,waived:!lost||ok>=2*lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  })
+}
+
+export function conditionalInvalid() {
+  const lit=value=>({op:'lit',value})
+  const length=name=>({op:'call',fn:'length',args:[{op:'name',name}]})
+  const votes=length('votes'),absent=length('absent')
+  const op=(op,left,right)=>({op,left,right})
+  const nonzero=op('!=',votes,lit(0))
+  const div=x=>op('/',lit(8),x)
+  const branch=(cond,yes,no=lit(0))=>({op:'if',cond,then:yes,else:no})
+  return [
+    branch(votes,lit(1)),branch(lit(true),lit(1),lit(false)),
+    branch(nonzero,div(absent)),branch(nonzero,lit(1),div(votes)),
+    branch(op('>=',votes,lit(0)),div(votes)),
+    branch(op('or',nonzero,op('>',absent,lit(0))),div(votes)),
+    branch(nonzero,div(op('-',votes,lit(1)))),
+    branch(nonzero,div(votes),div(votes)),
+    branch(lit(false),{op:'name',name:'unknown'}),
+    branch(lit(true),lit(1),op('*',lit(Number.MAX_SAFE_INTEGER),lit(2))),
+    div(branch(nonzero,lit(-1),lit(1))),
+    op('+',branch(nonzero,div(votes)),div(votes)),
+    {...branch(nonzero,lit(1)),extra:true},
+    branch(op('!=',op('-',votes,absent),lit(0)),div(votes)),
+    branch(op('and',nonzero,op('>',absent,lit(0))),lit(1),div(votes)),
+    branch(op('==',votes,lit(0)),div(votes))
+  ].map(expr=>{
+    const {pair}=conditionalCases('Remainders')
+    pair.parent.ends.rows[0].answer.value.fields.unused=expr
+    return pair
+  })
+}

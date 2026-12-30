@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -505,4 +505,34 @@ test('Safe integer endpoints and negative remainders survive JSON recovery',asyn
   const {leftover,portion}=JSON.parse(back.snapshot().parent.outcome.slice('answer:'.length)).fields
   assert.equal(leftover,-2)
   assert.equal(portion,Number.MAX_SAFE_INTEGER)
+})
+
+test('Guarded division and lazy branches match CLI including empty panels and ties',{skip:!cli},async()=>{
+  for(const name of conditionalNames) {
+    const suite=conditionalCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,58)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    const empty=cases[1]
+    empty.steps[0].expect.outcome='none'
+    nativeNested(cli,suite,[empty],/outcome:/)
+  }
+})
+
+test('Conditional facts are local to the branch and exact divisor',async()=>{
+  assert.equal(await arithmeticRefusals(conditionalInvalid(),loadNested),16)
+})
+
+test('Negated and compound guards preserve results and separate checkpoints',{skip:!cli},async()=>{
+  const suite=conditionalCases('Remainders')
+  const prior=await loadNested(suite.pair)
+  const run=prior.create()
+  for(const {expect,also,...command} of suite.cases[0].steps.slice(0,3)) run.step(command)
+  const {unused,exact}=suite.pair.parent.ends.rows[0].answer.value.fields
+  unused.cond={op:'not',operand:{op:'==',left:unused.cond.right,right:{op:'lit',value:0}}}
+  exact.cond={op:'and',left:exact.cond,right:{op:'lit',value:true}}
+  const next=await loadNested(suite.pair)
+  assert.throws(()=>next.restore(run.checkpoint()),TypeError)
+  nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
 })

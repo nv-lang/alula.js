@@ -180,15 +180,24 @@ the same layout. Group summaries check each field by name against the
 declared record. Expressions can read the success and failure lists, use
 scalar literals, length, signed integer arithmetic, equality and inequality, integer ordering
 (`<`, `<=`, `>`, `>=`), boolean not, and, or, text and two-string concat.
-Both operands are validated at load. Evaluation short-circuits `and` and `or`. The loader checks the exact read set in
+The loader checks the exact read set in data declaration order. It rejects
+a boolean field initialized with an integer sum even when CLI 0.38.0 accepts
+that Dashboard mutation.
+
+Both branches of `if` must have the same type. The loader checks both
+branches, and execution evaluates only the selected branch. The right
+operand of `and` or `or` is evaluated only when needed. A comparison with
+zero can narrow the range of the exact expression tested, only where the
+comparison guarantees that range. For example, Turnout returns zero on an
+empty panel and divides by the panel size on the other branch.
+
 Summaries support unary minus and `+`, `-`, `*`, `/`, `%`. Integer division
 truncates toward zero. Remainders follow the dividend sign. Before starting
 work the SDK checks each intermediate against the safe JS integer range
 and requires divisor bounds to exclude zero. It treats collection lengths
 independently, so a safe expression with correlated operands may be
 refused. These load-time checks cover a subset of native int semantics.
-data declaration order. It rejects a boolean field initialized with an
-integer sum even when CLI 0.38.0 accepts that Dashboard mutation.
+
 Failures contribute to completion without adding a result. For example,
 Ballots preserves a false vote, and Weights preserves a zero.
 The original `CallOutput` name retains its exact schema. The child

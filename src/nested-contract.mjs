@@ -289,6 +289,22 @@ function bounds(op,a,b) {
   return interval(values.reduce((x,y)=>x<y?x:y),values.reduce((x,y)=>x>y?x:y))
 }
 
+// A fact applies only on the edge where it was established, and only
+// to the same pure expression over immutable completion data.
+function guarded(guards,test,truth) {
+  if(test.op==='not') return guarded(guards,test.operand,!truth)
+  if((truth&&test.op==='and')||(!truth&&test.op==='or'))
+    return guarded(guarded(guards,test.left,truth),test.right,truth)
+  const inverse={'==':'!=','!=':'==','>':'<=','<':'>=','>=':'<','<=':'>'}
+  const reverse={'==':'==','!=':'!=','>':'<','<':'>','>=':'<=','<=':'>='}
+  if(!Object.hasOwn(inverse,test.op)) return guards
+  const zero=x=>x.op==='lit'&&x.value===0
+  const op=truth?test.op:inverse[test.op]
+  if(zero(test.right)) return [...guards,{op,key:canonical(test.left)}]
+  if(zero(test.left)) return [...guards,{op:reverse[op],key:canonical(test.right)}]
+  return guards
+}
+
 // Infer from the two completed collections. Constructor field order does
 // not define the schema or the order of the compiler's data dependencies.
 function summaryReads(schema,value,collections) {
@@ -300,7 +316,30 @@ function summaryReads(schema,value,collections) {
   exact(value.fields,names,'constructed fields')
   const used=new Set()
   const scalar=['str','bool','int']
-  function infer(x) {
+  function infer(x,guards=[]) {
+    const result=inspect(x,guards)
+    if(result.type!=='int'||!guards.length) return result
+    const key=canonical(x)
+    let {min,max}=result
+    for(const guard of guards) {
+      if(guard.key!==key) continue
+      if(guard.op==='>'&&min<=0n) min=1n
+      if(guard.op==='<'&&max>=0n) max=-1n
+      if(guard.op==='>='&&min<0n) min=0n
+      if(guard.op==='<='&&max>0n) max=0n
+      if(guard.op==='==') {
+        if(min>0n||max<0n) return result
+        min=0n
+        max=0n
+      }
+      if(guard.op==='!='&&min===0n) min=1n
+      if(guard.op==='!='&&max===0n) max=-1n
+      if(min>max) return result
+    }
+    return interval(min,max)
+  }
+  function inspect(x,guards) {
+    const visit=node=>infer(node,guards)
     switch(x.op) {
       case 'name': {
         keys(x,'op name')
@@ -318,7 +357,7 @@ function summaryReads(schema,value,collections) {
       }
       case 'call': {
         keys(x,'op fn args')
-        const args=tuple(x.args,x.fn==='concat'?2:1).map(infer)
+        const args=tuple(x.args,x.fn==='concat'?2:1).map(visit)
         if(x.fn==='length') {
           check(args[0].type.startsWith('[]'),'collection length')
           return interval(0n,0xffffffffn)
@@ -327,21 +366,32 @@ function summaryReads(schema,value,collections) {
         else check(x.fn==='concat'&&args.every(a=>a.type==='str'),'string concatenation')
         return {type:'str'}
       }
+      case 'if': {
+        keys(x,'op cond then else')
+        check(visit(x.cond).type==='bool','conditional guard')
+        const yes=infer(x.then,guarded(guards,x.cond,true))
+        const no=infer(x.else,guarded(guards,x.cond,false))
+        check(yes.type===no.type,'conditional branches')
+        if(yes.type!=='int') return {type:yes.type}
+        return interval(yes.min<no.min?yes.min:no.min,yes.max>no.max?yes.max:no.max)
+      }
       case 'neg': {
         keys(x,'op operand')
-        const operand=infer(x.operand)
+        const operand=visit(x.operand)
         check(operand.type==='int','integer negation')
         return interval(-operand.max,-operand.min)
       }
       case 'not':
         keys(x,'op operand')
-        check(infer(x.operand).type==='bool','boolean operand')
+        check(visit(x.operand).type==='bool','boolean operand')
         return {type:'bool'}
       case 'and': case 'or':
       case '-': case '*': case '/': case '%':
       case '+': case '>=': case '>': case '<': case '<=': case '==': case '!=': {
         keys(x,'op left right')
-        const a=infer(x.left),b=infer(x.right)
+        const a=visit(x.left)
+        const b=x.op==='and'||x.op==='or'
+          ?infer(x.right,guarded(guards,x.left,x.op==='and')):visit(x.right)
         check(a.type===b.type&&scalar.includes(a.type),'operand types')
         if(x.op==='=='||x.op==='!=') return {type:'bool'}
         if(x.op==='and'||x.op==='or') {
