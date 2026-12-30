@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {matchBoundNames,matchBoundCases,matchBoundInvalid,foldResultNames,foldResultCases,foldResultInvalid,rowBoundNames,rowBoundCases,rowBoundInvalid,listBoundNames,listBoundCases,listBoundInvalid,intFoldNames,intFoldCases,intFoldInvalid,typedJoinNames,typedJoinCases,typedJoinInvalid,listJoinNames,listJoinCases,listJoinInvalid,optionalEqualityNames,optionalEqualityCases,optionalEqualityInvalid,optionalMapNames,optionalMapCases,optionalMapInvalid,layerGuardNames,layerGuardCases,layerGuardInvalid,optionalReduceNames,optionalReduceCases,optionalReduceInvalid,optionalOpNames,optionalOpCases,optionalOpInvalid,optionalItemNames,optionalItemCases,optionalItemInvalid,emptyListNames,emptyListCases,emptyListInvalid,rowCompareNames,rowCompareCases,rowCompareInvalid,rowFoldNames,rowFoldCases,rowFoldInvalid,rowSearchNames,rowSearchCases,rowSearchInvalid,rowOpNames,rowOpCases,rowOpInvalid,rowNames,rowCases,rowInvalid,sequenceNames,sequenceCases,sequenceInvalid,equalityNames,equalityCases,equalityInvalid,coalesceNames,coalesceCases,coalesceInvalid,layerNames,layerCases,layerInvalid,presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {predicateBoundNames,predicateBoundCases,predicateBoundInvalid,matchBoundNames,matchBoundCases,matchBoundInvalid,foldResultNames,foldResultCases,foldResultInvalid,rowBoundNames,rowBoundCases,rowBoundInvalid,listBoundNames,listBoundCases,listBoundInvalid,intFoldNames,intFoldCases,intFoldInvalid,typedJoinNames,typedJoinCases,typedJoinInvalid,listJoinNames,listJoinCases,listJoinInvalid,optionalEqualityNames,optionalEqualityCases,optionalEqualityInvalid,optionalMapNames,optionalMapCases,optionalMapInvalid,layerGuardNames,layerGuardCases,layerGuardInvalid,optionalReduceNames,optionalReduceCases,optionalReduceInvalid,optionalOpNames,optionalOpCases,optionalOpInvalid,optionalItemNames,optionalItemCases,optionalItemInvalid,emptyListNames,emptyListCases,emptyListInvalid,rowCompareNames,rowCompareCases,rowCompareInvalid,rowFoldNames,rowFoldCases,rowFoldInvalid,rowSearchNames,rowSearchCases,rowSearchInvalid,rowOpNames,rowOpCases,rowOpInvalid,rowNames,rowCases,rowInvalid,sequenceNames,sequenceCases,sequenceInvalid,equalityNames,equalityCases,equalityInvalid,coalesceNames,coalesceCases,coalesceInvalid,layerNames,layerCases,layerInvalid,presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames,...layerNames,...coalesceNames,...equalityNames,...sequenceNames,...rowNames,...rowOpNames,...rowSearchNames,...rowFoldNames,...rowCompareNames,...emptyListNames,...optionalItemNames,...optionalOpNames,...optionalReduceNames,...layerGuardNames,...optionalMapNames,...optionalEqualityNames,...listJoinNames,...typedJoinNames,...intFoldNames,...listBoundNames,...rowBoundNames,...foldResultNames,...matchBoundNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames,...layerNames,...coalesceNames,...equalityNames,...sequenceNames,...rowNames,...rowOpNames,...rowSearchNames,...rowFoldNames,...rowCompareNames,...emptyListNames,...optionalItemNames,...optionalOpNames,...optionalReduceNames,...layerGuardNames,...optionalMapNames,...optionalEqualityNames,...listJoinNames,...typedJoinNames,...intFoldNames,...listBoundNames,...rowBoundNames,...foldResultNames,...matchBoundNames,...predicateBoundNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -1688,4 +1688,70 @@ test('Match bounds allow the formerly conservative FirstCode increment and expli
     }
     nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
   }
+})
+
+test('Predicate bounds in group results match CLI across restarts',{skip:!cli},async()=>{
+  for(const name of predicateBoundNames) {
+    const suite=predicateBoundCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,63)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    cases[0].steps.at(-1).expect.outcome='answer:{}'
+    nativeNested(cli,suite,[cases[0]],/outcome:/)
+  }
+})
+
+test('Predicate bounds for disjunctions, unrelated expressions and inclusive zero are checked',async()=>{
+  assert.equal(await arithmeticRefusals(predicateBoundInvalid(),loadNested),16)
+})
+
+test('Predicate bounds preserve safe filtered debits and nonempty row selection',{skip:!cli},async()=>{
+  for(const kind of ['seed','term','row']){
+    const suite=kind==='row'?matchBoundCases('SelectedRow'):intFoldCases('DebitVotes')
+    const {balance,share}=suite.pair.parent.ends.rows[0].answer.value.fields
+    const seed=Number.MAX_SAFE_INTEGER-2*0xffffffff+1
+    if(kind==='row') share.value.args[0].items[0]={op:'name',name:'votes'}
+    if(kind==='seed') balance.args[1].value=seed
+    if(kind==='term') balance.args[0].args[0].args[1].body.else.value=-3000000
+    for(const scenario of suite.cases) for(const step of scenario.steps) if(step.expect?.outcome){
+      const value=JSON.parse(step.expect.outcome.slice(7))
+      if(kind==='seed') value.fields.balance=seed-(20-value.fields.balance)
+      if(kind==='row') value.fields.share=value.fields.share===20?30:15
+      step.expect.outcome='answer:'+JSON.stringify(value)
+    }
+    nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
+  }
+})
+
+test('Predicate bounds bind checkpoints to the threshold and preserve fallback on misses',{skip:!cli},async()=>{
+  const suite=predicateBoundCases('PositiveHit')
+  const factory=await loadNested(suite.pair)
+  const run=factory.create()
+  for(const {expect,also,...command} of suite.cases[0].steps.slice(0,3)) run.step(command)
+  suite.pair.parent.ends.rows[0].answer.value.fields.share.right.left.args[1].body.right.value=1
+  const changed=await loadNested(suite.pair)
+  assert.throws(()=>changed.restore(run.checkpoint()),TypeError)
+  for(const scenario of suite.cases) for(const step of scenario.steps) if(step.expect?.outcome){
+    const value=JSON.parse(step.expect.outcome.slice(7))
+    if(value.fields.share===60) value.fields.share=15
+    step.expect.outcome='answer:'+JSON.stringify(value)
+  }
+  nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
+})
+
+test('Predicate bounds use both sides of a negated disjunction without widening the source',{skip:!cli},async()=>{
+  const suite=predicateBoundCases('FilteredRatios')
+  const map=suite.pair.parent.ends.rows[0].answer.value.fields.shares
+  const filter=map.args[0].args[1]
+  const compare=(op,value)=>({op,left:{op:'name',name:'n'},right:{op:'lit',value}})
+  filter.body={op:'not',operand:{op:'or',left:compare('<=',0),right:compare('>',3)}}
+  nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
+  const scale=Math.floor(Number.MAX_SAFE_INTEGER/3)
+  map.args[1].body={op:'*',left:{op:'name',name:'v'},right:{op:'lit',value:scale}}
+  await loadNested(suite.pair)
+  filter.body.operand.right.right.value=4
+  await assert.rejects(loadNested(suite.pair),TypeError)
+  filter.body=compare('>',Number.MAX_SAFE_INTEGER)
+  await assert.rejects(loadNested(suite.pair),TypeError)
 })

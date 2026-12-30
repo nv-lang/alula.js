@@ -292,23 +292,23 @@ function bounds(op,a,b) {
 // A fact applies only on the edge where it was established, and only
 // to the same pure expression over immutable completion data.
 const noneLiteral=x=>x.op==='lit'&&x.value===null
-function guarded(guards,test,truth) {
-  if(test.op==='not') return guarded(guards,test.operand,!truth)
+function guarded(guards,test,truth,integerLiterals=false) {
+  if(test.op==='not') return guarded(guards,test.operand,!truth,integerLiterals)
   if((truth&&test.op==='and')||(!truth&&test.op==='or'))
-    return guarded(guarded(guards,test.left,truth),test.right,truth)
+    return guarded(guarded(guards,test.left,truth,integerLiterals),test.right,truth,integerLiterals)
   if(truth&&test.op==='call'&&test.fn==='has')
     return [...guards,{op:'present',key:canonical(test.args[0])}]
   const inverse={'==':'!=','!=':'==','>':'<=','<':'>=','>=':'<','<=':'>'}
   const reverse={'==':'==','!=':'!=','>':'<','<':'>','>=':'<=','<=':'>='}
   if(!Object.hasOwn(inverse,test.op)) return guards
-  const zero=x=>x.op==='lit'&&x.value===0
+  const literal=x=>x.op==='lit'&&(integerLiterals?Number.isSafeInteger(x.value):x.value===0)
   const op=truth?test.op:inverse[test.op]
   if(op==='!=') {
     if(noneLiteral(test.left)) return [...guards,{op:'present',key:canonical(test.right)}]
     if(noneLiteral(test.right)) return [...guards,{op:'present',key:canonical(test.left)}]
   }
-  if(zero(test.right)) return [...guards,{op,key:canonical(test.left)}]
-  if(zero(test.left)) return [...guards,{op:reverse[op],key:canonical(test.right)}]
+  if(literal(test.right)) return [...guards,{op,key:canonical(test.left),value:BigInt(test.right.value)}]
+  if(literal(test.left)) return [...guards,{op:reverse[op],key:canonical(test.right),value:BigInt(test.left.value)}]
   return guards
 }
 
@@ -402,23 +402,37 @@ function summaryReads(schema,value,collections,t) {
     const result=inspect(x,guards)
     if(result.type!=='int'||!guards.length) return result
     const key=canonical(x)
+    return narrow(result,key,guards)
+  }
+  function narrow(result,key,guards) {
     let {min,max}=result
-    for(const guard of guards) {
-      if(guard.key!==key) continue
-      if(guard.op==='>'&&min<=0n) min=1n
-      if(guard.op==='<'&&max>=0n) max=-1n
-      if(guard.op==='>='&&min<0n) min=0n
-      if(guard.op==='<='&&max>0n) max=0n
-      if(guard.op==='==') {
-        if(min>0n||max<0n) return result
-        min=0n
-        max=0n
+    for(const {op,key:target,value} of guards) {
+      if(target!==key||op==='present') continue
+      if(op==='>'&&min<=value) min=value+1n
+      if(op==='<'&&max>=value) max=value-1n
+      if(op==='>='&&min<value) min=value
+      if(op==='<='&&max>value) max=value
+      if(op==='==') {
+        if(min>value||max<value) return result
+        min=max=value
       }
-      if(guard.op==='!='&&min===0n) min=1n
-      if(guard.op==='!='&&max===0n) max=-1n
+      if(op==='!='&&min===value) min++
+      if(op==='!='&&max===value) max--
+      // No successful item can inhabit a contradiction. Keep the
+      // original range instead of manufacturing an impossible interval.
       if(min>max) return result
     }
     return interval(min,max)
+  }
+  function matchedItem(collection,name,body) {
+    const item=collection.type.slice(2)
+    const source=item==='int'?intItem(collection):rows(collection.type)?rowItem(collection):{type:item}
+    if(name==='_' || (item!=='int'&&!scalarList(item))) return source
+    const facts=guarded([],body,true,true)
+    if(item==='int') return narrow(source,canonical(ref(name)),facts)
+    const key=canonical({op:'call',fn:'length',args:[ref(name)]})
+    const size=narrow(interval(minItems(source),maxItems(source)),key,facts)
+    return {...source,minimum:size.min,limit:size.max}
   }
   function inspect(x,guards,optionalItem=null) {
     const visit=node=>infer(node,guards)
@@ -550,13 +564,11 @@ function summaryReads(schema,value,collections,t) {
             return mapped
           }
           check(result.type==='bool','list predicate')
-          if(x.fn==='first_where') {
-            // The predicate may miss. A hit comes from the source, even
-            // when the predicate itself says nothing about numeric bounds.
-            const present=item==='int'?intItem(collection):overRows?rowItem(collection):{type:item}
-            return {type:'?'+item,present}
+          if(x.fn==='first_where'||x.fn==='filter') {
+            const present=matchedItem(collection,name,fn.body)
+            if(x.fn==='first_where') return {type:'?'+item,present}
+            return {...collection,minimum:0n,element:present}
           }
-          if(x.fn==='filter') return {...collection,minimum:0n}
           if(x.fn==='count') return interval(0n,maxItems(collection))
           return {type:'bool'}
         }

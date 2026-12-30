@@ -531,3 +531,9 @@ Base ea055ec70896ebc41dfe4a21021436d389e3c6a1. Both queue reads stable.
 
 - [x] Preserve integer and row bounds for first_where through guarded require and typed fallback. Check both fallback and match.
 - [x] Exercise independent programs, unsafe branches, replay, CLI, browsers and rollback.
+
+## §3 — predicate bounds for search and filtering
+Base a7b90b5ab56b6fa2ed7041de4019e2beea82ae64. Both queue reads stable.
+
+- [x] Refine matched integer values and retained row lengths on guaranteed predicate edges. Keep filtered collections potentially empty.
+- [x] Verify independent programs, unsafe alternatives, changed conditions, CLI, browser replay and installed rollback.

@@ -1723,8 +1723,8 @@ export const intFoldInvalid=()=>{
     ]),
     ...mutate('DebitVotes','balance',[
       x=>x.args[1]=lit(-max+5*0xffffffff-1),
-      x=>x.args[1]=lit(max-2*0xffffffff+1),
-      (_,filter)=>filter.args[0].args[1].body.else=lit(-3000000),
+      (x,filter)=>{x.args[1]=lit(max-2*0xffffffff+1);filter.args[1].body.op='<'},
+      (_,filter)=>{filter.args[0].args[1].body.else=lit(-3000000);filter.args[1].body.op='<'},
       (_,filter)=>filter.args[1].body=lit(1)
     ]),
     ...mutate('SumJoined','total',[
@@ -1925,7 +1925,7 @@ export function matchBoundInvalid(){
     ...mutate('SelectedRow',[
       x=>x.body.right.args[0].right={op:'list',items:[]},
       x=>x.body.right.args[0].right=ref('votes'),
-      x=>x.value.args[0].items[0]=ref('votes'),
+      x=>{x.value.args[0].items[0]=ref('votes');x.value.args[1].body.op='<'},
       x=>x.body.right.args[0].right=ref('absent')
     ]),
     ...mutate('CheckedRow',[
@@ -1933,6 +1933,55 @@ export function matchBoundInvalid(){
       x=>x.value.args[0].items[0].items[1]=lit(Number.MAX_SAFE_INTEGER),
       x=>x.value.args[0].items[0].items[1]=lit(0),
       x=>x.body.then.right.args[1]=lit(-3)
+    ])
+  ]
+}
+
+export const predicateBoundNames=['PositiveHit','NegativeHit','FilteredRatios','NonemptyRows']
+export function predicateBoundCases(name){
+  return countCases(name,(ok,lost)=>{
+    const [type,fields]={
+      PositiveHit:['PositiveReport',{missed:lost,share:ok?Math.trunc(60/ok):15}],
+      NegativeHit:['NegativeReport',{received:ok,share:-30}],
+      FilteredRatios:['FilteredReport',{missed:lost,shares:ok?[Math.trunc(60/ok),20]:[20]}],
+      NonemptyRows:['NonemptyReport',{missed:lost,shares:ok?[Math.trunc(60/ok),30]:[30]}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+export function predicateBoundInvalid(){
+  const lit=value=>({op:'lit',value})
+  const mutate=(name,changes)=>changes.map(change=>{
+    const {pair}=predicateBoundCases(name)
+    const {share,shares}=pair.parent.ends.rows[0].answer.value.fields
+    const search=shares?.args[0]??share?.value??share.right.left
+    change(search.args[1],share??shares)
+    return pair
+  })
+  return [
+    ...mutate('PositiveHit',[
+      fn=>fn.body.op='>=',
+      fn=>fn.body={op:'or',left:fn.body,right:lit(true)},
+      fn=>fn.body.left={op:'call',fn:'length',args:[{op:'name',name:'absent'}]},
+      (_,x)=>x.right.right=lit(0)
+    ]),
+    ...mutate('NegativeHit',[
+      fn=>fn.body.op='or',
+      fn=>fn.body.left.op='<=',
+      fn=>fn.body.left.right=lit(1),
+      fn=>fn.body={op:'not',operand:fn.body}
+    ]),
+    ...mutate('FilteredRatios',[
+      fn=>fn.body.left.left=lit(0),
+      fn=>fn.body.op='or',
+      fn=>fn.body.left.op='>=',
+      fn=>fn.body.left.left=lit(Number.MAX_SAFE_INTEGER)
+    ]),
+    ...mutate('NonemptyRows',[
+      fn=>fn.body.op='==',
+      fn=>fn.body.right=lit(1),
+      fn=>fn.body.left.args[0].name='absent',
+      fn=>fn.body={op:'or',left:lit(true),right:fn.body}
     ])
   ]
 }
