@@ -65,3 +65,10 @@ export async function installedVariants(directory) {
   assert.equal(file,join(root,'node_modules/alula/src/variants.mjs'))
   return import(pathToFileURL(file))
 }
+
+export async function installedRetry(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/retry'))
+  assert.equal(file,join(root,'node_modules/alula/src/retry.mjs'))
+  return import(pathToFileURL(file))
+}

@@ -164,4 +164,14 @@ Continue / NextBatch observed twice without repeating effects.
 - [x] Compare acceptance, queued sends and cancellations against CLI 0.38.
 - [x] Restart before and after dispatch, repeat dispatch and check stale
   replies on both programs. Keep external delivery responsibility explicit.
-- [ ] Verify checkpoint migration, browser and release checks before review.
+- [x] Verify checkpoint migration, browser and release checks before review.
+
+## Retry 0.38
+
+Base e77c07cc4ce25c6fa7665704fe4939402d5d059d. Merge confirmed and
+two stable queue reads. No temporary workers.
+
+- [x] Interpret Retry from the tree and compare all four official histories.
+- [x] Check human gate rerun, failure filtering, refusal, bounded retry
+  exhaustion in a changed native program, and recovery after every step.
+- [ ] Verify installed package, rollback, browsers and the full release gate.

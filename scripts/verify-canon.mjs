@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import {mkdtempSync,writeFileSync,rmSync,readdirSync,readFileSync,realpathSync} from 'node:fs'
 import {join,relative,sep} from 'node:path'
-import {installedSDK,installedLocal,installedOperation,installedChat,installedAdmission,installedEcho,installedVariants} from './installed-sdk.mjs'
+import {installedSDK,installedLocal,installedOperation,installedChat,installedAdmission,installedEcho,installedVariants,installedRetry} from './installed-sdk.mjs'
 import pin from './canon-038.json' with {type:'json'}
 import tags from './alula-tags.json' with {type:'json'}
 
@@ -50,6 +50,7 @@ try {
   const {load,loadDecision,loadSession}=await installedSDK(app)
   const {loadOperation}=await installedOperation(app)
   const {loadAdmission}=await installedAdmission(app)
+  const {loadRetry}=await installedRetry(app)
   const {loadVariants}=await installedVariants(app)
   const {loadEcho}=await installedEcho(app)
   const {loadChat}=await installedChat(app)
@@ -60,7 +61,7 @@ try {
     assert.ok(!trees.has(name),name)
     trees.set(name,tree)
     const accepted=[],refused={}
-    for(const [key,fn] of Object.entries({load,loadDecision,loadSession,loadLocal,loadOperation,loadChat,loadAdmission,loadEcho,loadVariants})) {
+    for(const [key,fn] of Object.entries({load,loadDecision,loadSession,loadLocal,loadOperation,loadChat,loadAdmission,loadEcho,loadVariants,loadRetry})) {
       try {fn(tree);accepted.push(key)}
       catch(error) {
         assert.ok(error instanceof TypeError && error.message.startsWith('Unsupported Alula'),error.message)
@@ -68,7 +69,7 @@ try {
       }
     }
     report.machines[name]={path,accepted,refused}
-    const expected=name==='Admission'?['load','loadDecision','loadAdmission']:name==='SplitAdmission'?['loadLocal']:['Calc','Router'].includes(name)?['loadOperation']:name==='ChatSession'?['loadChat']:name==='Echo'?['loadEcho']:name==='Variants'?['loadVariants']:[]
+    const expected=name==='Admission'?['load','loadDecision','loadAdmission']:name==='SplitAdmission'?['loadLocal']:['Calc','Router'].includes(name)?['loadOperation']:name==='ChatSession'?['loadChat']:name==='Echo'?['loadEcho']:name==='Variants'?['loadVariants']:name==='Retry'?['loadRetry']:[]
     assert.deepEqual(accepted,expected,'Review changed coverage for '+name)
   }
   for(const file of files.filter(p=>p.startsWith('examples/')&&p.endsWith('.alula.json')))
@@ -84,6 +85,7 @@ try {
   const flags=loadLocal(trees.get('SplitAdmission'))
   async function compareNativeTrace(scenario) {
       const [loader,program]={
+        Retry:[loadRetry,'examples/retry.alula.json'],
         Echo:[loadEcho,'examples/echo.alula.json'],
         Variants:[loadVariants,'examples/variants.alula.json'],
         ChatSession:[loadChat,'examples/chat/chat.alula.json']
@@ -109,7 +111,10 @@ try {
   for(const file of tests) {
     const {machine,steps}=JSON.parse(read(file))
     assert.ok(trees.has(machine),machine)
-    if(machine==='Variants') {
+    if(machine==='Retry') {
+      report.retrySteps=(report.retrySteps??0)+await compareNativeTrace(JSON.parse(read(file)))
+      report.traces[file]='retry-restart'
+    } else if(machine==='Variants') {
       report.variantSteps=(report.variantSteps??0)+await compareNativeTrace(JSON.parse(read(file)))
       report.traces[file]='variants-restart'
     } else if(machine==='Echo') {
@@ -155,10 +160,11 @@ try {
     } else report.traces[file]='unsupported'
   }
   report.counts=Object.fromEntries(Object.entries(Object.groupBy(Object.values(report.traces),v=>v)).map(([k,v])=>[k,v.length]))
+  assert.equal(report.retrySteps,13)
   assert.equal(report.variantSteps,12)
   assert.equal(report.echoSteps,13)
   assert.equal(report.chatSteps,126)
-  assert.deepEqual(report.counts,{'decision-result':4,'admission-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,'echo-restart':4,'variants-restart':5,unsupported:51})
+  assert.deepEqual(report.counts,{'decision-result':4,'admission-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,'echo-restart':4,'variants-restart':5,'retry-restart':4,unsupported:47})
   // Non-null answers must survive JSON, restart and native comparison even
   // when JavaScript would coerce them to false. Keep these out of the 113.
   report.answerChecks=[]

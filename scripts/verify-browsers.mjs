@@ -1,3 +1,4 @@
+import {retryCases,boundedRetry} from './retry-cases.mjs'
 import {variantSuites} from './variant-cases.mjs'
 import {doubleEcho,echoCases,echoTree} from './echo-cases.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
@@ -231,6 +232,14 @@ try {
           return {restart:result.snapshot.answer.name,foreignRefused:refused,path:end.path}
         },{flags,access:read('test/local/access.alula.json')})
         const {loadVariants}=await import(pathToFileURL(join(packageRoot,'src/variants.mjs')))
+        const {loadRetry}=await import(pathToFileURL(join(packageRoot,'src/retry.mjs')))
+        browser.checks.retry=[]
+        for(const suite of [retryCases(),boundedRetry(),boundedRetry(2),boundedRetry(5)]) {
+          const runs=await tab.evaluate(chatTrace,suite)
+          assert.deepEqual(runs,await chatTrace(suite,loadRetry))
+          suite.cases.forEach((s,i)=>checkChat(s,runs[i]))
+          browser.checks.retry.push({machine:suite.tree.machine,histories:runs.length,steps:runs.flat().length})
+        }
         browser.checks.variants=[]
         for(const suite of variantSuites()) {
           const runs=await tab.evaluate(chatTrace,suite)

@@ -12,6 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
+| Agent retry and review `loadRetry` | 0.38, revision 1 |
 | Agent responses `loadVariants` | 0.38, one agent appeal, revision 1 |
 | Echo `loadEcho` | 0.38, typed signal loop, revision 1 |
 | ChatSession `loadChat` | 0.38 |
@@ -136,6 +137,34 @@ npm run verify:package
 The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
+
+### Retry and human review
+
+```js
+import {loadRetry} from 'alula/retry'
+const factory = loadRetry(retryTree)
+const live = factory.create({startAt:1000})
+live.feed({kind:'start'})
+live.advance(5000)
+live.pump() // cancels agent-1 and sends agent-2
+const back = factory.restore(live.checkpoint())
+back.feed({kind:'answer',name:'answer',request:'agent-2',input:'draft'})
+back.feed({kind:'signal',name:'accept'}).outcome // 'answer:draft'
+```
+
+This profile interprets a string agent reply, one human review appeal,
+signal bindings, monotonic increments, journal entries and guarded ends.
+The reference program retries Timeout without a language-level cap.
+An optional two-row fork compares the agent attempt counter to a positive
+literal and can stop on exhaustion. An explicit timeout or a due pump
+records cancellation. A failure carrying code Timeout does not.
+
+The pinned CLI reports zero for reviewer_attempt even on review rerun.
+The SDK mirrors those observations and does not issue human gate tokens.
+The host owns authorization, delivery and trusted storage of checkpoints.
+The SDK replays up to 4096 recorded operations locally, clears the step
+journal on restore and throws on overflow. This resource limit is separate
+from the machine's retry policy. Input to an answer must be a string.
 
 ### Variants and agent retries
 
