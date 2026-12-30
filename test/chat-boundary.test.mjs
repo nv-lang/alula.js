@@ -6,6 +6,28 @@ import {loadChat} from 'alula/chat'
 const source=()=>JSON.parse(readFileSync(new URL('./chat/chat.alula.json',import.meta.url)))
 const message={kind:'signal',name:'user_message',input:'x'}
 
+test('a restart cannot silently drop or duplicate a pending send',()=>{
+  const factory=loadChat(source())
+  const machine=factory.create({startAt:1000})
+  machine.accept(message)
+  const save=()=>JSON.parse(JSON.stringify(machine.checkpoint()))
+  const pending=save()
+  assert.deepEqual(factory.restore(pending).snapshot().queue,['send agent-1'])
+  const lost=save()
+  lost.live.queue=[]
+  assert.throws(()=>factory.restore(lost),TypeError)
+  const doubled=save()
+  doubled.live.queue.push({...doubled.live.queue[0]})
+  assert.throws(()=>factory.restore(doubled),TypeError)
+  machine.dispatch()
+  const stale=save()
+  stale.live.queue=pending.live.queue
+  assert.throws(()=>factory.restore(stale),TypeError)
+  const recovered=factory.restore(save())
+  recovered.dispatch()
+  assert.deepEqual(recovered.snapshot().sent,['agent-1'])
+})
+
 test('a different silence interval survives restart one tick before expiry',()=>{
   const tree=source()
   tree.constants.find(c=>c.name==='СРОК_БЕЗДЕЙСТВИЯ').value.value=17
