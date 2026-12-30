@@ -1,6 +1,5 @@
 // Run the public SDK in Playwright chromium, firefox and webkit against the
 // exact installed package. Nothing is skipped: a missing browser or root fails.
-// Stdout carries one JSON report with a result per engine, stderr the progress.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readdirSync,readFileSync,realpathSync,statSync} from 'node:fs'
@@ -30,8 +29,12 @@ const trees={},sessions={}
 for (const files of Object.values(kanban)) for (const file of files) trees[file]=read(file)
 const pairs=read('test/data/kanban-matrix.json').pairs
 assert.equal(pairs.length,12)
-for (const version of ['037','038']) for (const name of ['move','note'])
-  sessions[version+name]=read('test/native-session/fixtures/'+version+'/'+name+'.json')
+const versions=['034','036','037','038']
+for (const version of versions) for (const name of ['move','note']) {
+  const legacy=name==='move'?'fixtures/move/move.json':'test/native-session/fixtures/note/note.alula.json'
+  sessions[version+name]=read(version==='034'?legacy:'test/native-session/fixtures/'+version+'/'+name+'.json')
+}
+const admission=read('test/admission/fixtures/choose.json')
 
 // Serve only the installed src/ at its installed paths, as the README does.
 const modules=readdirSync(join(packageRoot,'src')).sort()
@@ -47,18 +50,21 @@ const report={node:process.versions.node,playwright:JSON.parse(readFileSync(
     sha256(readFileSync(join(root,'src',name)))),
   entryPoints:Object.values(pkg.exports).map(target=>'/node_modules/alula'+target.slice(1)),
   browsers:{}}
-const page='<!doctype html><meta charset="utf-8"><title>alula</title>'
+const imports=Object.fromEntries(Object.entries(pkg.exports).map(([name,target])=>
+  ['alula'+name.slice(1),'/node_modules/alula'+target.slice(1)]))
+const page=`<!doctype html><meta charset="utf-8"><title>alula</title>
+  <script type="importmap">${JSON.stringify({imports})}</script>`
 const types={'.mjs':'text/javascript; charset=utf-8','.json':'application/json'}
 const server=createServer((request,response)=>{
-  const path=new URL(request.url,'http://localhost').pathname
+  const path=request.url
   const file=served.get(path)
   response.setHeader('Cache-Control','no-store')
   if (path==='/') return response.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(page)
   if (!file) return response.writeHead(404).end()
   response.writeHead(200,{'Content-Type':types[file.slice(file.lastIndexOf('.'))]}).end(readFileSync(file))
 })
-await new Promise(done=>server.listen(0,'localhost',done))
-const origin='http://localhost:'+server.address().port
+await new Promise(done=>server.listen(0,'127.0.0.1',done))
+const origin='http://127.0.0.1:'+server.address().port
 const contracts={
   move:{machine:'Move',initial:'Ready',data:[{name:'pending',type:'str'}],states:['Ready','Waiting','Applied'],
     parties:[{name:'ui',id:'ui',kind:'free_input',signals:[{name:'drop',fields:[{name:'card',type:'str'}]}]},
@@ -72,43 +78,47 @@ const contract=(version,name)=>({profile:'alula/session/1',machine:name[0].toUpp
   initial:contracts[name].initial,data:contracts[name].data,
   states:contracts[name].states.map(state=>({name:state,kind:state==='Applied'||state==='Done'?'end':'appeal'})),
   parties:contracts[name].parties,ends:{result:'str'}})
-const sessionContracts=Object.fromEntries(['037','038']
+const sessionContracts=Object.fromEntries(versions
   .flatMap(version=>['move','note'].map(name=>[version+name,contract(version,name)])))
 
 const runs={
   // Twelve typed/named pairs agree with the matrix on every supported tree.
   async kanban({trees,pairs}) {
-    const {load,loadDecision,start}=await import('/node_modules/alula/src/index.mjs')
+    const {load,loadDecision,start}=await import('alula')
     const results={}
     for (const [file,tree] of Object.entries(trees)) {
       const typed=load(tree),named=loadDecision(tree)
       const decisions={}
       for (const {phase,event,decision} of pairs) {
         const a=typed(start(phase,event)),b=named({phase,input_event:event})
-        if (a.$variant!=='Decision'||a.name!==decision||b.name!==decision) throw Error(file+' '+phase+' '+event)
+        if (a.$variant!=='Decision'||a.name!==decision||b.$variant!=='Decision'||b.name!==decision) throw Error(file+' '+phase+' '+event)
         decisions[phase+' '+event]=decision
       }
       results[file]=decisions
     }
     return results
   },
-  async kanbanNegatives({tree}) {
-    const {load,loadDecision,start}=await import('/node_modules/alula/src/index.mjs')
+  async kanbanNegatives({tree,admission}) {
+    const {load,loadDecision,start}=await import('alula')
     const refuse=run=>{try {run()} catch (error) {if (error instanceof TypeError) return}throw Error('accepted')}
     refuse(()=>load({...tree,alula_version:'0.39'}))
     refuse(()=>loadDecision({...tree,alula_version:'0.39'}))
     refuse(()=>loadDecision(tree)({phase:'Todo'}))
     refuse(()=>load(tree)(start('Nowhere','Start')))
     if (typeof load(tree).describe==='function') throw Error('load() exposes describe()')
-    return 4
+    const decide=loadDecision(admission)
+    if (decide.describe().alula_version!=='0.35' ||
+        decide({backlog:'Waiting',capacity:'Available'}).name!=='Reserve') throw Error('Admission 0.35')
+    refuse(()=>load(admission))
+    return 5
   },
   // Save a pending session of each version and its foreign twin, then reload.
-  async save({trees}) {
-    const {loadSession}=await import('/node_modules/alula/src/session.mjs')
+  async save({trees,versions}) {
+    const {loadSession}=await import('alula/session')
     // Signals before the checkpoint and the one that completes the session after it.
     const pending={move:[['drop','карточка 🪁']],note:[['edit','карточка 🪁'],['send']]}
     const saved={}
-    for (const version of ['037','038']) for (const name of ['move','note']) {
+    for (const version of versions) for (const name of ['move','note']) {
       const run=loadSession(trees[version+name]).create()
       for (const args of pending[name]) run.feed(...args)
       saved[version+name]=run.checkpoint()
@@ -117,13 +127,13 @@ const runs={
     return Object.keys(saved)
   },
   // After the reload only localStorage carries the checkpoints across.
-  async resume({trees,contracts}) {
-    const {loadSession}=await import('/node_modules/alula/src/session.mjs')
-    const {assertContract}=await import('/node_modules/alula/src/contract.mjs')
+  async resume({trees,contracts,versions}) {
+    const {loadSession}=await import('alula/session')
+    const {assertContract}=await import('alula/contract')
     const saved=JSON.parse(localStorage.getItem('alula')),confirm='confirm'
     const refuse=run=>{try {run()} catch (error) {if (error instanceof TypeError) return}throw Error('accepted')}
     const result={}
-    for (const version of ['037','038']) for (const name of ['move','note']) {
+    for (const version of versions) for (const name of ['move','note']) {
       const tree=trees[version+name],other=version==='037'?'038':'037',contract=contracts[version+name]
       const final=contract.states.at(-1).name,factory=loadSession(tree)
       if (assertContract(factory,contract)!==factory) throw Error('contract '+version+name)
@@ -132,9 +142,11 @@ const runs={
       refuse(()=>loadSession({...tree,title:'Edited'}).resume(saved[version+name]))
       const restored=factory.resume(saved[version+name])
       const signal=confirm
-      if (restored.feed(signal).state!==final) throw Error('resume '+version+name)
+      const completion=restored.transition(signal)
+      if (completion.status!=='applied'||completion.snapshot.state!==final) throw Error('resume '+version+name)
       // A repeated confirm is ignored and the terminal answer stays visible.
       const answer=restored.snapshot().answer
+      if (answer!=='карточка 🪁') throw Error('lost data '+version+name)
       // Unknown signals leave the finished session unchanged.
       const before=restored.snapshot()
       for (const args of [['unknown'],[name==='move'?'drop':'edit'],[signal,'x']]) {
@@ -146,13 +158,17 @@ const runs={
       result[version+name]={state:restored.snapshot().state,answer,repeat:'ignored'}
     }
     // Each checkpoint resumes against its own tree only.
-    for (const version of ['037','038']) for (const name of ['move','note']) {
-      const mine=loadSession(trees[version+name]),other=version==='037'?'038':'037'
-      refuse(()=>mine.resume(saved[other+name]))
-      refuse(()=>loadSession(trees[other+name]).resume(saved[version+name]))
+    for (const version of versions) for (const name of ['move','note']) {
+      const mine=loadSession(trees[version+name])
+      for (const other of versions) if (other!==version)
+        refuse(()=>mine.resume(saved[other+name]))
     }
-    for (const mutate of [point=>{point.state='Missing'},point=>{point.data.pending=7},point=>{point.profile='alula/decision/1'}])
-      refuse(()=>loadSession(trees['038move']).resume(mutate(structuredClone(saved['038move']))))
+    const factory=loadSession(trees['038move'])
+    for (const mutate of [point=>{point.state='Missing'},point=>{point.data.pending=7},point=>{point.profile='alula/decision/1'}]) {
+      const bad=structuredClone(saved['038move'])
+      mutate(bad)
+      refuse(()=>factory.resume(bad))
+    }
     // Only src/ is reachable: the package manifest stays on the host.
     if ((await fetch('/node_modules/alula/package.json')).status!==404) throw Error('package.json is served')
     return result
@@ -178,13 +194,15 @@ try {
         browser.version=instance.version()
         progress(name+' '+browser.version+': kanban')
         browser.checks.kanban=await tab.evaluate(runs.kanban,{trees,pairs})
-        browser.checks.kanbanNegatives=await tab.evaluate(runs.kanbanNegatives,{tree:trees['fixtures/kanban/task.json']})
+        browser.checks.kanbanNegatives=await tab.evaluate(runs.kanbanNegatives,{tree:trees['fixtures/kanban/task.json'],admission})
         progress(name+': session save')
-        browser.checks.saved=await tab.evaluate(runs.save,{trees:sessions})
+        browser.checks.saved=await tab.evaluate(runs.save,{trees:sessions,versions})
         await tab.reload()
         progress(name+': session restore')
-        browser.checks.session=await tab.evaluate(runs.resume,{trees:sessions,contracts:sessionContracts})
-        browser.ok=Object.keys(browser.checks.kanban).length===10&&Object.keys(browser.checks.session).length===4
+        browser.checks.session=await tab.evaluate(runs.resume,{trees:sessions,contracts:sessionContracts,versions})
+        browser.ok=Object.keys(browser.checks.kanban).length===10 &&
+          Object.values(browser.checks.kanban).every(set=>Object.keys(set).length===12) &&
+          Object.keys(browser.checks.session).length===versions.length*2
       } finally {
         await instance.close()
       }
@@ -200,4 +218,4 @@ try {
 report.ok=report.sameSource&&Object.values(report.browsers).every(browser=>browser.ok)
 progress(report.ok?'ok':'FAIL')
 console.log(JSON.stringify(report,null,2))
-process.exit(report.ok?0:1)
+process.exitCode=report.ok?0:1
