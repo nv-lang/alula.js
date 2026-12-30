@@ -33,11 +33,18 @@ assert.equal(pairs.length,12)
 for (const version of ['037','038']) for (const name of ['move','note'])
   sessions[version+name]=read('test/native-session/fixtures/'+version+'/'+name+'.json')
 
-// Serve only the installed src/ at its installed paths, as the README does.
+// Serve only the installed src/ at its exact URLs, as the README does. The
+// relative imports inside it resolve to the same whitelist.
 const modules=readdirSync(join(packageRoot,'src')).sort()
+assert.ok(modules.every(name=>/^[a-z]+\.mjs$/.test(name)),'unexpected file in the installed src/')
 const served=new Map(modules.map(name=>['/node_modules/alula/src/'+name,join(packageRoot,'src',name)]))
-for (const target of Object.values(pkg.exports))
-  assert.ok(served.has('/node_modules/alula'+target.slice(1)),'exports outside src/: '+target)
+// An import map gives the page the package names under their exports map only.
+const imports={}
+for (const [subpath,target] of Object.entries(pkg.exports)) {
+  const url='/node_modules/alula'+target.slice(1)
+  assert.ok(served.has(url),'exports outside src/: '+target)
+  imports['alula'+subpath.slice(1)]=url
+}
 const report={node:process.versions.node,playwright:JSON.parse(readFileSync(
   join(playwrightRoot,'node_modules','playwright','package.json'),'utf8')).version,
   package:{version:pkg.version,sha256:Object.fromEntries(modules.map(name=>['src/'+name,
@@ -45,9 +52,10 @@ const report={node:process.versions.node,playwright:JSON.parse(readFileSync(
   // The installed copy must be the sources of this checkout.
   sameSource:modules.every(name=>sha256(readFileSync(join(packageRoot,'src',name)))===
     sha256(readFileSync(join(root,'src',name)))),
-  entryPoints:Object.values(pkg.exports).map(target=>'/node_modules/alula'+target.slice(1)),
+  entryPoints:imports,
   browsers:{}}
-const page='<!doctype html><meta charset="utf-8"><title>alula</title>'
+const page='<!doctype html><meta charset="utf-8"><title>alula</title><script type="importmap">'+
+  JSON.stringify({imports})+'</script>'
 const types={'.mjs':'text/javascript; charset=utf-8','.json':'application/json'}
 const server=createServer((request,response)=>{
   const path=new URL(request.url,'http://localhost').pathname
@@ -78,7 +86,7 @@ const sessionContracts=Object.fromEntries(['037','038']
 const runs={
   // Twelve typed/named pairs agree with the matrix on every supported tree.
   async kanban({trees,pairs}) {
-    const {load,loadDecision,start}=await import('/node_modules/alula/src/index.mjs')
+    const {load,loadDecision,start}=await import('alula')
     const results={}
     for (const [file,tree] of Object.entries(trees)) {
       const typed=load(tree),named=loadDecision(tree)
@@ -93,7 +101,7 @@ const runs={
     return results
   },
   async kanbanNegatives({tree}) {
-    const {load,loadDecision,start}=await import('/node_modules/alula/src/index.mjs')
+    const {load,loadDecision,start}=await import('alula')
     const refuse=run=>{try {run()} catch (error) {if (error instanceof TypeError) return}throw Error('accepted')}
     refuse(()=>load({...tree,alula_version:'0.39'}))
     refuse(()=>loadDecision({...tree,alula_version:'0.39'}))
@@ -104,7 +112,7 @@ const runs={
   },
   // Save a pending session of each version and its foreign twin, then reload.
   async save({trees}) {
-    const {loadSession}=await import('/node_modules/alula/src/session.mjs')
+    const {loadSession}=await import('alula/session')
     // Signals before the checkpoint and the one that completes the session after it.
     const pending={move:[['drop','карточка 🪁']],note:[['edit','карточка 🪁'],['send']]}
     const saved={}
@@ -118,8 +126,8 @@ const runs={
   },
   // After the reload only localStorage carries the checkpoints across.
   async resume({trees,contracts}) {
-    const {loadSession}=await import('/node_modules/alula/src/session.mjs')
-    const {assertContract}=await import('/node_modules/alula/src/contract.mjs')
+    const {loadSession}=await import('alula/session')
+    const {assertContract}=await import('alula/contract')
     const saved=JSON.parse(localStorage.getItem('alula')),confirm='confirm'
     const refuse=run=>{try {run()} catch (error) {if (error instanceof TypeError) return}throw Error('accepted')}
     const result={}
@@ -153,7 +161,8 @@ const runs={
     }
     for (const mutate of [point=>{point.state='Missing'},point=>{point.data.pending=7},point=>{point.profile='alula/decision/1'}])
       refuse(()=>loadSession(trees['038move']).resume(mutate(structuredClone(saved['038move']))))
-    // Only src/ is reachable: the package manifest stays on the host.
+    // Only the three exported names resolve and only src/ is reachable.
+    await import('alula/src/machine.mjs').then(() => {throw Error('private name resolves')},() => {})
     if ((await fetch('/node_modules/alula/package.json')).status!==404) throw Error('package.json is served')
     return result
   }
