@@ -113,7 +113,7 @@ Two queue reads preserved the journal, events and snapshot.
   message count, last content, immediate close and the final integer answer.
 - [x] Restore at every boundary. Reject inconsistent checkpoints and ensure
   replay never re-emits a previously recorded journal entry.
-- [ ] Verify installed package, three browsers, rollback and old loader refusals.
+- [x] Verify installed package, three browsers, rollback and old loader refusals.
   Submit the bundle and reports for independent review before merging.
 
 Review retry after ba98481. The initial implementation matched one tree
@@ -122,3 +122,15 @@ program, including bindings, ordered writes, journal and integer answer.
 DoubleEcho changes names, journal code and stride. Compare both programs
 to CLI 0.38, reject foreign checkpoints and catch a deliberately wrong count.
 Keep the generated program outside the reference corpus totals.
+
+## Variants 0.38
+
+Base 5780cd8acb41f25df1349bc58a2b208a7291159a. Echo completed
+Continue / NextBatch with a clean merge receipt and two stable queue reads.
+
+- [x] Interpret typed agent responses, acceptance actions, retries,
+  failures, explicit timeout and terminal results from the supplied tree.
+- [x] Compare all five scenarios and a changed program to the native CLI.
+  Test malformed answers, stale requests, damaged and foreign checkpoints.
+- [ ] Restore at every boundary, verify installed packages, rollback and
+  three browser engines. Submit evidence before any merge.

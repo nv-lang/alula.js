@@ -10,6 +10,7 @@ executables and the [verification commands](README.md#verification).
 | `start(phase, event)` | Constructs the typed Kanban input. It never reads a tree or checks its version. |
 | `load(tree)` | Checks the tree and its format for typed Kanban. Its result has no `describe()`. |
 | `loadDecision(tree)` | Checks a named enum decision and exposes `describe()` and `explain()`. |
+| `loadVariants(tree)` | Checks one 0.38 agent appeal, compiles response rows and replays bounded checkpoint history without external delivery. |
 | `loadEcho(tree)` | Compiles the 0.38 signal loop with ordered journal, add and assign actions. Restore clears step-local journal observations. |
 | `loadAdmission(tree)` | Checks the Admission 0.38 schema and returns a start observer with structured input refusals. |
 | `loadSession(tree)` | Checks a local string session and returns a factory for `create()` and `resume()`. |

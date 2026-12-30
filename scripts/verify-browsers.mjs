@@ -1,3 +1,4 @@
+import {variantCases,alternateVariants} from './variant-cases.mjs'
 import {doubleEcho,echoCases,echoTree} from './echo-cases.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
@@ -229,6 +230,14 @@ try {
           if(end.snapshot.answer.name!=='Review'||end.path.length!==3) throw Error('fork chain')
           return {restart:result.snapshot.answer.name,foreignRefused:refused,path:end.path}
         },{flags,access:read('test/local/access.alula.json')})
+        const {loadVariants}=await import(pathToFileURL(join(packageRoot,'src/variants.mjs')))
+        browser.checks.variants=[]
+        for(const suite of [variantCases(),alternateVariants()]) {
+          const runs=await tab.evaluate(chatTrace,suite)
+          assert.deepEqual(runs,await chatTrace(suite,loadVariants))
+          suite.cases.forEach((s,i)=>checkChat(s,runs[i]))
+          browser.checks.variants.push({machine:suite.tree.machine,histories:runs.length,steps:runs.flat().length})
+        }
         const echo={tree:echoTree,cases:echoCases()}
         const histories=await tab.evaluate(chatTrace,echo)
         const {loadEcho}=await import(pathToFileURL(join(packageRoot,'src/echo.mjs')))

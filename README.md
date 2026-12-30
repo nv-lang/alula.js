@@ -12,6 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
+| Agent responses `loadVariants` | 0.38, one agent appeal, revision 1 |
 | Echo `loadEcho` | 0.38, typed signal loop, revision 1 |
 | ChatSession `loadChat` | 0.38 |
 | Stateful local tables `loadLocal` | 0.38 |
@@ -135,6 +136,34 @@ npm run verify:package
 The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
+
+### Variants and agent retries
+
+```js
+import {loadVariants} from 'alula/variants'
+const factory = loadVariants(variantsTree)
+const live = factory.create({startAt:1000})
+live.feed({kind:'start'})
+const request = live.pending()
+live.feed({kind:'answer', name:'answer', request:request.id,
+  input:{case:'Retry',fields:{}}})
+const back = factory.restore(JSON.parse(JSON.stringify(live.checkpoint())))
+back.pending().id // agent-2
+```
+
+This profile interprets one agent appeal with typed responses (empty or
+one string field), counted acceptance, explicit failure codes, retry rows,
+an explicit timeout event, journal entries and string answers or refusals.
+Only start and response events are modeled. Time stays at startAt, in ms.
+The host supplies timeouts, catalog validation and actual delivery.
+An invalid answer closes its matching request without incrementing the
+counter. A stale response leaves the active request unchanged.
+
+Store checkpoints privately. They include up to 4096 input events including
+start. Restore replays that history locally and verifies the recorded view
+against it. The journal after restore is empty. Sent IDs are cumulative
+observations, never instructions to repeat delivery. The profile uses safe
+JS integers and rejects unsupported program structures and excess events.
 
 ### Echo journal and restart
 

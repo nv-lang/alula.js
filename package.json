@@ -10,6 +10,7 @@
     "./chat": "./src/chat.mjs",
     "./admission": "./src/admission.mjs",
     "./echo": "./src/echo.mjs",
+    "./variants": "./src/variants.mjs",
     "./operation": "./src/operation.mjs",
     "./contract": "./src/contract.mjs"
   },

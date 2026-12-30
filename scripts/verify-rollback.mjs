@@ -1,5 +1,6 @@
 import {echoTree} from './echo-cases.mjs'
-import {installedAdmission,installedEcho} from './installed-sdk.mjs'
+import {alternateVariants} from './variant-cases.mjs'
+import {installedAdmission,installedEcho,installedVariants} from './installed-sdk.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 // Both directories are isolated offline consumers prepared by verify-release.
 import assert from 'node:assert/strict'
@@ -89,6 +90,22 @@ async function verify(previousDir, candidateDir) {
   assert.deepEqual(resumed.snapshot().journal,[])
   assert.equal(resumed.feed({kind:'signal',name:'close'}).outcome,'answer:1')
   report.echo = {oldRefused:true,restored:true}
+  const {loadVariants} = await installedVariants(candidateDir)
+  const {tree:dispatch,cases} = alternateVariants()
+  const agent = loadVariants(dispatch)
+  const live = agent.create()
+  const [start,again,,complete] = cases[0].steps
+  live.feed(start.event)
+  live.feed(again.event)
+  const held = JSON.stringify(live.checkpoint())
+  assert.throws(()=>load(dispatch),TypeError)
+  assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(held)),TypeError)
+  const back = agent.restore(JSON.parse(held))
+  assert.deepEqual(back.snapshot().journal,[])
+  assert.deepEqual(back.snapshot().sent,['agent-1','agent-2'])
+  assert.deepEqual(back.pending().input,{task:'dispatch',attempts:2})
+  assert.equal(back.feed(complete.event).outcome,'answer:yes')
+  report.variants = {oldRefused:true,restored:true}
   legacy()
   const {loadAdmission} = await installedAdmission(candidateDir)
   const observe = loadAdmission(admissionTree)
