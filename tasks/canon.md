@@ -453,3 +453,9 @@ Base 3be12c13523469995d9da8a31524a6cdeeff86c9. Both queue reads stable.
 
 - [x] Compare homogeneous lists of optional scalars in order, preserving tags, length and empty context.
 - [x] Check missing versus false, reversed order, mismatched types, native programs, replay, browsers and rollback.
+
+## Group summaries — concatenating lists
+Base 12ff013db510258add757253d62e3d0889856921. Both queue reads stable.
+
+- [x] Check typed list addition, empty operands and downstream operations without implicit string conversion.
+- [x] Reject mismatched elements and unsafe expansion, verify native results, replay, browsers and rollback.

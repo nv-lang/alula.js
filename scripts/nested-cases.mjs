@@ -1598,3 +1598,46 @@ export function optionalEqualityInvalid(){
     ])
   ]
 }
+
+export const listJoinNames=['JoinVotes','JoinNames','JoinScores','JoinEmpty']
+export function listJoinCases(name){
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const [type,fields]={
+      JoinVotes:['JoinedVotes',{combined:[false,...answers,true],missed:lost}],
+      JoinNames:['JoinedNames',{names:[...missing.filter(s=>s!=='a'),'end'],received:ok}],
+      JoinScores:['JoinedScores',{missed:lost,total:2+2*answers.filter(Boolean).length-ok}],
+      JoinEmpty:['JoinedEmpty',{missed:lost,saved:answers}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function listJoinInvalid(){
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  const items=(...items)=>({op:'list',items})
+  const plus=(left,right)=>({op:'+',left,right})
+  return [
+    x=>x.right=lit(false),
+    x=>x.right=lit(null),
+    x=>x.right=items(lit(1)),
+    x=>x.right=items(lit('false')),
+    x=>x.right=items(lit(false),lit(0)),
+    x=>x.right=items({op:'some',operand:lit(false)}),
+    x=>x.right=items(items(lit(true))),
+    x=>x.right=ref('absent'),
+    x=>x.right=ref('unknown'),
+    x=>x.right.extra=true,
+    x=>x.right.items={},
+    x=>x.right=plus(items(),items()),
+    x=>x.op='-',
+    x=>x.left.left=lit(''),
+    x=>x.left={op:'let',name:'xs',value:ref('votes'),body:plus(ref('xs'),ref('xs'))},
+    x=>x.left={op:'call',fn:'filter',args:[ref('votes'),{op:'lambda',params:['v'],
+      body:{op:'==',left:plus(ref('votes'),items()),right:ref('votes')}}]}
+  ].map(change=>{
+    const {pair}=listJoinCases('JoinVotes')
+    change(pair.parent.ends.rows[0].answer.value.fields.combined)
+    return pair
+  })
+}

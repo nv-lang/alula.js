@@ -27,7 +27,12 @@ export function evaluate(x,ctx) {
     case '*':return Number(BigInt(run(x.left))*BigInt(run(x.right)))
     case '/':return Number(BigInt(run(x.left))/BigInt(run(x.right)))
     case '%':return Number(BigInt(run(x.left))%BigInt(run(x.right)))
-    case '+':return run(x.left)+run(x.right)
+    case '+': {
+      const left=run(x.left),right=run(x.right)
+      if(!Array.isArray(left)&&!Array.isArray(right)) return left+right
+      check(Array.isArray(left)&&Array.isArray(right)&&left.length+right.length<=0xffffffff,'list addition')
+      return left.concat(right)
+    }
     case '<':return run(x.left)<run(x.right)
     case '<=':return run(x.left)<=run(x.right)
     case '>':return run(x.left)>run(x.right)
