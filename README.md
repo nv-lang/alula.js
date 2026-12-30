@@ -24,6 +24,10 @@ last two for the typed Kanban profile. For a local install, run `npm pack`
 then install the resulting archive in the consumer. No publication is needed.
 For native browser modules, serve the contents of `src/` together and
 import the relative modules `./index.mjs`, `./session.mjs` and `./contract.mjs` as needed.
+
+See the [SDK convention](CONVENTION.md) for format changes and rollback.
+For component lifecycle and writes, see [NovaUI integration](#novaui-integration).
+
 ## Verification
 
 Use Node 24 and npm. Set all five executables for the native comparisons.
@@ -162,6 +166,53 @@ The JS copy accepts up to 64 nested containers. Decision conditions keep
 their separate 32-level limit. Shared object references have an extra
 work budget described in the lifecycle guide. Avoid proxies. The original
 `load` and `start` entry points keep their existing behavior.
+
+## NovaUI integration
+
+The locally accepted [NovaUI](https://github.com/nv-lang/nova-ui) application
+convention is `CONVENTION.md` at `fbae994d67fb4fea8b03b4e06b1e45b84a00e89e`.
+It governs application controllers. Alula.js handles local transitions.
+The host owns subscriptions, authorization, request identity and writes.
+
+In this example, `host.move` is the factory returned by `loadSession` for
+Move 0.38, checked against a host-owned contract with `assertContract`.
+The host gives each operation a stable key and queues work synchronously.
+Declare boolean signals `waiting` and `saving` and a string signal `card`.
+NovaUI passes the dragged card key to `drop` and publishes after each action.
+The subscription refreshes the view when the host changes the save status.
+
+```js
+export function cardController(host) {
+  return ({key, refresh, onCleanup}) => {
+    const review = host.move.create()
+    onCleanup(host.subscribe(refresh))
+    return {
+      actions: {
+        drop({key: card}) {
+          review.transition('drop', card)
+        },
+        confirm() {
+          const {status, snapshot} = review.transition('confirm')
+          if (status === 'applied' && snapshot.answer !== null) {
+            host.enqueue(key, snapshot.answer)
+          }
+        }
+      },
+      snapshot() {
+        const {state, data} = review.snapshot()
+        return {waiting: state === 'Waiting', card: data.pending, saving: host.saving(key)}
+      }
+    }
+  }
+}
+```
+
+Keep the controller factory and inputs stable on reconnect. Use a new key
+when either changes. Keep actions and snapshots synchronous. The executor
+validates the input, rights and expected version and deduplicates writes by
+operation ID. Deliver a late result only to the matching live request.
+A repeated confirm at the end returns `ignored` with the previous answer.
+Displaying that answer must never trigger another write.
 
 ## Named decision inputs
 

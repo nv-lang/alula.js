@@ -146,3 +146,45 @@ test('versions outside the supported sets stay refused by every loader', () => {
   for (const version of ['0.33', '0.34', '0.36', '0.37', '0.38', null])
     assert.throws(() => loadSession({...structuredClone(read('admission/fixtures-037/choose.json')), alula_version: version}), TypeError)
 })
+
+test('rollback keeps old and new Move records separate and never reapplies a completed signal', () => {
+  const old = loadSession(read(sessions.Move['0.37']))
+  const current = loadSession(read(sessions.Move['0.38']))
+  const save = run => JSON.parse(JSON.stringify(run.checkpoint()))
+  const begin = (factory, card) => {
+    const run = factory.create()
+    assert.equal(run.transition('drop', card).status, 'applied')
+    return save(run)
+  }
+  const beforeUpgrade = begin(old, 'before')
+  const afterUpgrade = begin(current, 'after')
+  assert.throws(() => current.resume(beforeUpgrade), TypeError)
+  assert.throws(() => old.resume(afterUpgrade), TypeError)
+
+  for (const [factory, point, card] of [[old, beforeUpgrade, 'before'], [current, afterUpgrade, 'after']]) {
+    const run = factory.resume(point)
+    const result = run.transition('confirm')
+    assert.equal(result.status, 'applied')
+    assert.equal(result.snapshot.answer, card)
+    const restarted = factory.resume(save(run))
+    const retry = restarted.transition('confirm')
+    assert.equal(retry.status, 'ignored')
+    assert.deepEqual(retry.snapshot, result.snapshot)
+  }
+})
+
+test('the shipped compatibility table matches the tested profile corpora', () => {
+  const root = new URL('../', import.meta.resolve('alula'))
+  const readme = readFileSync(new URL('README.md', root), 'utf8')
+  const supported = label => {
+    const rows = readme.split(/\r?\n/).filter(line => line.startsWith('| ' + label + ' '))
+    assert.equal(rows.length, 1, label)
+    return rows[0].split('|')[2].trim().split(/,\s*/).sort()
+  }
+  assert.deepEqual(supported('Typed Kanban'), Object.keys(kanban).sort())
+  assert.deepEqual(supported('Named decisions'),
+    [...new Set([...Object.keys(kanban), ...Object.keys(admission)])].sort())
+  assert.deepEqual(supported('Local signals'), Object.keys(sessions.Move).sort())
+  assert.match(readme, /\]\(CONVENTION\.md\)/)
+  assert.ok(readFileSync(new URL('CONVENTION.md', root), 'utf8').trim())
+})

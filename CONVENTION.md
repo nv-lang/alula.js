@@ -1,61 +1,72 @@
-# Developer convention for Alula.js
+# Developing Alula.js
 
-Rules for changing this repository. The version matrix, environment variables and exact commands live in [README](README.md). The facts describe the code in `src/`, `scripts/` and `test/`; the requirements are what a change must keep true. Verify each fact against the code before relying on it.
+The [README](README.md) lists the supported formats by loader, the pinned
+executables and the [verification commands](README.md#verification).
 
-## Facts: profiles and versions
+## What the SDK checks today
 
-| Entry point | Profile | Rejects |
-| --- | --- | --- |
-| `alula`: `loadDecision` | `alula/decision/1` | Parties, a second fork, actions, non-enum input |
-| `alula`: `load`, `start` | typed Kanban; no `describe()`, no contract | The same tree rules; named input |
-| `alula/session`: `loadSession`, `session`, `resume` | `alula/session/1` | Non-string data, more than one signal field, duplicate signal names |
-| `alula/contract`: `assertContract` | the two profiles above | Unknown or missing requirement keys; `load` results |
+| API | Responsibility |
+| --- | --- |
+| `start(phase, event)` | Constructs the typed Kanban input. It never reads a tree or checks its version. |
+| `load(tree)` | Checks the tree and its format for typed Kanban. Its result has no `describe()`. |
+| `loadDecision(tree)` | Checks a named enum decision and exposes `describe()` and `explain()`. |
+| `loadSession(tree)` | Checks a local string session and returns a factory for `create()` and `resume()`. |
+| `assertContract(loaded, expected)` | Checks a trusted `alula/decision/1` decision or `alula/session/1` factory against the host's requirements. |
 
-- A construct outside a profile fails at load time with a `TypeError`. Nothing is negotiated, repaired or skipped at run time. No DOM, network, source evaluation or host action; a decision is a pure function of its tree and input.
-- `load` and `loadDecision` share `src/machine.mjs` and one `select()` path. `loadDecision` takes plain enum case names, exposes `explain()` and a non-enumerable `describe()` with frozen records, and alone accepts 0.35.
-- `loadSession` returns a frozen factory; `session(tree)` is its `create()`, `resume(tree, c)` its `resume(c)`.
-- A tree is `machine/2`. `alula_version` is optional: a tree without it loads, a tree with an unsupported value is refused by every loader. A loader accepts any supported version; only `assertContract` ties a tree to one version.
+A machine/2 tree can omit `alula_version` for legacy compatibility.
+An explicit unsupported value fails at load time. A supported label alone
+cannot prove which compiler produced the tree. The format, machine revision,
+SDK package version and CLI release are independent.
 
-## Facts: contracts and checkpoints
+A checkpoint contains `{profile, tree, state, data}`. The tree is canonical
+JSON with sorted object keys and preserved array order. Restore checks the
+profile, exact tree text, state and data, then derives the answer. Different
+compilers can produce identical canonical trees. The host must authenticate
+records, establish that a state was reached and coordinate concurrent writes.
 
-- `assertContract(loaded, expected)` takes the host's record and a trusted loader result, returns it unchanged, and throws a `TypeError` with the path. Each named collection is a closed set, in both directions. Extra descriptive metadata in `describe()` is harmless.
-- A session contract: an explicit `data` list requires exactly that data; an empty list requires a session without data; omitting it keeps older contracts.
-- `checkpoint()` returns `{profile, tree, state, data}`; `tree` is the canonical JSON text of the loaded tree (keys sorted, array order kept). `resume` compares that text: any change to the tree is refused, an identical tree from whatever CLI is accepted. Only JS session checkpoints load. The terminal answer is recomputed from data, never read from the checkpoint.
-- The host binds operation, authorization and attempt identity, must establish that a saved state was actually reached, and owns concurrent writes.
+## Requirements for a format change
 
-## Facts: package
+1. Record the compiler tag, source commit, executable digest and emitted
+   format. Compile real sources and retain previous fixtures. Never relabel
+   an old tree to claim support. Test a new CLI that emits an existing
+   format separately against the same corpus.
+2. Review each loader independently. Keep unsupported constructs and unknown
+   formats closed. Update the README table, version matrix, CLI pins, native
+   fixtures and applicable Admission corpus together. Compare Admission
+   sources and scenarios after CRLF normalization and compiled bytes exactly.
+3. Define consumer contracts independently of the loaded tree. Include the
+   version, states used by the host and the session data it reads. Omitting
+   `data` leaves that surface unchecked. An empty list requires no data.
+   Exercise rule priority and answers even when the interface is unchanged.
+4. Compare decisions, selected rows, transitions and snapshots with expected
+   results. Cover applied self-loops, ignored signals and empty answers.
+   Reject malformed inputs, unknown signals and incompatible contracts.
+   Check that rejected signals leave the session unchanged.
+5. Round-trip checkpoints through JSON and compare the next step. Try each
+   saved record against every other supported tree. Require rejection for
+   changed trees, invalid states and malformed data. Break the relevant
+   check in a disposable copy and verify that the regression test fails.
+6. Run the full suite with all pinned CLIs, the applicable cross-project
+   Admission checks and the offline package check from a clean source archive.
+   Require zero failures and skips. The package check compares two builds
+   byte for byte and runs public tests against an isolated installation.
+   Private shape tests run in the source suite. Review changes to the exact
+   installed test count alongside the added or removed tests.
 
-- `npm run verify:package` packs twice offline, requires byte-equal archives and prints the `sha256` of the archive. npm adds `README.md` and `package.json` regardless of `files`; the archive must not contain `scripts/`, `test/` or `fixtures/`.
-- The installed copy must resolve `alula`, `alula/session` and `alula/contract` under `node_modules/alula/src/`; `alula/src/*` and `alula/package.json` stay unresolvable. Only the data-only suite, which imports private helpers, is excluded from the installed run. `installedTests` in `scripts/verify-package.mjs` is an exact count.
+## Upgrade and rollback
 
-## Requirements
+Keep the previous and candidate archives separately. Record the **source
+commit and archive SHA-256** for each, even if both are named
+`alula-0.1.0-dev.0.tgz`. Retain the exact compiled trees, host contracts,
+operation IDs and checkpoint history for each deployment.
 
-Versions:
-- Support a version only with its native compiler pinned in a test. Adding one touches the loader check, the fixture directory, the per-version suite, `test/version-matrix.test.mjs`, the corpus pin in `scripts/verify-admission.mjs` and the README table.
-- Compare native corpora byte for byte after CRLF folding. Never edit a copied corpus to make it pass.
-- Always check the version through `assertContract`: a tree with another supported version stamped on it passes the loaders by itself.
+Before rollout, install both archives in separate consumers. Save a pending
+operation with the old SDK, continue it with the candidate on the original
+tree, then restore the completed record with the old SDK. A repeated confirm
+must be ignored. Verify that neither host dispatches a duplicate effect.
+A terminal answer can remain visible across retries.
 
-Contracts: the consumer owns its expected interface (see `scripts/admission-interface.mjs`). Never derive it from the tree being checked. Name and revision alone do not establish compatibility: add a behavior test for every rule a host depends on.
-
-Checkpoints: keep the original tree with its checkpoints. No migration exists.
-
-Every change proves, with exact values:
-- A decision returns `{$variant, name}`; `explain()` gives the first matched row, the last row being the unconditional `else`.
-- A session returns `{status, from, row, snapshot}`; an applied self-loop is `applied`, a known signal outside its appeal is `ignored`.
-- A checkpoint survives `JSON.parse(JSON.stringify())`, resumes, and gives the same checkpoint and the same next step.
-- A contract built from `describe()` accepts its own machine.
-
-And refutes, each with `assert.throws(..., TypeError)`:
-- A tree outside the profile and an unknown version, at load time; the loader and the loaded function stay usable after a rejection.
-- An input with a missing, extra or wrongly typed field; a variant object passed to `loadDecision`.
-- An unknown signal or invalid payload, leaving the session unchanged.
-- A contract with a missing, extra or renamed name, or a wrong version.
-- A checkpoint of a changed tree, an unknown state or missing data.
-- A decision touching `fetch`, a timer, `Function`, `WebSocket` or `XMLHttpRequest`.
-
-Package, update and rollback:
-- Record the printed `sha256` of each accepted archive. Nothing is published.
-- A skipped test, a missing executable or a changed `installedTests` fails the check. Update that count with the test change it belongs to.
-- Keep the previous archive, its `sha256`, its source tree and the checkpoints produced under it: they are the rollback.
-- To roll back, reinstall the kept archive and resume against the kept tree of that version. Never resume a checkpoint of the new tree with the old package.
-- To change versions, recompile with the new CLI and start a fresh session. Editing a version header migrates nothing.
+Start fresh sessions on changed trees. On rollback, route new work to the
+verified prior deployment. Drain in-flight work with its compatible SDK and
+original tree, or pause it until that pair is available. Never join histories
+by machine name or rewrite a checkpoint to force a restore.
