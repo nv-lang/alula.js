@@ -2,6 +2,7 @@
 // controls which writer and revision can commit each operation. This check
 // deliberately lets both SDKs compute results before the host chooses a write.
 import assert from 'node:assert/strict'
+import {isDeepStrictEqual} from 'node:util'
 import {spawn} from 'node:child_process'
 import {readFileSync, realpathSync} from 'node:fs'
 import {join} from 'node:path'
@@ -47,7 +48,10 @@ function channel(name, directory) {
     waiting.delete(message.id)
     if (!pending) return
     if (message.ok) pending.resolve(message.value)
-    else pending.reject(Object.assign(new Error(message.error.message), {name: message.error.name}))
+    else {
+      const Constructor = message.error.name==='TypeError' ? TypeError : Error
+      pending.reject(new Constructor(message.error.message))
+    }
   })
   state.stop = () => {
     const timer = setTimeout(()=>child.kill('SIGKILL'),5000)
@@ -88,10 +92,13 @@ async function exchange(key, origin, other, broken=false) {
   assert.equal(cancel.snapshot.state,idle)
   const current = await prepare(other,cancel.checkpoint)
   assert.deepEqual(current,first)
+  const history = [first,current]
   const writes = []
   let revision = 2
-  const commit = (writer, expected, result) => {
+  const commit = (writer, expected, result, checkpoint=history[expected-1]) => {
     if (writer!==origin && writer!==other) return 'retired'
+    if (!history[expected-1]) return 'unknown'
+    if (!isDeepStrictEqual(checkpoint,history[expected-1])) return 'altered'
     if (expected!==revision && !broken) return 'stale'
     assert.equal(result.status,'applied')
     assert.equal(result.snapshot.answer,text)
@@ -104,6 +111,8 @@ async function exchange(key, origin, other, broken=false) {
     step(other,{key,checkpoint:current,signal:'confirm'})
   ])
   assert.equal(late.status,'applied')
+  assert.equal(commit(other,99,valid),'unknown')
+  assert.equal(commit(origin,2,late,{...current,state:idle}),'altered')
   assert.equal(commit('retired',2,valid),'retired')
   assert.equal(commit(origin,1,late),broken?'saved':'stale')
   assert.equal(commit(other,2,valid),'saved')
@@ -124,7 +133,7 @@ async function verify(oldDir,newDir,mode) {
   const keys = []
   const sides = ['old','new']
   const refusal = async promise => {
-    await assert.rejects(promise,{name:'TypeError'})
+    await assert.rejects(promise,TypeError)
     report.refused++
   }
   try {
