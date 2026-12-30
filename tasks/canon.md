@@ -193,4 +193,13 @@ two stable queue reads. No temporary workers.
 
 - [x] Compile typed agent answers, refusal and string concatenation.
 - [x] Compare the three histories and a changed program with CLI and restart.
+- [x] Verify installed package, rollback, browsers and the full release gate.
+
+## Lenses 0.38
+
+Base 4ffb4bfc1c5761cf280429b1892e66937b802c71. Verdict closed with
+two stable queue reads. No temporary workers.
+
+- [x] Compile set appeals, ordered responses, failure and the length fork.
+- [x] Compare three native histories, changed program and restart controls.
 - [ ] Verify installed package, rollback, browsers and the full release gate.

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 
 // Also serialized by Playwright. Keep the runner independent of Node helpers.
-export async function chatTrace({tree,cases,variants=false,retry=false,keeper=false,verdict=false},loader) {
-  const load=loader ?? (verdict ? (await import('alula/verdict')).loadVerdict : keeper ? (await import('alula/keeper')).loadKeeper : retry ? (await import('alula/retry')).loadRetry :
+export async function chatTrace({tree,cases,variants=false,retry=false,keeper=false,verdict=false,lenses=false},loader) {
+  const load=loader ?? (lenses ? (await import('alula/lenses')).loadLenses : verdict ? (await import('alula/verdict')).loadVerdict : keeper ? (await import('alula/keeper')).loadKeeper : retry ? (await import('alula/retry')).loadRetry :
     variants ? (await import('alula/variants')).loadVariants : tree.machine!=='ChatSession' ? (await import('alula/echo')).loadEcho : (await import('alula/chat')).loadChat)
   const factory=load(tree)
   const restore=m=>factory.restore(JSON.parse(JSON.stringify(m.checkpoint())))

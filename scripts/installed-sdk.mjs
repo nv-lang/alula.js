@@ -84,3 +84,9 @@ export async function installedVerdict(directory) {
   assert.equal(file,join(root,'node_modules/alula/src/verdict.mjs'))
   return import(pathToFileURL(file))
 }
+export async function installedLenses(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/lenses'))
+  assert.equal(file,join(root,'node_modules/alula/src/lenses.mjs'))
+  return import(pathToFileURL(file))
+}

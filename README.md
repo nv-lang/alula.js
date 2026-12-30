@@ -12,6 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
+| Group of agents `loadLenses` | 0.38, revision 1 |
 | Typed verdict `loadVerdict` | 0.38, revision 1 |
 | Gatekeeper signals `loadKeeper` | 0.38, revision 1 |
 | Agent retry and review `loadRetry` | 0.38, revision 1 |
@@ -139,6 +140,28 @@ npm run verify:package
 The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
+
+### Group of agents
+
+```js
+import { loadLenses } from 'alula/lenses'
+const group = loadLenses(lensesTree)
+const m = group.create()
+m.feed({kind:'start',input:{order:['a','b']}})
+m.feed({kind:'answer',name:'answer',request:'b-1',input:'ok'})
+const back = group.restore(JSON.parse(JSON.stringify(m.checkpoint())))
+back.feed({kind:'failure',name:'failure',request:'a-1',code:'Timeout'}).outcome
+// 'answer:["b","a"]'
+```
+
+The supported 0.38 shape sends one simulated request per nonempty string
+in the input list. Duplicate names get separate attempt numbers. An empty
+list stays in the appeal. The result records response order including
+failures. Only text answers and explicit failures are supported. The host
+handles deadlines, trusted storage and transport. Use pending() for the
+remaining requests and deduplicate external sends across recovery.
+The native engine drains the field named to_send. The loader rejects
+renamed queues because those can cause repeated sends on re-entry.
 
 ### Typed verdicts
 

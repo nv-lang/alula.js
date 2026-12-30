@@ -1,9 +1,10 @@
+import {lensesCases} from './lenses-cases.mjs'
 import {verdictCases} from './verdict-cases.mjs'
 import {keeperCases} from './keeper-cases.mjs'
 import {echoTree} from './echo-cases.mjs'
 import {alternateVariants} from './variant-cases.mjs'
 import {boundedRetry} from './retry-cases.mjs'
-import {installedAdmission,installedEcho,installedVariants,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
+import {installedAdmission,installedEcho,installedVariants,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 // Both directories are isolated offline consumers prepared by verify-release.
 import assert from 'node:assert/strict'
@@ -109,6 +110,20 @@ async function verify(previousDir, candidateDir) {
   assert.deepEqual(back.pending().input,{task:'dispatch',attempts:2})
   assert.equal(back.feed(complete.event).outcome,'answer:yes')
   report.variants = {oldRefused:true,restored:true}
+  const {loadLenses} = await installedLenses(candidateDir)
+  const setTree = lensesCases().tree
+  const group = loadLenses(setTree)
+  const panel = group.create()
+  panel.feed({kind:'start',input:{order:['a','b']}})
+  const reply = {kind:'answer',name:'answer',request:'b-1',input:'ok'}
+  panel.feed(reply)
+  const savedSet = JSON.stringify(panel.checkpoint())
+  assert.throws(()=>load(setTree),TypeError)
+  assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(savedSet)),TypeError)
+  const resumedSet = group.restore(JSON.parse(savedSet))
+  assert.deepEqual(resumedSet.feed(reply).open,['a-1'])
+  assert.equal(resumedSet.feed({...reply,request:'a-1'}).outcome,'answer:["b","a"]')
+  report.lenses = {oldRefused:true,restored:true}
   const {loadVerdict} = await installedVerdict(candidateDir)
   const judgeTree = verdictCases().tree
   const judge = loadVerdict(judgeTree)

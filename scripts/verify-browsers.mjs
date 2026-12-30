@@ -1,3 +1,4 @@
+import {lensesCases} from './lenses-cases.mjs'
 import {verdictCases} from './verdict-cases.mjs'
 import {keeperCases} from './keeper-cases.mjs'
 import {retryCases,boundedRetry} from './retry-cases.mjs'
@@ -234,6 +235,14 @@ try {
           return {restart:result.snapshot.answer.name,foreignRefused:refused,path:end.path}
         },{flags,access:read('test/local/access.alula.json')})
         const {loadVariants}=await import(pathToFileURL(join(packageRoot,'src/variants.mjs')))
+        const {loadLenses}=await import(pathToFileURL(join(packageRoot,'src/lenses.mjs')))
+        browser.checks.lenses=[]
+        for(const suite of [lensesCases(),lensesCases(true)]) {
+          const runs=await tab.evaluate(chatTrace,suite)
+          assert.deepEqual(runs,await chatTrace(suite,loadLenses))
+          suite.cases.forEach((s,i)=>checkChat(s,runs[i]))
+          browser.checks.lenses.push({machine:suite.tree.machine,histories:runs.length,steps:runs.flat().length})
+        }
         const {loadVerdict}=await import(pathToFileURL(join(packageRoot,'src/verdict.mjs')))
         browser.checks.verdict=[]
         for(const suite of [verdictCases(),verdictCases(true)]) {
