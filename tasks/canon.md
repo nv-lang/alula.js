@@ -387,3 +387,9 @@ Base 62229fddeeb76d8da7ccfe42c67acbbdc63bbcce. Both queue reads stable.
 
 - [x] Validate typed rows, empty rows and outer lists, unequal widths, repeated values and order.
 - [x] Compare native programs, invalid nesting, replay, browsers and installed rollback.
+
+## Group summaries — row callbacks
+Base 053937f48b6f35e6e62d5a888a4602eec46c00af. Both queue reads stable.
+
+- [x] Check row-local traversal and reject unrelated inner sources and deeper callbacks.
+- [x] Verify native programs, malformed callbacks, replay, browsers and installed rollback.

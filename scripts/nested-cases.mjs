@@ -1058,3 +1058,46 @@ export function rowInvalid() {
     return pair
   })
 }
+
+export const rowOpNames=['Widths','Pruned','Rollup','RowTotals']
+export function rowOpCases(name) {
+  return countCases(name,(ok,lost,answers)=>{
+    const yes=answers.reduce((n,x)=>n+Number(x),0)
+    const [type,fields]={
+      Widths:['Sizes',{active:lost?2:1,widths:[ok,1,ok]}],
+      Pruned:['Clean',{missed:lost,rows:yes?[Array(yes).fill(true),[true]]:[[true]]}],
+      Rollup:['Statistics',{counts:[yes,2],missed:lost,positive:yes>0}],
+      RowTotals:['Tallies',{missed:lost,totals:[3*yes-ok,1,2]}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function rowOpInvalid() {
+  const ref=name=>({op:'name',name})
+  const lit=value=>({op:'lit',value})
+  const items=(...items)=>({op:'list',items})
+  return [
+    x=>x.args[0]=ref('votes'),
+    x=>x.args[0]=ref('absent'),
+    x=>x.args[0]=items(lit(true)),
+    x=>x.args[0]=ref('unknown'),
+    x=>x.args[0]=items(ref('r')),
+    x=>x.args[0].extra=true,
+    x=>x.args[1].params=['r'],
+    x=>x.args[1].params=['votes'],
+    x=>x.args[1].body=ref('r'),
+    x=>x.args[1].body=lit(0),
+    x=>x.args[1].body={op:'call',fn:'any',args:[ref('r'),{op:'lambda',params:['k'],body:ref('k')}]},
+    (_,fn)=>fn.params=['_'],
+    (_,fn)=>fn.body=ref('votes'),
+    (_,fn)=>fn.body=items(ref('r')),
+    (_,fn)=>fn.body=ref('r'),
+    (_,fn)=>fn.body=ref('v')
+  ].map(change=>{
+    const {pair}=rowOpCases('Pruned')
+    const fn=pair.parent.ends.rows[0].answer.value.fields.rows.args[0].args[1]
+    change(fn.body,fn)
+    return pair
+  })
+}

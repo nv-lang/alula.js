@@ -318,7 +318,7 @@ function summaryReads(schema,value,collections,t) {
   const reserved=new Set(['party','event','state','input',...t.parties.map(p=>p.counter),
     ...[...t.data,...(t.params??t.constants),...t.parties,...t.input.fields].map(d=>d.name)])
   const locals=new Map()
-  let inCallback=false
+  let callback=null
   keys(schema,'name fields')
   keys(value,'op type fields')
   check(value.op==='record'&&value.type===schema.name,'summary constructor')
@@ -436,14 +436,17 @@ function summaryReads(schema,value,collections,t) {
             :{type:item}
         }
         if(['first_where','fold','map','filter','count','any','all'].includes(x.fn)) {
-          // Pipelines are linear. A callback cannot iterate another collection.
-          check(!inCallback,'nested list callback')
           const fold=x.fn==='fold'
           const args=tuple(x.args,fold?3:2)
           const source=args[0],fn=args.at(-1)
+          // An inner traversal may only consume the current row directly.
+          const outer=callback
+          if(outer) check(outer.row&&source.op==='name'&&source.name===outer.row,'nested list source')
           const collection=visit(source)
           const item=collection.type.slice(2)
-          check(collection.type.startsWith('[]')&&scalar.includes(item),'scalar collection')
+          const overRows=rows(collection.type)
+          check(scalarList(collection.type)||(overRows&&['map','filter','count','any','all'].includes(x.fn)),
+            'callback collection')
           keys(fn,'op params body')
           check(fn.op==='lambda','list callback')
           const params=tuple(fn.params,fold?2:1)
@@ -458,7 +461,7 @@ function summaryReads(schema,value,collections,t) {
           if(name!=='_') locals.set(name,item==='int'
             ?interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
             :{type:item})
-          inCallback=true
+          callback={row:overRows&&name!=='_'?name:null}
           let result
           try {
             if(fold) {
@@ -487,11 +490,12 @@ function summaryReads(schema,value,collections,t) {
             result=visit(fn.body)
           } finally {
             if(fold) locals.delete(acc)
-            inCallback=false
+            callback=outer
             if(name!=='_') locals.delete(name)
           }
           if(x.fn==='map') {
-            check(scalar.includes(result.type),'scalar mapping')
+            const rowTransform=overRows&&fn.body.op==='call'&&['map','filter'].includes(fn.body.fn)
+            check(scalar.includes(result.type)||(rowTransform&&scalarList(result.type)),'mapping result')
             return {type:'[]'+result.type}
           }
           check(result.type==='bool','list predicate')
