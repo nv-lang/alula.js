@@ -1,0 +1,24 @@
+// Resolve public entry points from a real consumer, never the source checkout
+// or a package inherited from a parent directory.
+import assert from 'node:assert/strict'
+import {readFileSync, realpathSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import {join, sep} from 'node:path'
+import {pathToFileURL} from 'node:url'
+
+export async function installedSDK(directory) {
+  const root = realpathSync(directory)
+  const pkg = join(root, 'node_modules', 'alula')
+  const require = createRequire(join(root, 'package.json'))
+  const {name, version} = JSON.parse(readFileSync(join(pkg, 'package.json')))
+  assert.equal(name, 'alula')
+  async function entry(specifier) {
+    const file = realpathSync(require.resolve(specifier))
+    assert.ok(file.startsWith(pkg + sep), specifier + ' resolved outside installed SDK')
+    return import(pathToFileURL(file))
+  }
+  const {load, loadDecision, start} = await entry('alula')
+  const {loadSession} = await entry('alula/session')
+  const {assertContract} = await entry('alula/contract')
+  return {version, load, loadDecision, start, loadSession, assertContract}
+}
