@@ -1,4 +1,4 @@
-import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,optionalInvalid,presenceInvalid,layerInvalid,layerCases,layerNames,presenceCases,presenceNames,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
+import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,optionalInvalid,presenceInvalid,layerInvalid,coalesceInvalid,coalesceCases,coalesceNames,layerCases,layerNames,presenceCases,presenceNames,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -259,6 +259,16 @@ try {
         assert.equal(browser.checks.arithmeticRefused,18)
         browser.checks.conditionalRefused=await tab.evaluate(arithmeticRefusals,conditionalInvalid())
         assert.equal(browser.checks.conditionalRefused,16)
+        browser.checks.coalesceRefused=await tab.evaluate(arithmeticRefusals,coalesceInvalid())
+        assert.equal(browser.checks.coalesceRefused,16)
+        browser.checks.coalesce=[]
+        for(const name of coalesceNames) {
+          const suite=coalesceCases(name)
+          const runs=await tab.evaluate(nestedTrace,suite)
+          assert.deepEqual(runs,await nestedTrace(suite,loadNested))
+          checkNested(suite,runs)
+          browser.checks.coalesce.push({name,histories:runs.length,steps:runs.flat().length})
+        }
         browser.checks.layerRefused=await tab.evaluate(arithmeticRefusals,layerInvalid())
         assert.equal(browser.checks.layerRefused,16)
         browser.checks.layers=[]

@@ -877,3 +877,46 @@ export function layerInvalid() {
     return pair
   })
 }
+
+export const coalesceNames=['DefaultVote','FirstCode','Contact','Outer']
+export function coalesceCases(name) {
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const choice=ok?answers[0]:true
+    const [type,fields]={
+      DefaultVote:['SelectedVote',{first:choice,missed:lost}],
+      FirstCode:['OutcomeCode',{code:answers.includes(false)?0:-1,missing:lost}],
+      Contact:['Reach',{label:lost?missing[0]:ok?(choice?'pass':''):'empty',total:ok}],
+      Outer:['FallbackNote',{choice,missed:lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function coalesceInvalid() {
+  const lit=value=>({op:'lit',value})
+  const some=operand=>({op:'some',operand})
+  const op=(op,left,right)=>({op,left,right})
+  return [
+    x=>x.left=lit(0),
+    x=>x.left=lit(null),
+    x=>x.left={op:'name',name:'votes'},
+    x=>x.right=lit(false),
+    x=>x.right=lit('0'),
+    x=>x.right=lit(null),
+    x=>x.right=some(lit(1)),
+    x=>x.left=some(x.left),
+    x=>x.left=some(some(some(lit(1)))),
+    x=>x.right={op:'name',name:'unknown'},
+    x=>x.extra=true,
+    x=>delete x.right,
+    x=>{x.left=some(lit(0));x.right=op('/',lit(1),lit(0))},
+    x=>{x.left=some(lit(1));x.right=op('+',lit(Number.MAX_SAFE_INTEGER),lit(1))},
+    (x,f)=>f.code=op('/',lit(1),x),
+    (x,f)=>f.code=op('+',x,lit(1))
+  ].map(change=>{
+    const {pair}=coalesceCases('FirstCode')
+    const fields=pair.parent.ends.rows[0].answer.value.fields
+    change(fields.code,fields)
+    return pair
+  })
+}

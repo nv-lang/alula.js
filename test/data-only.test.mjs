@@ -325,3 +325,23 @@ test('decision inputs stay detached from the caller and from each other', () => 
   boxed.phase = 'Done'
   assert.deepEqual(decide(boxed), decision('Deny'))
 })
+
+test('Coalescing reads its left operand once and skips the fallback for present none',async()=>{
+  const {evaluate}=await import('../src/pause-eval.mjs')
+  const expr={op:'??',left:{op:'name',name:'left'},right:{op:'name',name:'right'}}
+  for(const item of [null,false,0,'']) {
+    const reads=[]
+    const ctx={
+      get left(){reads.push('left');return {$some:item}},
+      get right(){throw Error('unexpected fallback')}
+    }
+    assert.equal(evaluate(expr,ctx),item)
+    assert.deepEqual(reads,['left'])
+  }
+  const reads=[]
+  assert.equal(evaluate(expr,{
+    get left(){reads.push('left');return null},
+    get right(){reads.push('right');return 42}
+  }),42)
+  assert.deepEqual(reads,['left','right'])
+})

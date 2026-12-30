@@ -8,6 +8,10 @@ export function evaluate(x,ctx) {
     case 'lit':return x.value
     case 'some':return {$some:run(x.operand)}
     case 'let':return evaluate(x.body,{...ctx,[x.name]:run(x.value)})
+    case '??': {
+      const value=run(x.left)
+      return value===null?run(x.right):value.$some
+    }
     case 'if':return run(x.cond)?run(x.then):run(x.else)
     case 'name':return ctx[x.name]
     case 'variant':return {$variant:x.type,name:x.name}

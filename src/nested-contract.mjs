@@ -496,6 +496,23 @@ function summaryReads(schema,value,collections,t) {
         else check(x.fn==='concat'&&args.every(a=>a.type==='str'),'string concatenation')
         return {type:'str'}
       }
+      case 'some': {
+        keys(x,'op operand')
+        const {type}=visit(x.operand)
+        check(scalar.includes(type)||(type.startsWith('?')&&scalar.includes(type.slice(1))),
+          'optional constructor type')
+        return {type:'?'+type}
+      }
+      case '??': {
+        keys(x,'op left right')
+        const left=visit(x.left)
+        const right=visit(x.right)
+        check(left.type==='?'+right.type,'optional fallback type')
+        // The fallback bounds alone say nothing about a matched integer.
+        return right.type==='int'
+          ?interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
+          :{type:right.type}
+      }
       case 'if': {
         keys(x,'op cond then else')
         check(visit(x.cond).type==='bool','conditional guard')

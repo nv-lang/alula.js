@@ -363,3 +363,9 @@ Base b3412d95a00859e4fecca483a94cb9871cce52d2. Both queue reads stable.
 
 - [x] Distinguish none, present none and nested values in fields and mapped elements.
 - [x] Compare native programs, invalid constructors, replay, browsers and installed rollback.
+
+## Group summaries — lazy coalescing
+Base 0c63d68b5e96442a7d0735dc3cf8a59b8a07c080. Both queue reads stable.
+
+- [x] Check typed defaults, right association, single-layer unwrapping and short circuit.
+- [x] Compare native programs, invalid operands, replay, browsers and installed rollback.
