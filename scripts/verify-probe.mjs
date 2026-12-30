@@ -60,7 +60,7 @@ try {
   const sdk=await Promise.all(Object.values(paths).map(path => import(pathToFileURL(path).href)))
   const {load,loadDecision,start}=sdk[0],{loadSession}=sdk[1]
   const pkg=JSON.parse(readFileSync(join(dirname(paths.alula),'..','package.json'),'utf8'))
-  report.sdk={name:pkg.name,version:pkg.version,entries:Object.values(paths)}
+  report.sdk={name:pkg.name,version:pkg.version}
   const run=(args,cwd) => {
     const r=spawnSync(cli,args,{cwd,encoding:'utf8',timeout:120000,maxBuffer:16*1024*1024})
     need('cli_crash',!r.error,String(r.error))
@@ -88,7 +88,7 @@ try {
       name+' is '+tree.kind+' '+tree.alula_version)
     checked(sameTree(tree,JSON.parse(retained)),'tree_differs',name+' differs from '+ref)
     checked(generated.equals(retained),'bytes_differ',name+' differs in bytes from '+ref)
-    return {name,source:src,retained:ref,bytes:generated.length,sha256:sha256(generated),retainedSha256:sha256(retained),tree}
+    return {name,bytes:generated.length,sha256:sha256(generated),retained:ref,tree}
   }
   const ref='test/native-session/fixtures/'+format.replace('.','')+'/'
   const corpus=[
@@ -101,7 +101,7 @@ try {
     {name:'flags',src:'test/admission/fixtures-038/flags.alula.md',ref:'test/admission/fixtures-038/flags.json'}
   ].map(item => compile(item.name,item.src,item.ref))
   const byName=Object.fromEntries(corpus.map(item => [item.name,item]))
-  report.trees=corpus.map(({tree,...item}) => item)
+  report.trees=corpus.map(({tree,retained,...item}) => item)
 
   // Every loader rejects an unknown format and an unsupported construct.
   const loaders=[load,loadDecision,loadSession]
@@ -111,7 +111,6 @@ try {
   }
   const unknown=['0.33','0.39','0.38.0','1.0','38','x','',null]
   const profiles={task:'decision',mixed:'decision',mirror:'decision',choose:'decision',move:'session',note:'session'}
-  const relabelled={}
   for (const {name,tree} of corpus) {
     if (name==='flags') {
       for (const fn of loaders) checked(refuses(fn,tree),'flags_loaded',fn.name+' accepted flags')
@@ -120,14 +119,13 @@ try {
     const own=profiles[name]==='session' ? [loadSession] : [load,loadDecision]
     for (const fn of own) checked(fn(tree).describe?.().alula_version===format||fn===load,'describe_format',name+' '+fn.name)
     for (const label of unknown) {
-      relabelled[label]=true
       for (const fn of loaders) checked(refuses(fn,{...tree,alula_version:label}),'unknown_format_loaded',
         fn.name+' accepted '+name+' relabelled '+JSON.stringify(label))
     }
   }
   need(isDeepStrictEqual(start('Todo','Start'),{phase:{$variant:'Phase',name:'Todo'},input_event:{$variant:'InputEvent',name:'Start'}}),
     'start_shape',JSON.stringify(start('Todo','Start')))
-  report.refusals={unknownLabels:Object.keys(relabelled),flags:true}
+  report.refusals={unknownFormats:unknown.length,flags:true}
 
   // Native scenarios run on the generated trees, decisions beside the SDK.
   const native=join(work,'native')
@@ -147,7 +145,7 @@ try {
   checked(suite.status===0,'native_tests_failed',(suite.stderr+suite.stdout).trim().slice(-4000))
   checked(lines.at(-1)===expected+' of '+expected+' tests passed'&&lines.filter(l => l.startsWith('ok ')).length===expected,
     'native_count',lines.at(-1))
-  report.native={tests:expected,summary:lines.at(-1)}
+  report.native={tests:expected}
   const {pairs}=JSON.parse(read('test/data/kanban-matrix.json'))
   const ends={Todo:'Queue',InProgress:'Work',Done:'Finish',Deny:'Reject'}
   let decisions=0
