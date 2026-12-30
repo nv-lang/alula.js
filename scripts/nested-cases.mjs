@@ -708,3 +708,47 @@ export function foldInvalid() {
     return pair
   })
 }
+
+export const searchNames=['Earliest','Unclaimed','Marked','Locator']
+export function searchCases(name) {
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const held=answers.includes(false)
+    const [type,fields]={
+      Earliest:['FirstVote',{choice:ok?answers[0]:true,missed:lost,present:ok>0}],
+      Unclaimed:['Gap',{first:lost?missing[0]:'none',received:ok}],
+      Marked:['Indicator',{code:held?0:-1,missing:lost}],
+      Locator:['Selection',{approved:answers.includes(true),label:held?'':'missing',skipped:lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function searchInvalid() {
+  const ref=name=>({op:'name',name})
+  const lit=value=>({op:'lit',value})
+  const call=(fn,...args)=>({op:'call',fn,args})
+  const has=call('has',ref('hit'))
+  const requireHit=call('require',ref('hit'))
+  return [
+    x=>x.body=requireHit,
+    x=>x.body.else=requireHit,
+    x=>x.body.cond={op:'not',operand:has},
+    x=>x.body.cond={op:'or',left:has,right:lit(true)},
+    x=>x.body={op:'or',left:has,right:requireHit},
+    x=>x.body={op:'and',left:requireHit,right:has},
+    x=>x.body.then=call('require',x.value),
+    x=>x.body.then={op:'let',name:'hit',value:x.value,body:requireHit},
+    x=>x.body.cond=call('has',ref('votes')),
+    x=>x.body.then=call('require',lit(false)),
+    x=>x.body.then.args.push(lit(1)),
+    x=>x.body.cond.args=[],
+    x=>x.value.args[1].body=lit(0),
+    x=>x.value.args[1].params.push('second'),
+    x=>x.body.then=ref('hit'),
+    x=>x.body={op:'let',name:'seen',value:has,body:requireHit}
+  ].map(change=>{
+    const {pair}=searchCases('Earliest')
+    change(pair.parent.ends.rows[0].answer.value.fields.choice)
+    return pair
+  })
+}

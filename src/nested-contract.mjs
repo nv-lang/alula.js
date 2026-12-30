@@ -295,6 +295,8 @@ function guarded(guards,test,truth) {
   if(test.op==='not') return guarded(guards,test.operand,!truth)
   if((truth&&test.op==='and')||(!truth&&test.op==='or'))
     return guarded(guarded(guards,test.left,truth),test.right,truth)
+  if(truth&&test.op==='call'&&test.fn==='has')
+    return [...guards,{op:'present',key:canonical(test.args[0])}]
   const inverse={'==':'!=','!=':'==','>':'<=','<':'>=','>=':'<','<=':'>'}
   const reverse={'==':'==','!=':'!=','>':'<','<':'>','>=':'<=','<=':'>='}
   if(!Object.hasOwn(inverse,test.op)) return guards
@@ -371,7 +373,19 @@ function summaryReads(schema,value,collections,t) {
       }
       case 'call': {
         keys(x,'op fn args')
-        if(['fold','map','filter','count','any','all'].includes(x.fn)) {
+        if(x.fn==='has'||x.fn==='require') {
+          const [source]=tuple(x.args,1)
+          const {type}=visit(source)
+          const item=type.slice(1)
+          check(type.startsWith('?')&&scalar.includes(item),'optional scalar')
+          if(x.fn==='has') return {type:'bool'}
+          const key=canonical(source)
+          check(guards.some(g=>g.op==='present'&&g.key===key),'unguarded require')
+          return item==='int'
+            ?interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
+            :{type:item}
+        }
+        if(['first_where','fold','map','filter','count','any','all'].includes(x.fn)) {
           // Pipelines are linear. A callback cannot iterate another collection.
           check(!inCallback,'nested list callback')
           const fold=x.fn==='fold'
@@ -427,6 +441,7 @@ function summaryReads(schema,value,collections,t) {
             return {type:'[]'+result.type}
           }
           check(result.type==='bool','list predicate')
+          if(x.fn==='first_where') return {type:'?'+item}
           if(x.fn==='filter') return collection
           if(x.fn==='count') return interval(0n,0xffffffffn)
           return {type:'bool'}
@@ -489,7 +504,7 @@ function summaryReads(schema,value,collections,t) {
   }
   for(const f of schema.fields) {
     keys(f,'name type')
-    check(infer(value.fields[f.name]).type===f.type,'summary field type')
+    check(!f.type.startsWith('?')&&infer(value.fields[f.name]).type===f.type,'summary field type')
   }
   return collections.filter(c=>used.has(c)).map(c=>c.name)
 }

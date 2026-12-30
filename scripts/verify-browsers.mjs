@@ -1,4 +1,4 @@
-import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
+import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -259,6 +259,16 @@ try {
         assert.equal(browser.checks.arithmeticRefused,18)
         browser.checks.conditionalRefused=await tab.evaluate(arithmeticRefusals,conditionalInvalid())
         assert.equal(browser.checks.conditionalRefused,16)
+        browser.checks.searchRefused=await tab.evaluate(arithmeticRefusals,searchInvalid())
+        assert.equal(browser.checks.searchRefused,16)
+        browser.checks.searches=[]
+        for(const name of searchNames) {
+          const suite=searchCases(name)
+          const runs=await tab.evaluate(nestedTrace,suite)
+          assert.deepEqual(runs,await nestedTrace(suite,loadNested))
+          checkNested(suite,runs)
+          browser.checks.searches.push({name,histories:runs.length,steps:runs.flat().length})
+        }
         browser.checks.foldRefused=await tab.evaluate(arithmeticRefusals,foldInvalid())
         assert.equal(browser.checks.foldRefused,16)
         browser.checks.folds=[]

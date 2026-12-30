@@ -42,9 +42,13 @@ export function evaluate(x,ctx) {
           return arg.reduce((value,x)=>evaluate(fn.body,
             item==='_'?{...ctx,[acc]:value}:{...ctx,[acc]:value,[item]:x}),run(initial))
         }
-        case 'map':case 'filter':case 'count':case 'any':case 'all': {
+        case 'first_where':case 'map':case 'filter':case 'count':case 'any':case 'all': {
           const fn=x.args[1]
           const apply=item=>evaluate(fn.body,fn.params[0]==='_'?ctx:{...ctx,[fn.params[0]]:item})
+          if(x.fn==='first_where') {
+            const index=arg.findIndex(apply)
+            return index<0?null:{$some:arg[index]}
+          }
           if(x.fn==='map') return arg.map(apply)
           if(x.fn==='filter') return arg.filter(apply)
           if(x.fn==='any') return arg.some(apply)

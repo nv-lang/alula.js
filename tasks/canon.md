@@ -339,3 +339,9 @@ Base aa65c4e7979a8f134dbe644af147f908c4dcda0e. Both queue reads stable.
 
 - [x] Check integer accumulation across all iterations, boolean order and empty seeds.
 - [x] Compare four independent programs, refusals, recovery, browsers and installed rollback.
+
+## Group summaries — first match and presence
+Base 1c7f7877bcf3e1aa6f4fcf9ad1db41b92f2d3b32. Both queue reads stable.
+
+- [x] Check typed first_where, has and guarded require, including false, zero and empty text.
+- [x] Compare native programs, invalid guards, recovery, browsers and installed rollback.
