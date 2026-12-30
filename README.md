@@ -457,6 +457,10 @@ If a request was superseded before dispatch, a host can explicitly record
 the unused number after verifying the transition and the restored queue.
 A gap alone gives no authority to skip a send. If the receiver already
 committed it, reconcile the conflict before proceeding.
+For a reversible reservation, a receiver can record the release and its
+decision atomically. Retry that decision after a lost acknowledgment.
+Keep cancellation pending if the receipt and decision are both missing.
+An empty local sent list cannot prove that the receiver did nothing.
 
 At the deadline, `advance` only moves the logical clock. A matching reply
 already in the batch processed by `pump` wins. Pumping first with an empty

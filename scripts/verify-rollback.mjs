@@ -1,3 +1,4 @@
+import {reconcile} from './reconcile.mjs'
 import {receiptSkip} from './receipt-skip.mjs'
 import {receiptWindow} from './receipt-window.mjs'
 import {timerReceipts} from './timer-receipts.mjs'
@@ -123,6 +124,7 @@ async function verify(previousDir, candidateDir) {
   report.timerReceipts=await timerReceipts(candidateDir)
   report.receiptWindow=await receiptWindow(candidateDir)
   report.receiptSkip=await receiptSkip(candidateDir)
+  report.reconcile=await reconcile(candidateDir)
   const {loadNested} = await installedNested(candidateDir)
   const independent=independentCases()
   const catalog=await loadNested(independent.pair)

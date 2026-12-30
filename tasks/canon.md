@@ -519,3 +519,9 @@ Base f2c700819a68d0633f15aca010d96932b81fbf6f. Both queue reads stable.
 
 - [x] Replay supersession and cancellation before dispatch on two programs. Never infer a skip from a missing number.
 - [x] Race a send against retirement, test both commit orders, crash around retirement, stale replay and invalid evidence.
+
+## §3 — reconcile cancellation with a prior send
+Base 13c0282c600f937dbe696ad56bd6563136a1c588. Both queue reads stable.
+
+- [x] Resolve a cancellation against committed sends and skips. Refuse missing, conflicting and retired evidence without acknowledging the sender.
+- [x] Check repeated receiver crashes, competing compensators, rollback and lost acknowledgments. Distinguish CLI observations from host compensation.

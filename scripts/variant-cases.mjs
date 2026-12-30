@@ -198,5 +198,13 @@ export function timerEffects(alternate=false) {
   skips.push(send(),restart(),{...send(),expect:{sent:['agent-3','agent-4','agent-5','agent-6'],
     cancelled:['agent-7'],queue:[],open:[],outcome:'refusal:NoResult'}})
   cases.push({kind:'test',machine:tree.machine,name:'retire unsent',start_at:1000,steps:skips})
+  cases.push({kind:'test',machine:tree.machine,name:'reconcile cancellation',start_at:1000,steps:[
+    {do:'accept',event:{kind:'start'}},restart(),advance(delay),
+    {do:'accept',event:{kind:'timeout',name:'timeout',request:'agent-1'},
+      expect:{queue:['send agent-1','cancel agent-1']}},
+    {...restart(),expect:{queue:['cancel agent-1'],sent:[]}},
+    send(),restart(),feed(done(1,'late')),restart(),
+    {...send(),expect:{queue:[],sent:[],cancelled:['agent-1'],outcome:'refusal:NoResult'}}
+  ]})
   return {kind:'timerEffects',variants:true,tree,cases}
 }
