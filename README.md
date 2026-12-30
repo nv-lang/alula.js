@@ -443,6 +443,9 @@ dispatch progress and deduplicate effects across crashes and writers.
 For example, key a receiver receipt by stable instance ID, operation and
 request ID, check the payload on replay and commit the effect and receipt
 together. A local `sent` entry cannot prove remote delivery.
+With multiple writers, condition checkpoint writes on the revision read before
+sending. A stale sender can reach the receiver even if its later checkpoint
+write fails. Keep receiver deduplication active across that entire interval.
 
 At the deadline, `advance` only moves the logical clock. A matching reply
 already in the batch processed by `pump` wins. Pumping first with an empty

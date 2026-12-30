@@ -76,7 +76,7 @@ try {
         writeFileSync(file,JSON.stringify(scenario))
         assert.equal(native(['run',program,file]),'ok')
       }
-      assert.deepEqual([traces.length,traces.flat().length],[12,195])
+      assert.deepEqual([traces.length,traces.flat().length],[13,207])
       report.timerEffects.push({machine:suite.tree.machine,histories:traces.length,steps:traces.flat().length})
     }
   } finally { rmSync(scratch,{recursive:true,force:true}) }

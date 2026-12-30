@@ -495,3 +495,9 @@ Base 0e7ee897439b0e6cd47b79239f4f179225d3c0c2. Both queue reads stable.
 
 - [x] Compare both Variants programs with CLI at deadline −1/0/+1, duplicate replies, retry, cancellation and repeated restarts around dispatch.
 - [x] Exercise process loss around receiver commit, rollback, scoped deduplication and a broken receiver. Separate SDK and host guarantees in the gap matrix.
+
+## §3 — concurrent TimerEffects writers
+Base 22181fd02232626e41df8e1b91f3f4f5747f352f. Both queue reads stable.
+
+- [x] Race independent installed SDK consumers on the same saved revision. Reopen after repeated receiver and sender commits.
+- [x] Verify conflict isolation, stale replay, outgoing retry and duplicate inbox recovery. Prove the checks detect missing host safeguards.

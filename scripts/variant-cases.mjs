@@ -162,5 +162,15 @@ export function timerEffects(alternate=false) {
     add('retry queued',2,false,...retrySteps(),...replies(2))
     add('retry pump',2,delta>=0,...retrySteps(),pump(),restart(),feed(done(2,'first')),feed(done(2,'late')))
   }
+  // Exact SDK sequence of the SQLite writers. Process failures before a
+  // sender commit leave no additional steps in the recovered checkpoint.
+  cases.push({kind:'test',machine:tree.machine,name:'writer recovery',start_at:1000,steps:[
+    {do:'accept',event:{kind:'start'}},restart(),send(),{do:'accept',event:again},
+    {...restart(),expect:{sent:['agent-1'],queue:['send agent-2']}},
+    send(),deliver(done(2,'first')),deliver(done(2,'second')),
+    {...restart(),expect:{sent:['agent-1','agent-2'],queue:['in answer','in answer']}},
+    advance(delay),pump(),
+    {...restart(),expect:{outcome:'answer:first',queue:[],cancelled:[],journal:[]}}
+  ]})
   return {kind:'timerEffects',variants:true,tree,cases}
 }
