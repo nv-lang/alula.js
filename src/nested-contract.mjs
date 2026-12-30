@@ -331,6 +331,10 @@ function summaryReads(schema,value,collections,t) {
   const scalarList=type=>type.startsWith('[]')&&scalar.includes(type.slice(2))
   const rows=type=>type.startsWith('[]')&&scalarList(type.slice(2))
   const sequence=type=>scalarList(type)||rows(type)
+  const arrayLimit=0xffffffffn
+  const maxItems=collection=>collection.limit??arrayLimit
+  const intItem=collection=>collection.element??interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
+  const union=(a,b)=>interval(a.min<b.min?a.min:b.min,a.max>b.max?a.max:b.max)
   const comparableList=type=>sequence(type)||(type.startsWith('[]')&&optionalScalar(type.slice(2)))
   function emptyLiteral(x) {
     if(x.op!=='list') return false
@@ -412,10 +416,18 @@ function summaryReads(schema,value,collections,t) {
       case 'list': {
         keys(x,'op items')
         const items=list(x.items,'summary items',false)
-        const type=visit(items[0]).type
+        const first=visit(items[0])
+        const type=first.type
         check(scalar.includes(type)||scalarList(type)||optionalScalar(type),'list item type')
-        for(const item of items.slice(1)) check(visit(item).type===type,'mixed list')
-        return {type:'[]'+type}
+        let element=first
+        for(const item of items.slice(1)) {
+          const next=visit(item)
+          check(next.type===type,'mixed list')
+          if(type==='int') element=union(element,next)
+        }
+        const literal={type:'[]'+type,limit:BigInt(items.length)}
+        if(type==='int') literal.element=element
+        return literal
       }
       case 'let': {
         keys(x,'op name value body')
@@ -478,9 +490,7 @@ function summaryReads(schema,value,collections,t) {
             check(seed.type==='bool'||seed.type==='int','fold seed')
           }
           check(!reserved.has(name)&&!locals.has(name),'callback shadow')
-          if(name!=='_') locals.set(name,item==='int'
-            ?interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
-            :{type:item})
+          if(name!=='_') locals.set(name,item==='int'?intItem(collection):{type:item})
           callback={row:overRows&&name!=='_'?name:null}
           let result
           try {
@@ -500,8 +510,8 @@ function summaryReads(schema,value,collections,t) {
               check(delta.type==='int','fold delta')
               const lo=body.op==='+'?delta.min:-delta.max
               const hi=body.op==='+'?delta.max:-delta.min
-              // Only a directly validated row literal proves a tighter outer bound.
-              const limit=overRows&&source.op==='list'?BigInt(source.items.length):0xffffffffn
+              // Filters may remove every item. Preserve the upper bound for every prefix.
+              const limit=maxItems(collection)
               return interval(seed.min+(lo<0n?lo*limit:0n),
                 seed.max+(hi>0n?hi*limit:0n))
             }
@@ -518,7 +528,9 @@ function summaryReads(schema,value,collections,t) {
           if(x.fn==='map') {
             const rowTransform=overRows&&fn.body.op==='call'&&['map','filter'].includes(fn.body.fn)
             check(scalar.includes(result.type)||optionalScalar(result.type)||(rowTransform&&scalarList(result.type)),'mapping result')
-            return {type:'[]'+result.type}
+            const mapped={type:'[]'+result.type,limit:maxItems(collection)}
+            if(result.type==='int') mapped.element=result
+            return mapped
           }
           check(result.type==='bool','list predicate')
           if(x.fn==='first_where') return {type:'?'+item}
@@ -612,11 +624,17 @@ function summaryReads(schema,value,collections,t) {
           // Reject repeated doubling via locals and per-item expansion.
           const fixed=node=>node.op==='list'||(node.op==='name'&&collections.some(c=>c.name===node.name))
           check(!callback&&(fixed(x.left)||fixed(x.right)),'list addition source')
-          const right=emptyLiteral(x.right)?null:visit(x.right).type
-          const type=a?.type??right
-          if(a&&right) check(a.type===right,'list addition types')
-          else check(type&&comparableList(type),'empty list addition')
-          return {type}
+          const right=emptyLiteral(x.right)?null:visit(x.right)
+          if(!a||!right) {
+            const peer=a??right
+            check(peer&&comparableList(peer.type),'empty list addition')
+            return peer
+          }
+          check(a.type===right.type,'list addition types')
+          const limit=maxItems(a)+maxItems(right)
+          const joined={type:a.type,limit:limit>arrayLimit?arrayLimit:limit}
+          if(a.type==='[]int') joined.element=union(intItem(a),intItem(right))
+          return joined
         }
         const b=x.op==='and'||x.op==='or'
           ?infer(x.right,guarded(guards,x.left,x.op==='and')):visit(x.right)

@@ -465,3 +465,9 @@ Base 87bb74d46d61747de3d515e527f0854e404f8d82. Both queue reads stable.
 
 - [x] Join typed rows and lists of optional scalars, preserving row boundaries, order and tags.
 - [x] Test type and depth mismatches, empty operands, native programs, replay, browsers and rollback.
+
+## Group summaries — integer list bounds
+Base 20a8603ef7142acfa2dd7e69e3e51ca1cb2ec813. Both queue reads stable.
+
+- [x] Propagate integer ranges and size bounds through literals, map, filter and addition for safe folds.
+- [x] Check every prefix, unsafe arithmetic, native programs, replay, browsers and installed rollback.

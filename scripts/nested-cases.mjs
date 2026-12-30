@@ -1689,3 +1689,55 @@ export function typedJoinInvalid(){
     ])
   ]
 }
+
+export const intFoldNames=['SumVotes','DebitVotes','SumJoined','SumCounts']
+export function intFoldCases(name){
+  return countCases(name,(ok,lost,answers)=>{
+    const yes=answers.filter(Boolean).length
+    const [type,fields]={
+      SumVotes:['SumReport',{missed:lost,total:2+7*yes-3*ok}],
+      DebitVotes:['DebitSummary',{balance:20-5*yes,missed:lost}],
+      SumJoined:['JoinSummary',{missed:lost,total:3*yes-ok-1}],
+      SumCounts:['CountSummary',{total:5+2*(ok+lost)}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export const intFoldInvalid=()=>{
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  const max=Number.MAX_SAFE_INTEGER
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=intFoldCases(name)
+    const fold=pair.parent.ends.rows[0].answer.value.fields[key]
+    change(fold,fold.args[0])
+    return pair
+  })
+  return [
+    ...mutate('SumVotes','total',[
+      x=>x.args[1]=lit(max-4*0xffffffff+1),
+      x=>x.args[1]=lit(-max+3*0xffffffff-1),
+      (_,map)=>map.args[1].body.then=lit(3000000),
+      x=>x.args[2].body.right=ref('acc')
+    ]),
+    ...mutate('DebitVotes','balance',[
+      x=>x.args[1]=lit(-max+5*0xffffffff-1),
+      x=>x.args[1]=lit(max-2*0xffffffff+1),
+      (_,filter)=>filter.args[0].args[1].body.else=lit(-3000000),
+      (_,filter)=>filter.args[1].body=lit(1)
+    ]),
+    ...mutate('SumJoined','total',[
+      (_,join)=>join.right.items.push(lit(max)),
+      (_,join)=>join.right.items.push(lit(-max)),
+      (_,join)=>join.left.args[1].body.then=lit(max),
+      (_,join)=>join.right.items.push(lit(false))
+    ]),
+    ...mutate('SumCounts','total',[
+      (_,map)=>map.args[1].body.right=lit(max),
+      (_,map)=>map.args[0].items.push(lit(max)),
+      (_,map)=>map.args[1].body={op:'/',left:lit(1),right:ref('n')},
+      x=>x.args[1]=lit(max-6*0xffffffff+1)
+    ])
+  ]
+}
