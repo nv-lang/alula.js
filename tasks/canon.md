@@ -459,3 +459,9 @@ Base 12ff013db510258add757253d62e3d0889856921. Both queue reads stable.
 
 - [x] Check typed list addition, empty operands and downstream operations without implicit string conversion.
 - [x] Reject mismatched elements and unsafe expansion, verify native results, replay, browsers and rollback.
+
+## Group summaries — joining rows and optional items
+Base 87bb74d46d61747de3d515e527f0854e404f8d82. Both queue reads stable.
+
+- [x] Join typed rows and lists of optional scalars, preserving row boundaries, order and tags.
+- [x] Test type and depth mismatches, empty operands, native programs, replay, browsers and rollback.

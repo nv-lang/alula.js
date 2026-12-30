@@ -607,14 +607,15 @@ function summaryReads(schema,value,collections,t) {
       case '+': case '>=': case '>': case '<': case '<=': {
         keys(x,'op left right')
         const a=x.op==='+'&&emptyLiteral(x.left)?null:visit(x.left)
-        if(x.op==='+'&&(!a||scalarList(a.type))) {
+        if(x.op==='+'&&(!a||comparableList(a.type))) {
           // A literal or original collection adds a fixed number of elements.
           // Reject repeated doubling via locals and per-item expansion.
           const fixed=node=>node.op==='list'||(node.op==='name'&&collections.some(c=>c.name===node.name))
           check(!callback&&(fixed(x.left)||fixed(x.right)),'list addition source')
           const right=emptyLiteral(x.right)?null:visit(x.right).type
           const type=a?.type??right
-          check(type&&scalarList(type)&&(!right||type===right),'list addition types')
+          if(a&&right) check(a.type===right,'list addition types')
+          else check(type&&comparableList(type),'empty list addition')
           return {type}
         }
         const b=x.op==='and'||x.op==='or'

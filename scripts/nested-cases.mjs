@@ -1641,3 +1641,51 @@ export function listJoinInvalid(){
     return pair
   })
 }
+
+export const typedJoinNames=['JoinRows','JoinWidths','JoinSlots','JoinLookup']
+export function typedJoinCases(name){
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const some=value=>({$some:value})
+    const [type,fields]={
+      JoinRows:['RowBundle',{missed:lost,rows:[answers,[false,true],answers]}],
+      JoinWidths:['WidthBundle',{received:ok,widths:[lost,1]}],
+      JoinSlots:['SlotBundle',{missed:lost,slots:[ok?some(answers[0]):null,some(false)]}],
+      JoinLookup:['LookupBundle',{first:some(some(missing[0]??'')),received:ok}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function typedJoinInvalid(){
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  const some=operand=>({op:'some',operand})
+  const list=(...items)=>({op:'list',items})
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=typedJoinCases(name)
+    change(pair.parent.ends.rows[0].answer.value.fields[key])
+    return pair
+  })
+  return [
+    ...mutate('JoinRows','rows',[
+      x=>x.right=ref('votes'),
+      x=>x.right=list(ref('absent')),
+      x=>x.right=list(list(lit(1))),
+      x=>x.right=list(list(list(lit(true)))),
+      x=>x.right=list(some(lit(false))),
+      x=>x.right.items.push(lit(null)),
+      x=>x.right.extra=true,
+      x=>x.left={op:'+',left:list(),right:list()}
+    ]),
+    ...mutate('JoinSlots','slots',[
+      x=>x.right=list(lit(false)),
+      x=>x.right=list(some(lit(1))),
+      x=>x.right=list(some(some(lit(true)))),
+      x=>x.right=list(lit(null)),
+      x=>x.right=list(ref('votes')),
+      x=>x.right=list(some(ref('votes'))),
+      x=>x.right.items={},
+      x=>x.left={op:'+',left:list(),right:list()}
+    ])
+  ]
+}
