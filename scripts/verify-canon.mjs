@@ -1,4 +1,4 @@
-import {childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -90,6 +90,12 @@ try {
   const extraRuns=await nestedTrace(independent,loadNested)
   nativeNested(cli,independent,checkNested(independent,extraRuns))
   report.independent={histories:extraRuns.length,steps:extraRuns.flat().length}
+  report.records=await recordChecks(recordCases(),loadNested)
+  assert.deepEqual(report.records,{atomic:18,replay:18,valid:4})
+  for(const suite of recordCases()) {
+    const valid=checkNested(suite,await nestedTrace(suite,loadNested))
+    nativeNested(cli,suite,[...suite.malformed,...valid])
+  }
   report.children=[]
   for(const name of childNames) {
     const suite=childCases(name)

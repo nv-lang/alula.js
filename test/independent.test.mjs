@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},()=>{
@@ -218,5 +218,19 @@ test('Invalid deliveries fail atomically and replay cannot transplant a queued c
     assert.throws(()=>other.restore(saved),TypeError)
     saved.history[1].event.input=invalid[name][0]
     assert.throws(()=>f.restore(saved),TypeError)
+  }
+})
+
+test('Reject rounded integers and duplicate decoded record keys atomically and on replay',async()=>{
+  assert.deepEqual(await recordChecks(recordCases(),loadNested),{atomic:18,replay:18,valid:4})
+})
+
+test('Native malformed-event journal and valid record deliveries preserve numeric text',{skip:!cli},async()=>{
+  for(const suite of recordCases()) {
+    const valid=checkNested(suite,await nestedTrace(suite,loadNested))
+    nativeNested(cli,suite,[...suite.malformed,...valid])
+    const wrong=structuredClone(suite.malformed[0])
+    wrong.steps[2].expect.outcome='answer:0'
+    nativeNested(cli,suite,[wrong],/outcome:/)
   }
 })

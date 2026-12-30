@@ -179,6 +179,11 @@ example, Inspect returns a Finding with ready, points and detail. Permit
 reads its ready field. A delivery carries a string directly for str and
 JSON text for other types (canonical decimal for integers). Records use `$record` and `fields`. The loader
 checks the import and each field access before the first request.
+Record integer fields require integer tokens in the safe range. Fractional
+and exponent forms and duplicate decoded keys fail before enqueueing,
+including during replay. Numeric text inside a string remains text. In
+the 0.38 CLI the malformed examples reach pump, log event_malformed
+and consume the request. The SDK throws TypeError and leaves it open.
 
 Use accept for the initial commit before dispatch. A parent restart step
 requeues an open request with its original ID. Dispatch reuses the child

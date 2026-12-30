@@ -264,3 +264,8 @@ Base 1ad378ccf14305a6af511b15c8766ae9fdbb4351. Both queue reads stable.
   Validate parent imports, storage, projections and delivered values.
 - [x] Compare independent machines with the native CLI, including restart,
   rejection of incompatible trees, false results and package rollback.
+
+### Review correction for fcf7ad7
+- [x] Check raw integer tokens and duplicate decoded keys before JSON
+  conversion for Finding and CallOutput. Require atomic SDK rejection,
+  replay rejection, native malformed-event controls and browser coverage.

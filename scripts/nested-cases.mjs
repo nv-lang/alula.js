@@ -206,3 +206,71 @@ export function childCases(name) {
     {do:'pump',expect:{outcome:'answer:'+expected}},{do:'pump'})
   return {pair:{parent,child},cases}
 }
+
+// Invalid native deliveries are consumed at pump. The SDK rejects them
+// before enqueueing, including when rebuilding a checkpoint from history.
+export function recordCases() {
+  return ['Permit','Rating'].map(name=>{
+    const finding=name==='Permit'
+    const {pair,cases}=finding?childCases(name):resultCases(name)
+    const start=cases[0].steps[0]
+    const key=finding?'points':'score'
+    const alias=finding?'\\u0070oints':'\\u0073core'
+    const type=finding?'Finding':'CallOutput'
+    const label='1.0000000000000001 -1e-400 "points":0, "points":1 [42] \\ end'
+    const fields=finding?{detail:label,ready:false,points:0}:{answer:label,score:0}
+    const input=JSON.stringify({$record:type,fields})
+    const slot='"'+key+'":0'
+    const replace=value=>input.replace(slot,'"'+key+'":'+value)
+    const invalid=['1.0000000000000001','-1e-400','0.0','1e0','1.2e+1'].map(replace)
+    invalid.push(replace('1,'+slot),replace('1,"'+alias+'":0'),
+      input.replace('{"$record":','{"$record":"'+type+'","$record":'),
+      input.replace('"fields":','"fields":{},"fields":'))
+    const delivery=text=>({do:'deliver',event:{kind:'answer',request:'writer-1',input:text}})
+    const scenario=(text,i,expect)=>({kind:'test',name:name+' wire '+i,machine:name,start_at:1000,
+      steps:[start,delivery(text),{do:'pump',expect}]})
+    const malformed=invalid.map((text,i)=>scenario(text,i,{state:pair.parent.initial,open:[],outcome:'none',
+      journal:[{code:'event_malformed',params:{name:'answer'}}]}))
+    const valid=[input,replace('9007199254740991')].map((text,i)=>scenario(text,'valid '+i,{
+      outcome:'answer:'+(finding?'false':i?'9007199254740991':'0')}))
+    return {pair,cases:valid,malformed}
+  })
+}
+
+export async function recordChecks(suites,loader) {
+  const load=loader??(await import('alula/nested')).loadNested
+  const report={atomic:0,replay:0,valid:0}
+  function refuse(fn) {
+    try {fn()} catch(error) {
+      if(error instanceof TypeError) return
+      throw error
+    }
+    throw Error('malformed delivery accepted')
+  }
+  for(const suite of suites) {
+    const f=await load(suite.pair)
+    const run=f.create()
+    run.step(suite.cases[0].steps[0])
+    const before=JSON.stringify(run.checkpoint())
+    run.step(suite.cases[0].steps[1])
+    const queued=JSON.stringify(run.checkpoint())
+    for(const s of suite.malformed) {
+      const m=f.restore(JSON.parse(before))
+      refuse(()=>m.step(s.steps[1]))
+      if(JSON.stringify(m.checkpoint())!==before) throw Error('mutated on rejection')
+      report.atomic++
+      const point=JSON.parse(queued)
+      point.history[1]=s.steps[1]
+      refuse(()=>f.restore(point))
+      report.replay++
+    }
+    for(const s of suite.cases) {
+      const m=f.restore(JSON.parse(before))
+      m.step(s.steps[1])
+      const back=f.restore(JSON.parse(JSON.stringify(m.checkpoint())))
+      if(back.step({do:'pump'}).parent.outcome!==s.steps[2].expect.outcome) throw Error('valid record lost')
+      report.valid++
+    }
+  }
+  return report
+}

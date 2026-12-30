@@ -27,12 +27,52 @@ function observe(m) {
     outcome:!result?'none':result.kind==='failure'?'refusal:'+result.code:
       'answer:'+(string(result.input)?result.input:JSON.stringify(result.input))}
 }
+// JSON.parse alone loses duplicate names and rounds fractional tokens.
+// Scan the two object levels of a flat record before converting numbers.
+// JSON.parse below still checks the complete JSON grammar.
+function checkRecordTokens(input) {
+  const scopes=[]
+  const quoted=/"(?:[^"\\]|\\.)*"/y
+  const number=/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y
+  for(let i=0;i<input.length;) {
+    const c=input[i]
+    if(c==='"') {
+      quoted.lastIndex=i
+      const token=quoted.exec(input)
+      check(token,'record string')
+      i=quoted.lastIndex
+      while(i<input.length&&/\s/.test(input[i])) i++
+      if(input[i]===':') {
+        const scope=scopes.at(-1)
+        const key=JSON.parse(token[0])
+        check(scope&&!scope.has(key),'duplicate record key')
+        scope.add(key)
+      }
+    } else if(c==='-'||(c>='0'&&c<='9')) {
+      number.lastIndex=i
+      const token=number.exec(input)
+      check(token&&/^-?\d+$/.test(token[0]),'record integer')
+      i=number.lastIndex
+    } else {
+      if(c==='{') {
+        check(scopes.length<2,'record depth')
+        scopes.push(new Set())
+      } else if(c==='}') scopes.pop()
+      else check(c!=='[','record array')
+      i++
+    }
+  }
+}
+
 function delivered(input,child) {
   check(string(input),'result input')
   const type=child.ends.result
   if(type==='str') return input
   let value
-  try { value=JSON.parse(input) } catch { check(false,'result JSON') }
+  try {
+    if(child.types.records) checkRecordTokens(input)
+    value=JSON.parse(input)
+  } catch { check(false,'result JSON') }
   if(type==='int'||type==='bool') {
     check(type==='int'?Number.isSafeInteger(value)&&String(value)===input:typeof value==='boolean','scalar type')
     return value
