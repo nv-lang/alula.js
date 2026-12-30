@@ -106,6 +106,29 @@ The stable and additional compilers run separately against the same
 installed package. A preview CLI emitting 0.38 trees is checked as 0.38.
 The SDK continues to reject trees marked 0.39.
 
+### Diagnosing a compiler before accepting a new release
+
+A new tag blocks release until reviewed. To inspect an executable you trust
+without changing the reviewed tag list, run this from a clean SDK checkout.
+
+```sh
+npm run verify:compat -- /path/to/alula /path/to/new-report
+```
+
+This command uses Node 24, npm, Git and tar. It packs the checkout from
+its commit, installs the package offline and runs the supplied compiler
+locally. It does not download tools, require browsers or write `release.json`.
+Record the compiler source commit and build inputs alongside the executable
+digest. An executable's self-reported version cannot establish its origin.
+
+Read `compatibility.json` first. The check stops at the first failing stage.
+`assess.json` covers the seven compiled trees, `probe.json` checks behavior
+and refusals, and `diff.json` compares generated scenarios. A nonzero
+exit requires review even when the SDK can load a changed tree.
+Compare the exact emitted format, the loader and the path of a change
+before deciding which fixtures, contracts or interpreter code to update.
+Successful comparison is evidence for the tested corpus only.
+
 ### Reproducing a generated scenario
 
 The release check runs 2,400 generated Move and Note scenarios on eight
@@ -161,6 +184,27 @@ before and after commit. The host writes the completed checkpoint and
 an effect record in one transaction. This is a local test fixture. Delivery
 to an external system still needs a durable operation ID and deduplication
 by that system. The check does not simulate power failure.
+
+### Lost replies and damaged checkpoints
+
+`delivery.json` exercises a host with a SQLite outbox and a separate HTTP
+receiver on loopback. The sender saves the action and final checkpoint
+together. The receiver commits, then dies before replying. Another SDK
+installation retries the saved operation. The receiver must return the
+original answer and reject different content under that ID. Disabling
+deduplication must produce extra records in the receiver database.
+
+`restore.json` exercises recovery of Move and Note from a verified backup
+and a journal. The host needs independent evidence of the last committed
+revision. A valid older checkpoint alone cannot establish that the tail
+is complete. Recovery must preserve the damaged input, check the tree
+and reconstruct state without repeating external actions.
+
+These are release tests of example hosts. The SDK provides neither a
+delivery service nor durable storage. The checks cover local process
+failure and accidental corruption. A remote provider must enforce its own
+operation IDs. An attacker able to replace both the data and its reference
+digests is outside the recovery test.
 
 ## Inspect the application interface
 
