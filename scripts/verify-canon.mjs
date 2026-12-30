@@ -5,7 +5,8 @@ import {replay} from './verify-operations.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {readdirSync,readFileSync,realpathSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {mkdtempSync,writeFileSync,rmSync,readdirSync,readFileSync,realpathSync} from 'node:fs'
 import {join,relative,sep} from 'node:path'
 import {installedSDK,installedLocal,installedOperation,installedChat} from './installed-sdk.mjs'
 import pin from './canon-038.json' with {type:'json'}
@@ -83,6 +84,16 @@ try {
       const scenario=JSON.parse(read(file))
       const [trace]=await chatTrace({tree:trees.get(machine),cases:[scenario]},loadChat)
       checkChat(scenario,trace)
+      // Native run checks every supplied expectation. Include the fields
+      // absent from the upstream tests, notably the inbox before pump().
+      const temp=mkdtempSync(join(tmpdir(),'chat-reference-'))
+      try {
+        const path=join(temp,'trace.alula.test.json')
+        scenario.steps.forEach((s,i)=>{ s.expect=trace[i][0] })
+        writeFileSync(path,JSON.stringify(scenario))
+        assert.equal(native(['run',join(root,'examples/chat/chat.alula.json'),path]),'ok',file)
+        report.chatSteps=(report.chatSteps??0)+trace.length
+      } finally { rmSync(temp,{recursive:true,force:true}) }
       report.traces[file]='chat-restart'
     } else if(['Calc','Router'].includes(machine)) {
       replay(loadOperation,trees.get(machine),JSON.parse(read(file)))
@@ -117,6 +128,7 @@ try {
     } else report.traces[file]='unsupported'
   }
   report.counts=Object.fromEntries(Object.entries(Object.groupBy(Object.values(report.traces),v=>v)).map(([k,v])=>[k,v.length]))
+  assert.equal(report.chatSteps,126)
   assert.deepEqual(report.counts,{'decision-result':4,'different-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,unsupported:60})
   // Non-null answers must survive JSON, restart and native comparison even
   // when JavaScript would coerce them to false. Keep these out of the 113.

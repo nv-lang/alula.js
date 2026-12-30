@@ -7,7 +7,7 @@ import {readdirSync,readFileSync,realpathSync,statSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
 import {join} from 'node:path'
-import {fileURLToPath} from 'node:url'
+import {pathToFileURL,fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -229,6 +229,9 @@ try {
         const cases=readdirSync(join(root,'test/chat/tests')).sort().map(f=>read('test/chat/tests/'+f))
         assert.equal(cases.length,39)
         const traces=await tab.evaluate(chatTrace,{tree:read('test/chat/chat.alula.json'),cases})
+        const {loadChat}=await import(pathToFileURL(join(packageRoot,'src/chat.mjs')))
+        const expected=await chatTrace({tree:read('test/chat/chat.alula.json'),cases},loadChat)
+        assert.deepEqual(traces,expected,'browser and installed Node chat snapshots')
         assert.equal(traces.length,cases.length)
         cases.forEach((scenario,i)=>checkChat(scenario,traces[i]))
         browser.checks.chat=traces.length

@@ -245,16 +245,25 @@ function instance(plan, live) {
     return {state: live.state, data, outcome: live.outcome,
       journal: live.journal.map(({code, params}) => ({code, params: {...params}})),
       open: [...live.data.get('open_requests')], sent: [...live.sent], cancelled: [...live.cancelled],
-      queue: live.queue.map(effect => effect.op + ' ' + effect.id)}
+      queue: [...live.queue.map(effect => effect.op + ' ' + effect.id), ...live.inbox.map(event => 'in ' + event.name)]}
   }
   const begin = () => { live.journal = []; run.journal = live.journal }
   // The waiting events are handled in the order of arrival; the effects they
   // produce go out at once, as a host that moves the clock would.
   function pump() {
-    const batch = live.inbox
-    live.inbox = []
-    for (const event of batch) step(event)
-    return dispatch()
+    dispatch()
+    // Native engine.nv processes one scheduling quantum before checking silence.
+    for (const event of live.inbox.splice(0, 16)) {
+      step(event)
+      dispatch()
+    }
+    for (const request of live.requests.values()) {
+      if (!request.closed && request.deadline !== null && request.deadline <= live.now) {
+        step({kind:'timeout', name:'timeout', request:request.id})
+        dispatch()
+      }
+    }
+    return snapshot()
   }
   function dispatch() {
     const batch = live.queue
@@ -289,22 +298,16 @@ function instance(plan, live) {
     pump: () => { begin(); return pump() },
     advance(ms) {
       check(Number.isSafeInteger(ms) && ms >= 0, 'ms')
+      check(Number.isSafeInteger(live.now + ms), 'clock range')
       begin()
       live.now += ms
-      const due = [...live.requests.values()].filter(request => !request.closed && !request.fired &&
-        request.deadline !== null && request.deadline <= live.now).sort((a, b) => a.deadline - b.deadline || a.attempt - b.attempt)
-      for (const request of due) {
-        request.fired = true
-        live.inbox.push({kind: 'timeout', name: 'timeout', request: request.id})
-      }
       return snapshot()
     },
-    // feed = the event is taken, the effects go out, the due and the waiting events are handled.
+    // An immediate input leaves previously delivered events for pump().
     feed(raw) {
       const event = eventOf(plan, raw)
       begin()
-      live.inbox.push(event)
-      pump()
+      step(event)
       dispatch()
       return snapshot()
     },
