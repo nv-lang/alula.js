@@ -135,6 +135,9 @@ try {
     'native_names',lines.slice(0,-1).join(' '))
   report.native={tests:expected,files:names,summary:lines.at(-1)}
   const {pairs}=JSON.parse(read('test/data/kanban-matrix.json'))
+  const anchor=JSON.parse(read('test/data/nova-reference.json')).pairs
+  const matrix=Object.fromEntries(pairs.map(({phase,event,decision})=>[phase+' '+event,decision]))
+  checked(pairs.length===12 && isDeepStrictEqual(matrix,anchor),'matrix_mismatch','Check the twelve recorded Task decisions')
   const ends={Todo:'Queue',InProgress:'Work',Done:'Finish',Deny:'Reject'}
   let decisions=0
   for (const name of ['task','mixed','mirror']) {
