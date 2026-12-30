@@ -405,3 +405,9 @@ Base d485aa34791b6661b87e135b7bd20c7e1fe660ac. Both queue reads stable.
 
 - [x] Bound integer accumulation by outer literal size, keep row-local traversal and boolean seeds.
 - [x] Check empty reductions, unsafe prefixes, replay, four native programs, browsers and rollback.
+
+## Group summaries — comparing optional rows
+Base 8906ec44526bbf6b3d141b7353524ea63e876eec. Both queue reads stable.
+
+- [x] Compare tagged rows and absence, reject ambiguous, mixed and unguarded inputs.
+- [x] Check order, empty rows, four native programs, replay, browsers and installed rollback.

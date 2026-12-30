@@ -526,7 +526,7 @@ function summaryReads(schema,value,collections,t) {
       case 'some': {
         keys(x,'op operand')
         const {type}=visit(x.operand)
-        check(scalar.includes(type)||(type.startsWith('?')&&scalar.includes(type.slice(1))),
+        check(scalar.includes(type)||scalarList(type)||(type.startsWith('?')&&scalar.includes(type.slice(1))),
           'optional constructor type')
         return {type:'?'+type}
       }
@@ -577,7 +577,7 @@ function summaryReads(schema,value,collections,t) {
         const type=left??right
         if(left===null||right===null) check(type?.startsWith('?'),'typed absence')
         else check(left===right,'operand types')
-        check(sequence(type)||scalar.includes(type)||/^[?]{1,2}(bool|int|str)$/.test(type),'equality type')
+        check(sequence(type)||(type.startsWith('?')&&scalarList(type.slice(1)))||scalar.includes(type)||/^[?]{1,2}(bool|int|str)$/.test(type),'equality type')
         return {type:'bool'}
       }
       case 'and': case 'or':

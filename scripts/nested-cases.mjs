@@ -1197,3 +1197,52 @@ export function rowFoldInvalid(){
   })
   return [...numeric,...boolean]
 }
+
+export const rowCompareNames=['ExactRow','MissingRow','TwinRows','PresentRow']
+export function rowCompareCases(name){
+  return countCases(name,(ok,lost,answers)=>{
+    const [type,fields]={
+      ExactRow:['ExactReport',{equal:ok===2&&!answers[0]&&answers[1],missed:lost}],
+      MissingRow:['MissingReport',{received:ok,size:lost>1?lost:-1}],
+      TwinRows:['TwinReport',{different:answers.includes(true)!==(ok>1),missed:lost}],
+      PresentRow:['PresentReport',{empty:false,missed:lost,size:ok}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function rowCompareInvalid(){
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  const some=operand=>({op:'some',operand})
+  const list=(...items)=>({op:'list',items})
+  const comparisons=[
+    x=>x.right=ref('votes'),
+    x=>x.right=some(ref('absent')),
+    x=>x.right=some(lit(true)),
+    x=>x.right=some(list(lit(1))),
+    x=>x.right=some(list(lit(false),lit(1))),
+    x=>x.right=some(list()),
+    x=>x.right=some(x.right),
+    x=>x.right=some(list(ref('votes'))),
+    x=>x.right=some(lit(null)),
+    x=>x.right.extra=true,
+    x=>x.op='<',
+    x=>x.right=list()
+  ].map(change=>{
+    const {pair}=rowCompareCases('ExactRow')
+    change(pair.parent.ends.rows[0].answer.value.fields.equal)
+    return pair
+  })
+  const guards=[
+    x=>x.cond.op='!=',
+    x=>x.then=x.else,
+    x=>x.cond.left=some(ref('votes')),
+    x=>x.cond.right=some(ref('votes'))
+  ].map(change=>{
+    const {pair}=rowCompareCases('PresentRow')
+    change(pair.parent.ends.rows[0].answer.value.fields.size.body)
+    return pair
+  })
+  return [...comparisons,...guards]
+}
