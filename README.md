@@ -12,6 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
+| Gatekeeper signals `loadKeeper` | 0.38, revision 1 |
 | Agent retry and review `loadRetry` | 0.38, revision 1 |
 | Agent responses `loadVariants` | 0.38, one agent appeal, revision 1 |
 | Echo `loadEcho` | 0.38, typed signal loop, revision 1 |
@@ -137,6 +138,30 @@ npm run verify:package
 The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
+
+### Keeper signals
+
+```js
+import { loadKeeper } from 'alula/keeper'
+const gate = loadKeeper(keeperTree)
+const m = gate.create()
+m.feed({kind:'start'})
+m.feed({kind:'signal',name:'allow'})
+const saved = JSON.stringify(m.checkpoint())
+const next = gate.restore(JSON.parse(saved))
+next.feed({kind:'signal',name:'halt'})  // event_unknown, still one vote
+next.feed({kind:'signal',name:'allow'}).outcome // answer:2
+```
+
+This profile accepts a single gatekeeper with two bare signals, a positive
+integer increment, a threshold fork and an explicit refusal. It follows
+the tree's action order. Arithmetic must stay within safe integers.
+The initial appeal is active at creation. The CLI reports start as an
+unknown event here. Known signals after completion are ignored.
+Restore checks the exact tree and reachable data and clears the step journal.
+Store checkpoints in trusted storage. The host resolves the gatekeeper
+setting and authorizes each signal. Repeating an authorized signal can
+count twice. Deduplicate deliveries before calling feed.
 
 ### Retry and human review
 

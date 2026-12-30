@@ -72,3 +72,9 @@ export async function installedRetry(directory) {
   assert.equal(file,join(root,'node_modules/alula/src/retry.mjs'))
   return import(pathToFileURL(file))
 }
+export async function installedKeeper(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/keeper'))
+  assert.equal(file,join(root,'node_modules/alula/src/keeper.mjs'))
+  return import(pathToFileURL(file))
+}

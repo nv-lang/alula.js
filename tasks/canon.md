@@ -174,4 +174,14 @@ two stable queue reads. No temporary workers.
 - [x] Interpret Retry from the tree and compare all four official histories.
 - [x] Check human gate rerun, failure filtering, refusal, bounded retry
   exhaustion in a changed native program, and recovery after every step.
-- [ ] Verify installed package, rollback, browsers and the full release gate.
+- [x] Verify installed package, rollback, browsers and the full release gate.
+
+## Keeper 0.38
+
+Base a80feb3c6cf269d07e1c75fb693a064c8d93d590. Merge confirmed and
+two stable queue reads. No temporary workers.
+
+- [x] Interpret signal rows, ordered effects, threshold fork and guarded ends.
+- [x] Compare three native histories and a changed program, including
+  foreign signals before and after restart, terminal events and refusals.
+- [ ] Verify checkpoint rejection, installed packages, rollback and browsers.

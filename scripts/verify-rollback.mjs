@@ -1,7 +1,8 @@
+import {keeperCases} from './keeper-cases.mjs'
 import {echoTree} from './echo-cases.mjs'
 import {alternateVariants} from './variant-cases.mjs'
 import {boundedRetry} from './retry-cases.mjs'
-import {installedAdmission,installedEcho,installedVariants,installedRetry} from './installed-sdk.mjs'
+import {installedAdmission,installedEcho,installedVariants,installedKeeper,installedRetry} from './installed-sdk.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 // Both directories are isolated offline consumers prepared by verify-release.
 import assert from 'node:assert/strict'
@@ -107,6 +108,20 @@ async function verify(previousDir, candidateDir) {
   assert.deepEqual(back.pending().input,{task:'dispatch',attempts:2})
   assert.equal(back.feed(complete.event).outcome,'answer:yes')
   report.variants = {oldRefused:true,restored:true}
+  const {loadKeeper} = await installedKeeper(candidateDir)
+  const gate = keeperCases().tree
+  const keeper = loadKeeper(gate)
+  const vote = {kind:'signal',name:'allow'}
+  const liveGate = keeper.create()
+  liveGate.feed({kind:'start'})
+  liveGate.feed(vote)
+  const pointGate = JSON.stringify(liveGate.checkpoint())
+  assert.throws(()=>load(gate),TypeError)
+  assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(pointGate)),TypeError)
+  const restoredGate = keeper.restore(JSON.parse(pointGate))
+  assert.deepEqual(restoredGate.snapshot().journal,[])
+  assert.equal(restoredGate.feed(vote).outcome,'answer:2')
+  report.keeper = {oldRefused:true,restored:true}
   const {loadRetry} = await installedRetry(candidateDir)
   const limited = boundedRetry()
   const retry = loadRetry(limited.tree)

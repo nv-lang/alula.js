@@ -12,6 +12,7 @@
     "./echo": "./src/echo.mjs",
     "./variants": "./src/variants.mjs",
     "./retry": "./src/retry.mjs",
+    "./keeper": "./src/keeper.mjs",
     "./operation": "./src/operation.mjs",
     "./contract": "./src/contract.mjs"
   },

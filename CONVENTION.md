@@ -10,6 +10,7 @@ executables and the [verification commands](README.md#verification).
 | `start(phase, event)` | Constructs the typed Kanban input. It never reads a tree or checks its version. |
 | `load(tree)` | Checks the tree and its format for typed Kanban. Its result has no `describe()`. |
 | `loadDecision(tree)` | Checks a named enum decision and exposes `describe()` and `explain()`. |
+| `loadKeeper(tree)` | Checks a two-signal gate, threshold fork and two guarded outcomes in 0.38. The caller authorizes the sender. |
 | `loadRetry(tree)` | Checks one agent and human review, failure routing and an optional counter fork. Replays trusted checkpoints locally. |
 | `loadVariants(tree)` | Checks one 0.38 agent appeal, compiles response rows and replays bounded checkpoint history without external delivery. |
 | `loadEcho(tree)` | Compiles the 0.38 signal loop with ordered journal, add and assign actions. Restore clears step-local journal observations. |
