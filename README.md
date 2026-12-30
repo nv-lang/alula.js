@@ -446,6 +446,9 @@ together. A local `sent` entry cannot prove remote delivery.
 With multiple writers, condition checkpoint writes on the revision read before
 sending. A stale sender can reach the receiver even if its later checkpoint
 write fails. Keep receiver deduplication active across that entire interval.
+If the original reply expires while an old checkpoint can still be replayed,
+keep a retired key and reject further sends for that key. The host chooses
+the retention period independently of the machine deadline.
 
 At the deadline, `advance` only moves the logical clock. A matching reply
 already in the batch processed by `pump` wins. Pumping first with an empty

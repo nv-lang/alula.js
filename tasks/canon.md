@@ -501,3 +501,9 @@ Base 22181fd02232626e41df8e1b91f3f4f5747f352f. Both queue reads stable.
 
 - [x] Race independent installed SDK consumers on the same saved revision. Reopen after repeated receiver and sender commits.
 - [x] Verify conflict isolation, stale replay, outgoing retry and duplicate inbox recovery. Prove the checks detect missing host safeguards.
+
+## §3 — first receipt and retention
+Base 0959b47e225ed5e4c19fdc215c0080a1a130ba76. Both queue reads stable.
+
+- [x] Race different first payloads and recover both winner orders after a committed receiver crash.
+- [x] Check expiry −1/0/+1, delayed writers, independent instance keys and replay after pruning. Separate receiver policy from SDK time.

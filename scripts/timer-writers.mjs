@@ -10,11 +10,11 @@ import {timerEffects} from './variant-cases.mjs'
 const queues=[['send agent-1'],['send agent-2'],['in answer','in answer'],[]]
 
 // Release only after each process has independently loaded the saved point.
-async function writers(path,instance,revision,specs,action) {
+export async function writers(path,instance,revision,specs,action,worker='./timer-writer.mjs') {
   const handles=[]
   try {
-    for(const [app,mode] of specs) {
-      const child=fork(new URL('./timer-writer.mjs',import.meta.url),[app,path,instance,mode],
+    for(const [app,mode,...args] of specs) {
+      const child=fork(new URL(worker,import.meta.url),[app,path,instance,mode,...args],
         {execArgv:[],stdio:['ignore','ignore','pipe','ipc']})
       let error='',status,expired=false,notify
       const ready=new Promise(resolve=>{notify=resolve})

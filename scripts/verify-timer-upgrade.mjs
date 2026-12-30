@@ -30,5 +30,5 @@ for(const alternate of [false,true]) {
     }
   }
 }
-assert.deepEqual([histories,steps],[52,828])
+assert.deepEqual([histories,steps],[56,856])
 console.log(JSON.stringify({ok:true,histories,steps}))

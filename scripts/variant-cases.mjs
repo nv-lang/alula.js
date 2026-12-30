@@ -172,5 +172,11 @@ export function timerEffects(alternate=false) {
     advance(delay),pump(),
     {...restart(),expect:{outcome:'answer:first',queue:[],cancelled:[],journal:[]}}
   ]})
+  const task=alternate?'dispatch':'go'
+  cases.push({kind:'test',machine:tree.machine,name:'receipt replay',start_at:1000,steps:[
+    {do:'accept',event:{kind:'start'}},restart(),send(),restart(),
+    deliver(done(1,task)),restart(),
+    {...pump(),expect:{sent:['agent-1'],cancelled:[],queue:[],outcome:'answer:'+task}}
+  ]})
   return {kind:'timerEffects',variants:true,tree,cases}
 }
