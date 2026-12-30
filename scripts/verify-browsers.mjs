@@ -159,8 +159,12 @@ const runs={
       refuse(()=>mine.resume(saved[other+name]))
       refuse(()=>loadSession(trees[other+name]).resume(saved[version+name]))
     }
-    for (const mutate of [point=>{point.state='Missing'},point=>{point.data.pending=7},point=>{point.profile='alula/decision/1'}])
-      refuse(()=>loadSession(trees['038move']).resume(mutate(structuredClone(saved['038move']))))
+    // Each refusal must come from the changed record, so apply it before resuming.
+    for (const mutate of [point=>{point.state='Missing'},point=>{point.data.pending=7},point=>{point.profile='alula/decision/1'}]) {
+      const changed=structuredClone(saved['038move'])
+      mutate(changed)
+      refuse(()=>loadSession(trees['038move']).resume(changed))
+    }
     // Only the three exported names resolve and only src/ is reachable.
     await import('alula/src/machine.mjs').then(() => {throw Error('private name resolves')},() => {})
     if ((await fetch('/node_modules/alula/package.json')).status!==404) throw Error('package.json is served')
