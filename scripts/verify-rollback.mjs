@@ -1,4 +1,4 @@
-import {nestedCases} from './nested-cases.mjs'
+import {groupCases,nestedCases} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -114,6 +114,23 @@ async function verify(previousDir, candidateDir) {
   assert.equal(back.feed(complete.event).outcome,'answer:yes')
   report.variants = {oldRefused:true,restored:true}
   const {loadNested} = await installedNested(candidateDir)
+  report.groups=[]
+  for(const name of ['fan','batch']) {
+    const suite=groupCases(name)
+    const factory=await loadNested(suite.pair)
+    const m=factory.create()
+    const steps=suite.cases.at(-2).steps.map(({expect,also,...command})=>command)
+    for(const step of steps.slice(0,6)) m.step(step)
+    const saved=JSON.stringify(m.checkpoint())
+    assert.throws(()=>load(suite.pair.parent),TypeError)
+    assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(saved)),TypeError)
+    const back=factory.restore(JSON.parse(saved))
+    assert.deepEqual(back.snapshot().parent.queue,['send a-1','send b-1','in answer'])
+    for(const step of steps.slice(6)) back.step(step)
+    assert.equal(back.snapshot().parent.outcome,name==='fan'?'answer:["b","a","c"]':'answer:3')
+    assert.deepEqual(back.snapshot().parent.queue,[])
+    report.groups.push({name,oldRefused:true,restored:true})
+  }
   const {pair} = nestedCases()
   const nested = await loadNested(pair)
   const call = nested.create()

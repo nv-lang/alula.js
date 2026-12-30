@@ -39,7 +39,7 @@ export function nestedCases(changed=false,dir=root,extra=true) {
 export async function nestedTrace({pair,cases},loader) {
   const f=await (loader??(await import('alula/nested')).loadNested)(pair)
   return cases.map(s=>{
-    const run=f.create({startAt:s.start_at})
+    const run=f.create({startAt:s.start_at,...(s.params?{params:s.params}:{})})
     let resumed=f.restore(run.checkpoint())
     return s.steps.map(({expect,also,...command})=>{
       const view=run.step(command)
@@ -83,4 +83,48 @@ export function nativeNested(cli,suite,scenarios,wrong) {
     if(wrong) assert.match(output,wrong)
     else assert.equal(result.stdout.trim().split('\n').at(-1),scenarios.length+' of '+scenarios.length+' tests passed')
   } finally {rmSync(dir,{recursive:true,force:true})}
+}
+
+export function groupCases(name,changed=false,dir=root,extra=true) {
+  const read=f=>JSON.parse(readFileSync(join(dir,f)))
+  const pair={parent:read(name+'.alula.json'),child:read('callee.alula.json')}
+  const fan=name==='fan',prefix=fan?'nested-set-':'batch-'
+  const cases=readdirSync(join(dir,'tests')).filter(f=>f.startsWith(prefix)).sort().map(f=>read('tests/'+f))
+  if(changed) {
+    const p=pair.parent
+    p.parties[0].profile.left.value='review:'
+    p.states.find(s=>s.set).inputs[1].value.value=7
+    pair.child.params[0].default.value=120
+    if(fan) p.params[0].default.value=3
+    else p.constants[0].value.value=3
+    for(const s of cases) for(const step of s.steps) {
+      delete step.expect
+      delete step.also
+    }
+  }
+  if(extra) {
+    const start={kind:'start',request:'root-1',input:{[fan?'order':'names']:['a','b','c']}}
+    const answer=member=>({do:'feed',on:member+'-1',event:{kind:'answer',request:'agent-1',input:member}})
+    const restart=()=>({do:'restart'})
+    const pump=()=>({do:'pump'})
+    const ids=changed?['a-1','b-1','c-1']:['a-1','b-1']
+    const sends=ids.map(id=>'send '+id)
+    const inputs={data:{count:changed?7:1,profile:(changed?'review:':fan?'lens:':'job:')+'a'}}
+    const history=(label,steps)=>cases.push({kind:'test',name:name+' '+label,machine:pair.parent.machine,start_at:1000,steps})
+    history('mixed queues',[
+      {do:'accept',event:start,expect:{queue:sends}},restart(),
+      {do:'dispatch',also:{'a-1':inputs}},{do:'restart',on:'b-1'},answer('b'),
+      {do:'restart',expect:{queue:[...sends,'in answer']}},
+      {...pump(),expect:{queue:['in answer'],data:{answered:['b']}},also:{'a-1':{sent:['agent-1']}}},
+      pump(),answer('a'),answer('c'),{...pump(),expect:{outcome:fan?'answer:["b","a","c"]':'answer:3'}},
+      restart(),pump()
+    ])
+    history('child deadline',[
+      {do:'feed',event:start},{do:'advance',on:'b-1',ms:changed?120:5000},
+      {do:'restart',on:'b-1'},{do:'pump',on:'b-1',expect:{outcome:'refusal:Timeout'}},
+      restart(),pump(),pump(),answer('c'),answer('a'),
+      {...pump(),expect:{outcome:fan?'answer:["c","a"]':'answer:2',data:{lost:['b']}}}
+    ])
+  }
+  return {pair,cases}
 }

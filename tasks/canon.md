@@ -229,4 +229,21 @@ with two stable queue reads. No temporary workers.
 
 - [x] Execute one nested call with a typed result and separate queues.
 - [x] Verify parent and child recovery, modified program and controls.
+- [x] Verify installed package, rollback, browsers and the full release gate.
+
+## Groups and Batch 0.38
+
+Base 0b3f8dd9a9e833408b2f9dccfae28c74f0bc66f9. Nested closed with
+two stable queue reads. No temporary workers.
+
+- [x] Execute group calls, bounded dispatch, joins and Batch empty input.
+- [x] Compare native histories and changed programs, restart both queues.
 - [ ] Verify installed package, rollback, browsers and the full release gate.
+
+## Semantic validation and independent programs
+
+- [ ] Replace normalized structure SHA admission with semantic validation
+  of scope, types, bindings, reachable actions and parent/child contracts.
+- [ ] Compile independently authored programs with the pinned CLI, compare
+  full observations after restart and reject invalid programs. Keep exact
+  checkpoint identity separate from validation of executable semantics.

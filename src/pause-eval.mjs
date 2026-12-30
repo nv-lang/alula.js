@@ -14,6 +14,8 @@ export function evaluate(x,ctx) {
     }
     case 'record':return {$record:x.type,fields:Object.fromEntries(
       Object.entries(x.fields).map(([k,v])=>[k,run(v)]))}
+    case '+':return run(x.left)+run(x.right)
+    case '>=':return run(x.left)>=run(x.right)
     case 'not':return !run(x.operand)
     case 'and':return run(x.left)&&run(x.right)
     case '==':return canonical(run(x.left))===canonical(run(x.right))
@@ -21,6 +23,12 @@ export function evaluate(x,ctx) {
     case 'call': {
       const arg=run(x.args[0])
       switch(x.fn) {
+        case 'length':return arg.length
+        case 'dict': {
+          const [,key,value]=x.args
+          const at=(fn,item)=>evaluate(fn.body,{...ctx,[fn.params[0]]:item})
+          return Object.fromEntries(arg.map(item=>[at(key,item),at(value,item)]))
+        }
         case 'end':return ctx.ends.has(arg)
         case 'has':return arg!==null
         case 'require':return arg.$some

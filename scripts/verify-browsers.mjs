@@ -1,4 +1,4 @@
-import {nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
+import {groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -239,6 +239,14 @@ try {
         },{flags,access:read('test/local/access.alula.json')})
         const {loadVariants}=await import(pathToFileURL(join(packageRoot,'src/variants.mjs')))
         const {loadNested}=await import(pathToFileURL(join(packageRoot,'src/nested.mjs')))
+        browser.checks.groups=[]
+        for(const name of ['fan','batch']) for(const changed of [false,true]) {
+          const suite=groupCases(name,changed)
+          const runs=await tab.evaluate(nestedTrace,suite)
+          assert.deepEqual(runs,await nestedTrace(suite,loadNested))
+          checkNested(suite,runs)
+          browser.checks.groups.push({name,changed,histories:runs.length,steps:runs.flat().length})
+        }
         browser.checks.nested=[]
         for(const suite of [nestedCases(),nestedCases(true)]) {
           const runs=await tab.evaluate(nestedTrace,suite)

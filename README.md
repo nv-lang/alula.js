@@ -12,7 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
-| Single nested call `await loadNested` | 0.38, revision 1 |
+| Single and group calls `await loadNested` | 0.38, revision 1 |
 | Expanded Pause library `loadPausable` | 0.38, revision 1 |
 | Interruptible agent turn `loadGate` | 0.38, revision 1 |
 | Group of agents `loadLenses` | 0.38, revision 1 |
@@ -144,7 +144,7 @@ The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
 
-### Single nested call
+### Single and group calls
 
 ```js
 import { loadNested } from 'alula/nested'
@@ -156,7 +156,7 @@ const back = factory.restore(JSON.parse(JSON.stringify(call.checkpoint())))
 back.step({do:'pump'}).parent.outcome // answer:hi
 ```
 
-This opt-in profile runs the 0.38 caller/callee example pair in memory.
+This opt-in profile runs the 0.38 caller, fan or Batch examples with callee in memory.
 The async loader uses Web Crypto SHA-256 to check the fixed tree structure
 after validating the variable slots. Those include the task label, count,
 profile, child deadline, returned score and refusal codes. Both complete
@@ -169,8 +169,26 @@ responses. Advance the child clock with an advance step followed by pump.
 Plain restore replays up to 4096 commands in memory and preserves the
 last observations. Store the joint checkpoint in trusted storage. The
 host owns external delivery, authorization and durable deduplication.
-Fan-out, recursive calls and arbitrary library expansions are outside
-this profile.
+Recursive calls and arbitrary library expansions are outside this profile.
+
+For fan, use a unique list of ASCII member names beginning with a letter
+and containing only letters, digits, underscores or hyphens. Batch uses
+the same restriction. The parent starts at most the configured number of
+children. A completed child frees a slot when the parent consumes its
+response. The joint checkpoint covers queued sends and incoming replies.
+
+```js
+const group = await loadNested({parent:fanTree, child:calleeTree})
+const m = group.create({params:{'проект.предел':2}})
+m.step({do:'feed',event:{kind:'start',request:'root-2',input:{order:['a','b','c']}}})
+m.step({do:'feed',on:'b-1',event:{kind:'answer',request:'agent-1',input:'ok'}})
+m.step({do:'pump'}).parent.open // ['a-1','c-1']
+```
+
+Batch takes `input.names`, uses the tree's LIMIT constant, and returns
+the number of successful jobs. Fan returns names in response order.
+The 113 pinned examples exercise restricted profiles. Passing this corpus
+does not establish support for arbitrary 0.38 programs.
 
 ### Expanded Pause library
 

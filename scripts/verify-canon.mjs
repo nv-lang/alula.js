@@ -1,4 +1,4 @@
-import {nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -93,6 +93,20 @@ try {
   report.nestedSteps=runs.flat().length
   assert.equal(report.nestedSteps,78)
   report.pairs=[{parent:'caller',child:'callee',loader:'loadNested'}]
+  const coveredGroups=new Map()
+  for(const name of ['fan','batch']) {
+    const suite=groupCases(name,false,join(root,'examples'),false)
+    const groupRuns=await nestedTrace(suite,loadNested)
+    nativeNested(cli,suite,checkNested(suite,groupRuns))
+    report[name+'Steps']=groupRuns.flat().length
+    assert.equal(report[name+'Steps'],name==='fan'?41:15)
+    report.pairs.push({parent:suite.pair.parent.machine,child:'callee',loader:'loadNested'})
+    for(const test of suite.cases) {
+      assert.equal(test.machine,suite.pair.parent.machine)
+      coveredGroups.set(JSON.stringify(test),name+'-restart')
+    }
+  }
+  assert.equal(coveredGroups.size,12)
   const decision=loadDecision(trees.get('Admission'))
   const admission=loadAdmission(trees.get('Admission'))
   const typed=load(trees.get('Admission'))
@@ -130,6 +144,11 @@ try {
   for(const file of tests) {
     const {machine,steps}=JSON.parse(read(file))
     assert.ok(trees.has(machine),machine)
+    const group=coveredGroups.get(JSON.stringify(JSON.parse(read(file))))
+    if(group) {
+      report.traces[file]=group
+      continue
+    }
     if(machine==='caller'&&file.startsWith('examples/tests/nested-call-')) {
       report.traces[file]='nested-restart'
       continue
@@ -217,7 +236,7 @@ try {
   assert.equal(report.variantSteps,12)
   assert.equal(report.echoSteps,13)
   assert.equal(report.chatSteps,126)
-  assert.deepEqual(report.counts,{'decision-result':4,'admission-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,'echo-restart':4,'variants-restart':5,'retry-restart':4,'keeper-restart':3,'verdict-restart':3,'lenses-restart':3,'gate-restart':5,'pausable-restart':3,'nested-restart':18,unsupported:12})
+  assert.deepEqual(report.counts,{'decision-result':4,'admission-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,'echo-restart':4,'variants-restart':5,'retry-restart':4,'keeper-restart':3,'verdict-restart':3,'lenses-restart':3,'gate-restart':5,'pausable-restart':3,'nested-restart':18,'fan-restart':9,'batch-restart':3})
   // Non-null answers must survive JSON, restart and native comparison even
   // when JavaScript would coerce them to false. Keep these out of the 113.
   report.answerChecks=[]
