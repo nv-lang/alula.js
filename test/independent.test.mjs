@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -726,5 +726,44 @@ test('Replay refuses absent, unwrapped or double-wrapped falsy values',async()=>
     bad.view.parent.outcome='answer:'+JSON.stringify(changed)
     assert.throws(()=>factory.restore(bad),TypeError)
     assert.deepEqual(factory.restore(point).snapshot(),run.snapshot())
+  }
+})
+
+test('List and item presence in group results match CLI across restarts',{skip:!cli},async()=>{
+  for(const name of presenceNames) {
+    const suite=presenceCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,63)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    cases[0].steps.at(-1).expect.outcome='answer:{}'
+    nativeNested(cli,suite,[cases[0]],/outcome:/)
+  }
+})
+
+test('List position, item types and null boundaries are checked',async()=>{
+  assert.equal(await arithmeticRefusals(presenceInvalid(),loadNested),16)
+})
+
+test('Replay distinguishes absent lists, empty lists and missing elements',async()=>{
+  for(const [name,index,key,expected,badValues] of [
+    ['Available',1,'votesCopy',{$some:[]},[null,[],[null]]],
+    ['BlankLabels',1,'missing',null,[[],{$some:[]}]],
+    ['Segments',0,'flags',[{$some:false},null],[[null,{$some:false}],[false,null],{$some:[false,null]}]]
+  ]) {
+    const suite=presenceCases(name)
+    const factory=await loadNested(suite.pair)
+    const run=factory.create()
+    for(const {expect,also,...command} of suite.cases[index].steps) run.step(command)
+    const point=JSON.parse(JSON.stringify(run.checkpoint()))
+    const result=JSON.parse(point.view.parent.outcome.slice('answer:'.length))
+    assert.deepEqual(result.fields[key],expected)
+    for(const value of badValues) {
+      const bad=structuredClone(point)
+      result.fields[key]=value
+      bad.view.parent.outcome='answer:'+JSON.stringify(result)
+      assert.throws(()=>factory.restore(bad),TypeError)
+      assert.deepEqual(factory.restore(point).snapshot(),run.snapshot())
+    }
   }
 })

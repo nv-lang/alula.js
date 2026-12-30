@@ -784,13 +784,54 @@ export function optionalInvalid() {
     f=>f.missed=optionalCases('FirstChoice').pair.parent.ends.rows[0].answer.value.fields.choice,
     f=>delete f.spare,
     (_,t)=>t.type='??int',
-    (_,t)=>t.type='?[]str',
+    (_,t)=>t.type='?[]Reviewer',
     (_,t)=>t.type='?Missing',
     (_,t)=>t.type='?',
     (_,t)=>t.type='int'
   ].map(change=>{
     const {pair}=optionalCases('Defaults')
     change(pair.parent.ends.rows[0].answer.value.fields,pair.parent.types.records[1].fields[3])
+    return pair
+  })
+}
+
+export const presenceNames=['Available','Sparse','BlankLabels','Segments']
+export function presenceCases(name) {
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const some=value=>({$some:value})
+    const [type,fields]={
+      Available:['PanelData',{missing:some(missing),votesCopy:some(answers)}],
+      Sparse:['Partial',{missed:lost,scores:answers.map(v=>v?null:some(0))}],
+      BlankLabels:['TextData',{labels:answers.map(v=>some(v?'pass':'')),missing:lost?some(missing):null}],
+      Segments:['SegmentData',{flags:answers.map(v=>v?null:some(false)),missing:lost,scores:some(answers.map(Number))}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function presenceInvalid() {
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  return [
+    (f,t)=>t.type='?[]bool',
+    (f,t)=>t.type='[]int',
+    (f,t)=>t.type='[]??int',
+    (f,t)=>t.type='?[]?int',
+    (f,t)=>t.type='[]?Reviewer',
+    (f,t)=>t.type='[]?str',
+    (f,t)=>t.type='[]?int\n',
+    f=>f.scores=lit(null),
+    f=>f.scores=ref('votes'),
+    f=>f.scores.args[1].body.then=lit(false),
+    f=>f.scores.args[1].body.else=lit('0'),
+    f=>f.scores.args[1].body.then.extra=true,
+    f=>f.scores.args[1].body.cond=lit(0),
+    f=>f.scores.args[1].body.else=lit({$some:0}),
+    f=>f.scores.args[1].body.else=ref('absent'),
+    f=>f.scores.args[1].body.else={op:'/',left:lit(1),right:lit(0)}
+  ].map(change=>{
+    const {pair}=presenceCases('Sparse')
+    change(pair.parent.ends.rows[0].answer.value.fields,pair.parent.types.records[1].fields[1])
     return pair
   })
 }

@@ -1,4 +1,4 @@
-import {dashboardControl,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,optionalInvalid,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {dashboardControl,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,optionalInvalid,presenceInvalid,presenceCases,presenceNames,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -101,6 +101,15 @@ try {
   assert.equal(report.arithmeticRefused,18)
   report.conditionalRefused=await arithmeticRefusals(conditionalInvalid(),loadNested)
   assert.equal(report.conditionalRefused,16)
+  report.presenceRefused=await arithmeticRefusals(presenceInvalid(),loadNested)
+  assert.equal(report.presenceRefused,16)
+  report.presence=[]
+  for(const name of presenceNames) {
+    const suite=presenceCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    nativeNested(cli,suite,checkNested(suite,runs))
+    report.presence.push({name,histories:runs.length,steps:runs.flat().length})
+  }
   report.optionalRefused=await arithmeticRefusals(optionalInvalid(),loadNested)
   assert.equal(report.optionalRefused,16)
   report.optionals=[]

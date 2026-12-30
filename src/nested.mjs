@@ -19,6 +19,10 @@ function machine(tree,request,input) {
   return {state:tree.initial,data,seq:1,journal:[],sent:[],cancelled:[],inbox:[],result:null,
     outgoing:[],deadline:null}
 }
+function present(value) {
+  if(value===null||Object.hasOwn(value,'$some')) return value
+  return {$some:value}
+}
 function observe(m) {
   const result=m.result
   const queue=m.outgoing.map(id=>'send '+id)
@@ -168,14 +172,14 @@ function runtime(pair,startAt,limit,roots={parent:null}) {
     check(end,'end condition')
     const a=end.answer
     const result=a.kind==='answer'?evaluate(a.value,m.data):null
-    // The typed writer wraps bare scalar fields once. Searches already
+    // The typed writer wraps bare fields or elements once. Searches already
     // return a tagged value or null, including when the match is falsy.
     if(t===parent&&a.kind==='answer'&&a.value.op==='record') {
       const schema=t.types.records.find(r=>r.name===a.value.type)
       for(const field of schema.fields) {
-        if(!field.type.startsWith('?')) continue
         const value=result.fields[field.name]
-        if(value!==null&&typeof value!=='object') result.fields[field.name]={$some:value}
+        if(field.type.startsWith('?')) result.fields[field.name]=present(value)
+        if(field.type.startsWith('[]?')) result.fields[field.name]=value.map(present)
       }
     }
     m.result=a.kind==='answer'?{kind:'answer',input:result,request:m.data.call_request_id}:

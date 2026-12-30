@@ -351,3 +351,9 @@ Base 6f5486e1a3db3b1f5e8a9309111ac5a5244b51cd. Both queue reads stable.
 
 - [x] Verify native encoding for absent and present scalar fields, including false, empty text and zero.
 - [x] Check independent programs, schema errors, replay, browser parity and installed rollback.
+
+## Group summaries — list presence
+Base bcbd0c90086ed3748ac361a717cd9df0db63d391. Both queue reads stable.
+
+- [x] Distinguish an absent list, a present empty list and missing scalar elements.
+- [x] Compare four independent programs, schema errors, replay, browser parity and installed rollback.

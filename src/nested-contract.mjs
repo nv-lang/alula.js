@@ -322,6 +322,26 @@ function summaryReads(schema,value,collections,t) {
   exact(value.fields,names,'constructed fields')
   const used=new Set()
   const scalar=['str','bool','int']
+  // The declared field supplies context for none only at the output
+  // boundary. A nullable map item cannot leak into untyped arithmetic.
+  function output(x,guards,expected) {
+    if(x.op==='if') {
+      keys(x,'op cond then else')
+      check(infer(x.cond,guards).type==='bool','conditional guard')
+      output(x.then,guarded(guards,x.cond,true),expected)
+      output(x.else,guarded(guards,x.cond,false),expected)
+      return {type:expected}
+    }
+    const list=expected.startsWith('[]?')
+    if(!list&&x.op==='lit'&&x.value===null) {
+      keys(x,'op value')
+      return {type:expected}
+    }
+    const bare=list?'[]'+expected.slice(3):expected.slice(1)
+    const actual=inspect(x,guards,list?expected.slice(2):null).type
+    check(actual===bare||actual===expected,'optional field value')
+    return {type:expected}
+  }
   function infer(x,guards=[]) {
     const result=inspect(x,guards)
     if(result.type!=='int'||!guards.length) return result
@@ -344,7 +364,7 @@ function summaryReads(schema,value,collections,t) {
     }
     return interval(min,max)
   }
-  function inspect(x,guards) {
+  function inspect(x,guards,optionalItem=null) {
     const visit=node=>infer(node,guards)
     switch(x.op) {
       case 'let': {
@@ -430,6 +450,10 @@ function summaryReads(schema,value,collections,t) {
               return interval(seed.min+(lo<0n?lo*0xffffffffn:0n),
                 seed.max+(hi>0n?hi*0xffffffffn:0n))
             }
+            if(optionalItem&&x.fn==='map') {
+              output(fn.body,guards,optionalItem)
+              return {type:'[]'+optionalItem}
+            }
             result=visit(fn.body)
           } finally {
             if(fold) locals.delete(acc)
@@ -505,15 +529,9 @@ function summaryReads(schema,value,collections,t) {
   for(const f of schema.fields) {
     keys(f,'name type')
     const expr=value.fields[f.name]
-    if(f.type.startsWith('?')) {
-      const item=f.type.slice(1)
-      check(scalar.includes(item),'optional field type')
-      if(expr.op==='lit'&&expr.value===null) {
-        keys(expr,'op value')
-        continue
-      }
-      const actual=infer(expr).type
-      check(actual===item||actual===f.type,'optional field value')
+    if(f.type.startsWith('?')||f.type.startsWith('[]?')) {
+      check(/^(?:[?](?:\[\])?|\[\][?])(?:bool|int|str)$/.test(f.type),'optional field type')
+      output(expr,[],f.type)
     } else check(infer(expr).type===f.type,'summary field type')
   }
   return collections.filter(c=>used.has(c)).map(c=>c.name)
