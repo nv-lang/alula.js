@@ -1,3 +1,4 @@
+import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
 // Audit a supplied reference checkout without installing or fetching code.
@@ -77,12 +78,8 @@ try {
   const decision=loadDecision(trees.get('Admission'))
   const typed=load(trees.get('Admission'))
   const flags=loadLocal(trees.get('SplitAdmission'))
-  for(const file of tests) {
-    const {machine,steps}=JSON.parse(read(file))
-    assert.ok(trees.has(machine),machine)
-    if(machine==='ChatSession') {
-      const scenario=JSON.parse(read(file))
-      const [trace]=await chatTrace({tree:trees.get(machine),cases:[scenario]},loadChat)
+  async function compareNativeChat(scenario) {
+      const [trace]=await chatTrace({tree:trees.get('ChatSession'),cases:[scenario]},loadChat)
       checkChat(scenario,trace)
       // Native run checks every supplied expectation. Include the fields
       // absent from the upstream tests, notably the inbox before pump().
@@ -91,9 +88,20 @@ try {
         const path=join(temp,'trace.alula.test.json')
         scenario.steps.forEach((s,i)=>{ s.expect=trace[i][0] })
         writeFileSync(path,JSON.stringify(scenario))
-        assert.equal(native(['run',join(root,'examples/chat/chat.alula.json'),path]),'ok',file)
-        report.chatSteps=(report.chatSteps??0)+trace.length
+        assert.equal(native(['run',join(root,'examples/chat/chat.alula.json'),path]),'ok',scenario.name)
+        return trace.length
       } finally { rmSync(temp,{recursive:true,force:true}) }
+  }
+  const extra=extraCases()
+  assert.equal(extra.length,36)
+  report.chatExtra=extra.length
+  for(const scenario of extra) await compareNativeChat(scenario)
+  for(const file of tests) {
+    const {machine,steps}=JSON.parse(read(file))
+    assert.ok(trees.has(machine),machine)
+    if(machine==='ChatSession') {
+      const scenario=JSON.parse(read(file))
+      report.chatSteps=(report.chatSteps??0)+await compareNativeChat(scenario)
       report.traces[file]='chat-restart'
     } else if(['Calc','Router'].includes(machine)) {
       replay(loadOperation,trees.get(machine),JSON.parse(read(file)))

@@ -1,3 +1,4 @@
+import {extraCases} from './chat-extra.mjs'
 // Run the public SDK in Playwright chromium, firefox and webkit against the
 // exact installed package. Nothing is skipped: a missing browser or root fails.
 import {chatTrace,checkChat} from './chat-trace.mjs'
@@ -228,6 +229,8 @@ try {
         },{flags,access:read('test/local/access.alula.json')})
         const cases=readdirSync(join(root,'test/chat/tests')).sort().map(f=>read('test/chat/tests/'+f))
         assert.equal(cases.length,39)
+        cases.push(...extraCases())
+        assert.equal(cases.length,75)
         const traces=await tab.evaluate(chatTrace,{tree:read('test/chat/chat.alula.json'),cases})
         const {loadChat}=await import(pathToFileURL(join(packageRoot,'src/chat.mjs')))
         const expected=await chatTrace({tree:read('test/chat/chat.alula.json'),cases},loadChat)

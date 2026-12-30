@@ -84,7 +84,7 @@ export function restoreChat(plan, saved) {
   for (const event of list(live.inbox, 'checkpoint inbox')) check(eventOf(plan, event).kind !== 'signal', 'checkpoint inbox')
   return instance(plan, {
     now: live.now, state: record.state, data, outcome: live.outcome, journal: [],
-    attempts, requests, queue: effects.map(effect => ({...effect})), sent: [...live.sent], cancelled: [...live.cancelled],
+    attempts, requests, queue: effects.filter(e=>e.op!=='send'||!requests.get(e.id).closed).map(effect => ({...effect})), sent: [...live.sent], cancelled: [...live.cancelled],
     inbox: live.inbox.map(copy)
   })
 }
@@ -93,18 +93,20 @@ export function restoreChat(plan, saved) {
 function eventOf(plan, raw) {
   const event = copy(raw)
   check(event && typeof event === 'object', 'event')
-  const party = ['progress','answer','failure','timeout'].includes(event.kind)
-  const keys = ['kind']
-  if (event.kind === 'signal' || event.kind === 'progress') keys.push('name')
-  if (party) keys.push('request')
-  if (event.kind === 'failure') keys.push('code')
-  for (const key of ['input','name','code','source']) if (own(event, key) && !keys.includes(key)) keys.push(key)
-  exact(event, keys, 'event')
+  const party = ['progress','answer','failure','timeout','start'].includes(event.kind)
   check(event.kind === 'signal' || party, 'event kind')
-  if (own(event, 'name')) text(event.name, 'event name')
-  if (party) text(event.request, 'event request')
-  if (own(event, 'code')) text(event.code, 'failure code')
-  if (own(event, 'source')) text(event.source, 'event source')
+  const keys=['kind',...['input','name','source'].filter(k=>own(event,k))]
+  if (party && own(event,'request')) keys.push('request')
+  if (event.kind === 'failure' && own(event,'code')) keys.push('code')
+  exact(event, keys, 'event')
+  if (party && event.kind !== 'progress' && !own(event,'name')) event.name=event.kind
+  text(event.name,'event name')
+  if (own(event,'request')) check(typeof event.request==='string','event request')
+  if (own(event,'code')) check(typeof event.code==='string','failure code')
+  if (own(event,'source')) text(event.source,'event source')
+  if (event.input == null) delete event.input
+  else if (typeof event.input==='object') event.input=JSON.stringify(event.input)
+  else check(typeof event.input==='string','event input')
   return event
 }
 
@@ -124,7 +126,8 @@ function instance(plan, live) {
   function bound(fields, input, bind = null) {
     const values = new Map()
     // A word without data binds nothing.
-    if (!fields.size || input === undefined) return values
+    if (!fields.size) return values
+    if (input === undefined) input = ''
     const [only] = fields.keys()
     const record = fields.size === 1 ? {[only]: input} : input
     exact(record, [...fields.keys()], 'event input')
@@ -214,13 +217,14 @@ function instance(plan, live) {
     // A reply to an unknown or closed request is discarded and reopens nothing.
     if (!request || request.closed || request.home !== live.state) return
     const here = planOf(live.state)
+    if (event.kind === 'start') return unknown(event.name)
     if (event.kind === 'progress') {
       // Every part of the answer renews the idle term.
       request.deadline = arm(here, ctx())
       request.fired = false
       if (!plan.partyInfo.get(here.party.name).progress.has(event.name)) return unknown(event.name)
     } else close(request, event.kind === 'timeout')
-    const row = here.rows.find(item => item.kind === event.kind && item.kind !== 'progress' || item.kind === 'progress' && item.name === event.name)
+    const row = here.rows.find(item => item.kind === event.kind && (item.kind !== 'progress' || item.name === event.name))
     if (!row) return ignored(event.kind === 'progress' ? event.name : event.kind)
     const values = new Map()
     if (event.kind === 'progress') return apply(row, bound(row.fields, event.input, row.bind))
