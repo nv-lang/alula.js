@@ -471,3 +471,9 @@ Base 20a8603ef7142acfa2dd7e69e3e51ca1cb2ec813. Both queue reads stable.
 
 - [x] Propagate integer ranges and size bounds through literals, map, filter and addition for safe folds.
 - [x] Check every prefix, unsafe arithmetic, native programs, replay, browsers and installed rollback.
+
+## Group summaries — conditional list sizes
+Base 5fc19c5c65123644593e6db0db6a719a4f528b40. Both queue reads stable.
+
+- [x] Track lower and upper sizes through literal lists, map, filter, addition and conditional branches.
+- [x] Validate bounded count, division and fold with native programs, unsafe controls, replay, browsers and rollback.

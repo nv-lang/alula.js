@@ -1741,3 +1741,54 @@ export const intFoldInvalid=()=>{
     ])
   ]
 }
+
+export const listBoundNames=['BranchSum','WidthRatio','CountProduct','BranchRatio']
+export function listBoundCases(name){
+  return countCases(name,(ok,lost)=>{
+    const [type,fields]={
+      BranchSum:['BranchSumReport',{missed:lost,total:ok?3:-3}],
+      WidthRatio:['RatioReport',{missed:lost,ratio:Math.trunc(60/(ok+1))}],
+      CountProduct:['ProductReport',{missed:lost,product:ok?3*ok:0}],
+      BranchRatio:['ShareReport',{received:ok,share:lost?6:12}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export const listBoundInvalid=()=>{
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  const filter=source=>({op:'call',fn:'filter',args:[source,{op:'lambda',params:['k'],body:lit(false)}]})
+  const max=Number.MAX_SAFE_INTEGER
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=listBoundCases(name)
+    change(pair.parent.ends.rows[0].answer.value.fields[key])
+    return pair
+  })
+  return [
+    ...mutate('BranchSum','total',[
+      x=>x.body.args[1]=lit(max-5),
+      x=>x.body.args[1]=lit(-max+7),
+      x=>x.value.else.items.push(lit(max)),
+      x=>x.value.then.items.push(lit(-max))
+    ]),
+    ...mutate('WidthRatio','ratio',[
+      x=>x.right.args[0].args[0].right.items=[],
+      x=>x.right.args[0]=filter(x.right.args[0]),
+      x=>x.right.args[0].args[0]=filter(x.right.args[0].args[0]),
+      x=>x.right={op:'-',left:x.right,right:lit(1)}
+    ]),
+    ...mutate('CountProduct','product',[
+      x=>x.right=lit(Math.floor(max/3)+1),
+      x=>x.right=lit(-Math.floor(max/3)-1),
+      x=>{x.op='/';[x.left,x.right]=[x.right,x.left]},
+      x=>{x.left.args[0].items.push(ref('votes'));x.right=lit(Math.floor(max/3))}
+    ]),
+    ...mutate('BranchRatio','share',[
+      x=>x.value.then=ref('absent'),
+      x=>x.value.else=ref('absent'),
+      x=>x.value.else=filter(x.value.else),
+      x=>x.body.right.args[0]=filter(ref('names'))
+    ])
+  ]
+}
