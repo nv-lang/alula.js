@@ -6,10 +6,10 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {loadVariants} from 'alula/variants'
 import {chatTrace,checkChat} from '../scripts/chat-trace.mjs'
-import {variantCases,alternateVariants} from '../scripts/variant-cases.mjs'
+import {variantCases,alternateVariants,deadlineCases} from '../scripts/variant-cases.mjs'
 
 test('Variants interprets both programs with recovery after every step',async()=>{
-  for(const suite of [variantCases(),alternateVariants()]) {
+  for(const suite of [variantCases(),alternateVariants(),deadlineCases(),deadlineCases(true)]) {
     const traces=await chatTrace(suite,loadVariants)
     suite.cases.forEach((s,i)=>checkChat(s,traces[i]))
   }
@@ -66,7 +66,7 @@ test('Variants full traces replay on native CLI with negative controls',{skip:!c
     if(wrong) assert.match(result.stdout+result.stderr,wrong)
     else assert.equal(result.stdout.trim(),'ok')
   }
-  for(const suite of [variantCases(),alternateVariants()]) {
+  for(const suite of [variantCases(),alternateVariants(),deadlineCases(),deadlineCases(true)]) {
     writeFileSync(tree,JSON.stringify(suite.tree))
     const traces=await chatTrace(suite,loadVariants)
     suite.cases.forEach((scenario,i)=>{
@@ -74,6 +74,15 @@ test('Variants full traces replay on native CLI with negative controls',{skip:!c
       scenario.steps.forEach((step,j)=>step.expect=traces[i][j][0])
       compare(scenario)
     })
+    if(suite.cases.length===14) {
+      const early=structuredClone(suite.cases[0])
+      early.steps[3].expect.cancelled=["agent-1"]
+      compare(early,/cancelled/)
+      const due=structuredClone(suite.cases[4])
+      due.steps[3].expect.journal=[]
+      compare(due,/journal:/)
+      continue
+    }
     const wrong=suite.cases[0]
     if(suite.tree.machine==='Dispatch') {
       const bad=structuredClone(wrong)
@@ -83,4 +92,59 @@ test('Variants full traces replay on native CLI with negative controls',{skip:!c
     wrong.steps[1].expect.journal=[]
     compare(wrong,/journal:/)
   }
+})
+
+test('Variants deadline is inclusive and a delivered answer wins at pump after restart',()=>{
+  const factory=loadVariants(variantCases().tree)
+  const start=()=>{const r=factory.create({startAt:10});r.feed({kind:'start'});return r}
+  const run=start()
+  run.advance(4999)
+  assert.deepEqual(run.pump().open,['agent-1'])
+  run.advance(1)
+  const point=run.checkpoint()
+  assert.equal(point.profile,'alula/variants/2')
+  const bad=structuredClone(point)
+  bad.view.now++
+  assert.throws(()=>factory.restore(bad),TypeError)
+  const timed=factory.restore(point)
+  assert.deepEqual(timed.pump().cancelled,['agent-1'])
+  assert.deepEqual(factory.restore(timed.checkpoint()).pump().journal,[])
+  const answer={kind:'answer',name:'answer',request:'agent-1',input:{case:'Done',fields:{text:'winner'}}}
+  run.deliver(answer)
+  const saved=run.checkpoint()
+  for(const invalid of [()=>run.deliver(answer),()=>run.advance(-1),()=>run.advance(Number.MAX_SAFE_INTEGER),
+    ()=>run.feed({kind:'pump'}),()=>run.advance(1.5)]) {
+    assert.throws(invalid,TypeError)
+    assert.deepEqual(run.checkpoint(),saved)
+  }
+  assert.equal(factory.restore(saved).pump().outcome,'answer:winner')
+  assert.equal(timed.feed(answer).outcome,'refusal:NoResult')
+})
+
+test('Variants stale replies cannot exhaust history, event 4097 fails atomically',()=>{
+  const factory=loadVariants(variantCases().tree)
+  const run=factory.create()
+  const retry=n=>({kind:'answer',name:'answer',request:'agent-'+n,input:{case:'Retry',fields:{}}})
+  run.feed({kind:'start'})
+  run.feed(retry(1))
+  const before=run.checkpoint()
+  for(let i=0;i<4100;i++) run.feed(retry(1))
+  assert.deepEqual(run.checkpoint(),before)
+  assert.throws(()=>run.deliver(retry(1)),TypeError)
+  const legacy=structuredClone(before)
+  legacy.history.push(retry(1))
+  assert.deepEqual(factory.restore(legacy).checkpoint(),before)
+  for(let i=2;i<=4095;i++) run.feed(retry(i))
+  const saved=run.checkpoint()
+  assert.equal(saved.history.length,4096)
+  assert.equal(saved.view.data.tries,4095)
+  const back=factory.restore(JSON.parse(JSON.stringify(saved)))
+  for(const live of [run,back]) {
+    const observation=live.snapshot()
+    assert.throws(()=>live.feed(retry(4096)),/history limit/)
+    assert.deepEqual(live.snapshot(),observation)
+    assert.deepEqual(live.checkpoint(),saved)
+  }
+  saved.history.push(retry(4096))
+  assert.throws(()=>factory.restore(saved),/history limit/)
 })

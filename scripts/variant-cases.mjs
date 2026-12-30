@@ -49,3 +49,29 @@ export function alternateVariants() {
     scenario(tree.machine,'changed failure filter',failure,restart())
   ]}
 }
+
+// Both programs use their own declared deadline. An explicit pump is
+// the scheduling boundary, including after a checkpoint round trip.
+export function deadlineCases(alternate=false) {
+  const {tree}=alternate ? alternateVariants() : variantCases()
+  const delay=alternate ? 250 : 5000
+  const advance=ms=>({do:'advance',ms})
+  const pump=()=>({do:'pump'})
+  const done=()=>answer('agent-1',{case:alternate?'Complete':'Done',fields:{text:'winner'}})
+  const deliver=event=>({do:'deliver',event:event.event})
+  const retry=()=>answer('agent-1',{case:alternate?'Again':'Retry',fields:{}})
+  const cases=[]
+  const add=(name,...steps)=>cases.push(scenario(tree.machine,name,...steps))
+  for(const delta of [-1,0,1]) {
+    const ms=delay+delta
+    add('deadline '+delta,advance(ms),restart(),pump(),restart(),pump())
+    add('answer first '+delta,advance(ms),done(),pump(),restart())
+    add('pump first '+delta,advance(ms),pump(),done(),restart(),pump())
+    add('delivered '+delta,deliver(done()),advance(ms),restart(),pump(),restart(),pump())
+  }
+  add('fresh retry deadline',advance(delay),deliver(retry()),restart(),pump(),
+    advance(delay-1),restart(),pump(),advance(1),restart(),pump(),restart(),pump())
+  add('old response after retry',advance(delay-1),retry(),advance(1),done(),pump(),
+    advance(delay-1),restart(),pump(),restart())
+  return {variants:true,tree,cases}
+}

@@ -484,3 +484,12 @@ Release-check scale for the S profile, from `README.md`: 2,400 generated Move
 and Note scenarios on eight retained trees plus 160 invalid inputs, with the
 native interpreter checked after each step. These scenarios use strings,
 signals and assignments only; they add no coverage to the rows marked Absent.
+
+### Variants logical clock
+
+The Variants profile models one outstanding agent request and one queued
+response. The 28 generated deadline histories in `scripts/variant-cases.mjs`
+exercise 5000 and 250 ms deadlines, both arrival orders, retry, repeated
+pump and JSON restore. They do not increase the official example count.
+The 4096-entry history boundary is an SDK resource limit. This profile
+does not model concurrent requests, real-time scheduling or a general inbox.

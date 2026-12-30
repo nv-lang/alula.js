@@ -132,5 +132,16 @@ Continue / NextBatch with a clean merge receipt and two stable queue reads.
   failures, explicit timeout and terminal results from the supplied tree.
 - [x] Compare all five scenarios and a changed program to the native CLI.
   Test malformed answers, stale requests, damaged and foreign checkpoints.
-- [ ] Restore at every boundary, verify installed packages, rollback and
+- [x] Restore at every boundary, verify installed packages, rollback and
   three browser engines. Submit evidence before any merge.
+
+## Variants deadlines and bounded history
+
+Base e06558576f2f13ab915e1a3b78eeab2f8fb28903. Merge confirmed,
+Continue / NextBatch observed twice without changes to the journal.
+
+- [x] Compare logical time at deadline minus one, exactly due and plus one
+  with native 0.38, including retry, restart and response ordering.
+- [x] Preserve old checkpoints. Bound history at 4096 entries and reject
+  entry 4097 atomically. Stale replies must not exhaust the history.
+- [ ] Repeat installed package, rollback, browser and release checks.

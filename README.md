@@ -154,13 +154,33 @@ back.pending().id // agent-2
 This profile interprets one agent appeal with typed responses (empty or
 one string field), counted acceptance, explicit failure codes, retry rows,
 an explicit timeout event, journal entries and string answers or refusals.
-Only start and response events are modeled. Time stays at startAt, in ms.
-The host supplies timeouts, catalog validation and actual delivery.
+The host supplies catalog validation and actual delivery. Logical time
+starts at startAt in milliseconds. Use `advance(ms)` to move it without
+processing events. Use `pump()` to process a delivered answer or failure
+before checking whether the open request is due (now >= deadline).
+A retry arms its deadline from the current time. A valid immediate `feed`
+can therefore win even after the clock reaches the deadline, until pump
+processes the timeout. A completed timeout cancels the request once.
+
+```js
+back.advance(5000)
+back.deliver({kind:'answer', name:'answer', request:'agent-2',
+  input:{case:'Done', fields:{text:'ready'}}})
+factory.restore(back.checkpoint()).pump().outcome // 'answer:ready'
+```
+
+This profile holds one matching response via `deliver`. A second queued
+response or a stale delivery throws TypeError. A stale immediate response
+clears the journal of the last step without consuming history.
 An invalid answer closes its matching request without incrementing the
 counter. A stale response leaves the active request unchanged.
 
-Store checkpoints privately. They include up to 4096 input events including
-start. Restore replays that history locally and verifies the recorded view
+Store checkpoints privately. Untimed checkpoints retain alula/variants/1.
+Recorded clock and delivery operations use alula/variants/2, which requires
+the newer SDK. Keep a pre-upgrade checkpoint for rollback. The limit is
+4096 recorded operations including start, positive advances, accepted
+deliveries and effective pumps. Reserve space to finish the request.
+Once full, further operations throw without mutation. Restore replays that history locally and verifies the recorded view
 against it. The journal after restore is empty. Sent IDs are cumulative
 observations, never instructions to repeat delivery. The profile uses safe
 JS integers and rejects unsupported program structures and excess events.

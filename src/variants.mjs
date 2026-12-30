@@ -2,6 +2,7 @@ import {canonical, dataOnlyCopy, exact, index, list, requireShape as check, text
 import {FAIL_CASES, FAIL_VALUES} from './chat-engine.mjs'
 
 const profile = 'alula/variants/1'
+const clockProfile = 'alula/variants/2'
 const own = Object.hasOwn
 function one(items) {
   check(list(items,'single entry').length === 1,'single entry')
@@ -231,79 +232,122 @@ function select(plan,event) {
 function instance(plan,startAt,point) {
   check(Number.isSafeInteger(startAt) && startAt >= 0,'start time')
   const history = [], sent = [], cancelled = []
+  let now = startAt, inbox = null, timed = false
   let state = plan.start, data = {[plan.count]:0,[plan.result]:''}, pending = null, journal = []
   function snapshot() {
     return {state,data:{...data},outcome:plan.ends.get(state)?.(data) ?? 'none',
       journal:dataOnlyCopy(journal),open:pending ? [pending.id] : [],sent:[...sent],
-      cancelled:[...cancelled],queue:[]}
+      cancelled:[...cancelled],queue:inbox ? ['in '+inbox.name] : []}
   }
   function request(next) {
-    const deadline = startAt + plan.silence
+    const deadline = now + plan.silence
     check(Number.isSafeInteger(deadline),'deadline')
     return {id:plan.party+'-'+(sent.length+1),deadline,
       input:Object.fromEntries([...plan.inputs].map(([key,get])=>[key,get(next)]))}
   }
-  function apply(event) {
+  function validate(event) {
+    const kind = event?.kind
+    check(['answer','failure','timeout'].includes(kind),'event kind')
+    exact(event,['kind','name','request',...(kind === 'answer' ? ['input'] : kind === 'failure' ? ['code'] : [])],'event')
+    check(event.name === kind && (kind !== 'failure' || FAIL_CASES.has(event.code)),'event name or code')
+    text(event.request,'request')
+  }
+  function consume(event) {
+    const kind = event.kind
+    const [row,binding] = select(plan,event)
+    const ctx = {data:{...data},journal:[],binding}
+    if (row) {
+      const step = plan.increments.get(kind)
+      if (step) {
+        ctx.data[plan.count] += step
+        check(Number.isSafeInteger(ctx.data[plan.count]),'counter overflow')
+      }
+      for (const action of row.actions) action(ctx)
+    } else {
+      ctx.journal.push({code:'event_malformed',params:{name:event.name}})
+    }
+    const next = row?.to === '@same' ? request(ctx.data) : null
+    if (kind === 'timeout') cancelled.push(pending.id)
+    if (next) sent.push(next.id)
+    else if (row) state = row.to
+    pending = next
+    data = ctx.data
+    journal = ctx.journal
+  }
+  function apply(event,allowClock) {
     check(history.length < 4096,'history limit')
     if (!history.length) {
       exact(event,['kind'],'start')
       check(event.kind === 'start','start')
       pending = request(data)
       sent.push(pending.id)
-    } else {
-      const kind = event?.kind
-      check(['answer','failure','timeout'].includes(kind),'event kind')
-      exact(event,['kind','name','request',...(kind === 'answer' ? ['input'] : kind === 'failure' ? ['code'] : [])],'event')
-      check(event.name === kind && (kind !== 'failure' || FAIL_CASES.has(event.code)),'event name or code')
-      text(event.request,'request')
-      if (event.request !== pending?.id) {
+    } else if (allowClock && event?.kind === 'advance') {
+      exact(event,['kind','ms'],'advance')
+      check(Number.isSafeInteger(event.ms) && event.ms >= 0 &&
+        Number.isSafeInteger(now + event.ms),'clock range')
+      journal = []
+      if (!event.ms) return
+      now += event.ms
+      timed = true
+    } else if (allowClock && event?.kind === 'deliver') {
+      exact(event,['kind','event'],'delivery')
+      validate(event.event)
+      check(!inbox && event.event.request === pending?.id && event.event.kind !== 'timeout','delivery target')
+      inbox = event.event
+      journal = []
+      timed = true
+    } else if (allowClock && event?.kind === 'pump') {
+      exact(event,['kind'],'pump')
+      // One delivered reply has priority over silence. A retry arms a
+      // strictly positive deadline from now, never from the original start.
+      if (inbox && inbox.request === pending?.id) consume(inbox)
+      else if (pending && pending.deadline <= now)
+        consume({kind:'timeout',name:'timeout',request:pending.id})
+      else {
         journal = []
-      } else {
-        const [row,binding] = select(plan,event)
-        const ctx = {data:{...data},journal:[],binding}
-        if (row) {
-          const step = plan.increments.get(kind)
-          if (step) {
-            ctx.data[plan.count] += step
-            check(Number.isSafeInteger(ctx.data[plan.count]),'counter overflow')
-          }
-          for (const action of row.actions) action(ctx)
-        } else {
-          ctx.journal.push({code:'event_malformed',params:{name:event.name}})
-        }
-        const next = row?.to === '@same' ? request(ctx.data) : null
-        if (kind === 'timeout') cancelled.push(pending.id)
-        if (next) sent.push(next.id)
-        else if (row) state = row.to
-        pending = next
-        data = ctx.data
-        journal = ctx.journal
+        if (!inbox) return
       }
+      inbox = null
+      timed = true
+    } else {
+      validate(event)
+      if (event.request !== pending?.id) {
+        // Old snapshots can contain stale replies. Replay drops them,
+        // preventing a stream of duplicates from filling durable history.
+        journal = []
+        return
+      }
+      consume(event)
     }
     history.push(event)
   }
+  function step(event,clock) {
+    dataOnlyCopy({history:[event]})
+    apply(event,clock)
+    return snapshot()
+  }
   function durable() {
     const {journal:omitted,...view} = snapshot()
-    return {...view,pending:dataOnlyCopy(pending)}
+    return {...view,pending:dataOnlyCopy(pending),...(timed ? {now,inbox:dataOnlyCopy(inbox)} : {})}
   }
   // Rebuild private request state without sending anything. The saved view
   // catches inconsistent edits. Authenticity remains a host responsibility.
   if (point) {
-    for (const event of list(point.history,'history')) apply(event)
+    const events = list(point.history,'history')
+    check(events.length <= 4096,'history limit')
+    for (const event of events) apply(event,point.profile === clockProfile)
+    check(timed === (point.profile === clockProfile),'clock profile')
     journal = []
     check(canonical(point.view) === canonical(durable()),'checkpoint view')
   }
   return Object.freeze({
     snapshot,
     pending:()=>dataOnlyCopy(pending),
-    feed(value) {
-      const event = dataOnlyCopy(value)
-      // Reserve enough depth for embedding the event in a checkpoint.
-      dataOnlyCopy({history:[event]})
-      apply(event)
-      return snapshot()
-    },
-    checkpoint:()=>({profile,tree:plan.identity,startAt,history:dataOnlyCopy(history),view:durable()})
+    feed:value => step(dataOnlyCopy(value),false),
+    advance:ms => step({kind:'advance',ms},true),
+    deliver:value => step({kind:'deliver',event:dataOnlyCopy(value)},true),
+    pump:() => step({kind:'pump'},true),
+    checkpoint:()=>({profile:timed ? clockProfile : profile,tree:plan.identity,startAt,history:dataOnlyCopy(history),view:durable()})
   })
 }
 
@@ -318,7 +362,7 @@ export function loadVariants(tree) {
     restore(value) {
       const point = dataOnlyCopy(value)
       exact(point,['profile','tree','startAt','history','view'],'checkpoint')
-      check(point.profile === profile && point.tree === plan.identity,'checkpoint identity')
+      check([profile,clockProfile].includes(point.profile) && point.tree === plan.identity,'checkpoint identity')
       return instance(plan,point.startAt,point)
     }
   })
