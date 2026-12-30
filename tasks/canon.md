@@ -393,3 +393,9 @@ Base 053937f48b6f35e6e62d5a888a4602eec46c00af. Both queue reads stable.
 
 - [x] Check row-local traversal and reject unrelated inner sources and deeper callbacks.
 - [x] Verify native programs, malformed callbacks, replay, browsers and installed rollback.
+
+## Group summaries — first matching row
+Base 0693a8645b5b636d13e57108a7e2083b810520b9. Both queue reads stable.
+
+- [x] Distinguish missing and present empty rows, validate optional list defaults and guards.
+- [x] Cross-check four native machines, invalid expressions, replay, browsers and installed rollback.

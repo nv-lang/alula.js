@@ -1101,3 +1101,50 @@ export function rowOpInvalid() {
     return pair
   })
 }
+
+export const rowSearchNames=['ChosenRow','FirstWide','RowDefault','RowGuard']
+export function rowSearchCases(name){
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const [type,fields]={
+      ChosenRow:['SelectionRow',{first:{$some:answers},missed:lost}],
+      FirstWide:['WideData',{found:lost>1?{$some:missing}:null,received:ok}],
+      RowDefault:['BestRow',{missed:lost,selected:answers.includes(true)?answers:[false,false]}],
+      RowGuard:['RowInfo',{firstSize:ok>1?ok:-1,missed:lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function rowSearchInvalid(){
+  const ref=name=>({op:'name',name})
+  const lit=value=>({op:'lit',value})
+  const defaults=[
+    x=>x.right=lit(false),
+    x=>x.right=ref('absent'),
+    x=>x.right.items=[lit(1)],
+    x=>x.right.items.push(lit('false')),
+    x=>x.left.args[1].body=ref('r'),
+    x=>x.left.args[1].body.args[0]=ref('votes'),
+    x=>x.left.args[1].body.args[1].params=['r'],
+    x=>x.left.args[1].body.args[1].body=lit(1)
+  ].map(change=>{
+    const {pair}=rowSearchCases('RowDefault')
+    change(pair.parent.ends.rows[0].answer.value.fields.selected)
+    return pair
+  })
+  const guards=[
+    x=>x.body.cond=lit(true),
+    x=>x.body.cond.args=[ref('votes')],
+    x=>x.body.cond.args=[x.value],
+    x=>x.body.else=x.body.then,
+    x=>x.body.then.args=[ref('hit')],
+    x=>x.body.then.args[0].args=[ref('absent')],
+    x=>x.value.args[1].params=['votes'],
+    x=>x.value.args[1].body=lit(1)
+  ].map(change=>{
+    const {pair}=rowSearchCases('RowGuard')
+    change(pair.parent.ends.rows[0].answer.value.fields.firstSize)
+    return pair
+  })
+  return [...defaults,...guards]
+}

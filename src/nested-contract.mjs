@@ -427,7 +427,7 @@ function summaryReads(schema,value,collections,t) {
           const [source]=tuple(x.args,1)
           const {type}=visit(source)
           const item=type.slice(1)
-          check(type.startsWith('?')&&scalar.includes(item),'optional scalar')
+          check(type.startsWith('?')&&(scalar.includes(item)||scalarList(item)),'optional scalar or list')
           if(x.fn==='has') return {type:'bool'}
           const key=canonical(source)
           check(guards.some(g=>g.op==='present'&&g.key===key),'unguarded require')
@@ -445,7 +445,7 @@ function summaryReads(schema,value,collections,t) {
           const collection=visit(source)
           const item=collection.type.slice(2)
           const overRows=rows(collection.type)
-          check(scalarList(collection.type)||(overRows&&['map','filter','count','any','all'].includes(x.fn)),
+          check(scalarList(collection.type)||(overRows&&['first_where','map','filter','count','any','all'].includes(x.fn)),
             'callback collection')
           keys(fn,'op params body')
           check(fn.op==='lambda','list callback')
