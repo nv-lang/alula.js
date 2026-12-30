@@ -309,8 +309,9 @@ function guarded(guards,test,truth) {
 // not define the schema or the order of the compiler's data dependencies.
 function summaryReads(schema,value,collections,t) {
   const reserved=new Set(['party','event','state','input',...t.parties.map(p=>p.counter),
-    ...[...t.data,...t.constants,...t.parties,...t.input.fields].map(d=>d.name)])
+    ...[...t.data,...(t.params??t.constants),...t.parties,...t.input.fields].map(d=>d.name)])
   const locals=new Map()
+  let inCallback=false
   keys(schema,'name fields')
   keys(value,'op type fields')
   check(value.op==='record'&&value.type===schema.name,'summary constructor')
@@ -370,6 +371,35 @@ function summaryReads(schema,value,collections,t) {
       }
       case 'call': {
         keys(x,'op fn args')
+        if(['map','filter','count','any','all'].includes(x.fn)) {
+          // Pipelines are linear. A callback cannot iterate another collection.
+          check(!inCallback,'nested list callback')
+          const [source,fn]=tuple(x.args,2)
+          const collection=visit(source)
+          const item=collection.type.slice(2)
+          check(collection.type.startsWith('[]')&&scalar.includes(item),'scalar collection')
+          keys(fn,'op params body')
+          check(fn.op==='lambda','list callback')
+          const name=id(tuple(fn.params,1)[0])
+          check(!reserved.has(name)&&!locals.has(name),'callback shadow')
+          locals.set(name,item==='int'
+            ?interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
+            :{type:item})
+          inCallback=true
+          let result
+          try { result=visit(fn.body) } finally {
+            inCallback=false
+            locals.delete(name)
+          }
+          if(x.fn==='map') {
+            check(scalar.includes(result.type),'scalar mapping')
+            return {type:'[]'+result.type}
+          }
+          check(result.type==='bool','list predicate')
+          if(x.fn==='filter') return collection
+          if(x.fn==='count') return interval(0n,0xffffffffn)
+          return {type:'bool'}
+        }
         const extrema=x.fn==='min'||x.fn==='max'
         const args=tuple(x.args,extrema||x.fn==='concat'?2:1).map(visit)
         if(extrema) {

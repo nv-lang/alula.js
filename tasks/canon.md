@@ -327,3 +327,9 @@ Base 7c0e0b086e506fa23581383f0ad335db8d2f9da2. Both queue reads stable.
 
 - [x] Check integer min/max, strict operands, safe divisors and arithmetic bounds.
 - [x] Compare four independent formulas with native 0.38, replay, browsers and installed rollback.
+
+## Group summaries — scalar list operations
+Base e19d570c09cc205d89199a93385c00e7400c2e0a. Both queue reads stable.
+
+- [x] Validate typed callbacks, capture, order, empty lists and pipeline semantics.
+- [x] Compare native programs, negative controls, recovery, browsers and installed rollback.

@@ -371,7 +371,7 @@ export function schemaCases(name) {
 }
 
 export const logicNames=['Majority','Coverage','Threshold']
-function countCases(name,outcome) {
+function countCases(name,outcome,includeUnanimous=false) {
   const parent=JSON.parse(readFileSync(join(root,'../independent',name+'.alula.json')))
   const {pair,cases}=compositeCases('Survey')
   pair.parent=parent
@@ -380,8 +380,16 @@ function countCases(name,outcome) {
     scenario.name=name+' '+scenario.name
     for(const {expect} of scenario.steps) if(expect?.outcome) {
       const {answers,missing}=JSON.parse(expect.outcome.slice('answer:'.length)).fields
-      expect.outcome=outcome(answers.length,missing.length,answers)
+      expect.outcome=outcome(answers.length,missing.length,answers,missing)
     }
+  }
+  if(includeUnanimous) {
+    const steps=[{do:'feed',event:{kind:'start',request:'root-1',input:{panel:['a','b']}}}]
+    for(const id of ['b','a']) {
+      steps.push({do:'feed',on:id+'-1',event:{kind:'answer',input:'clear',request:'editor-1'}},{do:'pump'})
+    }
+    steps[4].expect={outcome:outcome(2,0,[true,true],[])}
+    cases.push({kind:'test',machine:name,name:name+' unanimous',start_at:1000,steps})
   }
   for(const [ok,lost] of [[1,1],[0,2],[1,2],[2,2],[2,0]]) {
     const panel=['a','b','c','d'].slice(0,ok+lost)
@@ -390,7 +398,7 @@ function countCases(name,outcome) {
       const event=i<ok?{kind:'answer',input:'hold'}:{kind:'failure',code:'ModelRefused'}
       steps.push({do:'feed',on:id+'-1',event:{...event,request:'editor-1'}},{do:'pump'})
     }
-    steps.at(-1).expect={outcome:outcome(ok,lost,Array(ok).fill(false))}
+    steps.at(-1).expect={outcome:outcome(ok,lost,Array(ok).fill(false),panel.slice(ok))}
     cases.push({kind:'test',machine:name,name:name+' counts '+ok+' '+lost,start_at:1000,steps})
   }
   return {pair,cases}
@@ -607,6 +615,54 @@ export function boundInvalid() {
   ].map(expr=>{
     const {pair}=boundCases('Share')
     pair.parent.ends.rows[0].answer.value.fields.denominator=expr
+    return pair
+  })
+}
+
+export const listNames=['Consensus','Tally','BallotLog','Weighted']
+export function listCases(name) {
+  return countCases(name,(ok,lost,answers,missing)=>{
+    let yes=0
+    const labels=[]
+    for(const answer of answers) {
+      if(answer) yes++
+      labels.push(answer?'pass':'hold')
+    }
+    const [type,fields]={
+      Consensus:['Quorum',{everyone:yes===ok,missing:lost,someone:yes>0}],
+      Tally:['Totals',{no:ok-yes,skipped:lost,yes}],
+      BallotLog:['Roll',{labels,missing}],
+      Weighted:['WeightsResult',{accepted:Array(yes).fill(lost+1),failures:lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function listInvalid() {
+  const ref=name=>({op:'name',name})
+  const lit=value=>({op:'lit',value})
+  const nested={op:'call',fn:'any',args:[ref('votes'),{op:'lambda',params:['k'],body:ref('k')}]}
+  return [
+    x=>x.args.pop(),
+    x=>x.args.push(lit(true)),
+    x=>x.args[0]=lit(true),
+    x=>x.args[1]=lit(true),
+    (_,fn)=>fn.params=[],
+    (_,fn)=>fn.params.push('k'),
+    (_,fn)=>fn.params=['__proto__'],
+    (_,fn)=>fn.params=['votes'],
+    (_,fn)=>fn.extra=true,
+    (_,fn)=>fn.body=ref('unknown'),
+    (_,fn)=>fn.body=lit(0),
+    (_,fn)=>fn.body=nested,
+    (_,fn)=>fn.body={op:'let',name:'v',value:lit(true),body:ref('v')},
+    (_,fn)=>fn.body={op:'if',cond:lit(true),then:ref('v'),else:lit('no')},
+    (x,fn)=>{x.args[0]=ref('absent');fn.body=ref('v')},
+    (_,fn,fields)=>fields.someone=ref('v')
+  ].map(change=>{
+    const {pair}=listCases('Consensus')
+    const fields=pair.parent.ends.rows[0].answer.value.fields
+    change(fields.everyone,fields.everyone.args[1],fields)
     return pair
   })
 }

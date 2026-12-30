@@ -1,4 +1,4 @@
-import {dashboardControl,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {dashboardControl,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -101,6 +101,15 @@ try {
   assert.equal(report.arithmeticRefused,18)
   report.conditionalRefused=await arithmeticRefusals(conditionalInvalid(),loadNested)
   assert.equal(report.conditionalRefused,16)
+  report.listRefused=await arithmeticRefusals(listInvalid(),loadNested)
+  assert.equal(report.listRefused,16)
+  report.lists=[]
+  for(const name of listNames) {
+    const suite=listCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    nativeNested(cli,suite,checkNested(suite,runs))
+    report.lists.push({name,histories:runs.length,steps:runs.flat().length})
+  }
   report.boundRefused=await arithmeticRefusals(boundInvalid(),loadNested)
   assert.equal(report.boundRefused,16)
   report.bounds=[]

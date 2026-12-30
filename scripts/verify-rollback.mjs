@@ -1,4 +1,4 @@
-import {boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,childCases,childNames,resultCases,independentCases,groupCases,nestedCases} from './nested-cases.mjs'
+import {listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,childCases,childNames,resultCases,independentCases,groupCases,nestedCases} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -127,6 +127,22 @@ async function verify(previousDir, candidateDir) {
   assert.equal(card.snapshot().parent.outcome,'answer:blue8')
   assert.deepEqual(card.snapshot().parent.queue,[])
   report.independent={oldRefused:true,restored:true}
+  report.lists=[]
+  for(const name of listNames) {
+    const suite=listCases(name)
+    const factory=await loadNested(suite.pair)
+    const run=factory.create()
+    const commands=suite.cases[0].steps.map(({expect,also,...command})=>command)
+    for(const step of commands.slice(0,3)) run.step(step)
+    const point=JSON.stringify(run.checkpoint())
+    assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(point)),TypeError)
+    const restored=factory.restore(JSON.parse(point))
+    assert.deepEqual(restored.snapshot().parent.queue,['send a-1','send b-1','in answer'])
+    for(const step of commands.slice(3)) restored.step(step)
+    const outcome=restored.snapshot().parent.outcome
+    assert.equal(outcome,suite.cases[0].steps.find(s=>s.expect?.outcome).expect.outcome)
+    report.lists.push({name,outcome,restored:true})
+  }
   report.bounds=[]
   for(const name of boundNames) {
     const suite=boundCases(name)
