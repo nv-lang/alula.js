@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {makeCodec} from '../src/chat-data.mjs'
+const {makeCodec}=await import(new URL('./chat-data.mjs',import.meta.resolve('alula/chat')))
 
 // The `types` of the 0.38 chat example (ChatSession): one record beside the built-in FailCode.
 const chatTypes = {records: [{name: 'agent_chunk', fields: [{name: 'content', type: 'str'}]}]}

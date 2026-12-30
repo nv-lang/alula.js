@@ -11,6 +11,7 @@ Supported machine/2 versions by entry point
 | Named decisions `loadDecision` | 0.34, 0.35, 0.36, 0.37, 0.38 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
+| ChatSession `loadChat` | 0.38 |
 | Stateful local tables `loadLocal` | 0.38 |
 
 These are restricted profiles. Unsupported constructs fail at load time.
@@ -29,6 +30,30 @@ import the relative modules `./index.mjs`, `./session.mjs`, `./local.mjs`, `./op
 
 See the [SDK convention](CONVENTION.md) for format changes and rollback.
 For component lifecycle and writes, see [NovaUI integration](#novaui-integration).
+
+## ChatSession
+
+Use the compiled tree in `test/chat/chat.alula.json`. The host supplies
+events and elapsed time. The SDK models dispatch in memory.
+
+```js
+import {loadChat} from 'alula/chat'
+
+const factory = loadChat(tree)
+const chat = factory.create({startAt: 1000})
+chat.accept({kind: 'signal', name: 'user_message', input: 'Hello'})
+const saved = JSON.stringify(chat.checkpoint())
+const resumed = factory.restore(JSON.parse(saved))
+resumed.dispatch()
+console.log(resumed.snapshot().sent) // ['agent-1']
+```
+
+`accept` leaves effects queued. `dispatch` processes the queue. Use
+`deliver` to queue a reply, `advance` to move the clock in milliseconds
+and `pump` to process waiting events. `feed` combines these steps for
+immediate handling of a single event. Restore only trusted snapshots
+of the same tree. A send receipt describes the simulated host. A real
+service needs its own durable delivery and deduplication mechanism.
 
 ## Automatic operations
 

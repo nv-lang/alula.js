@@ -56,7 +56,7 @@ browser reports. On the 0.38 reference corpus the native CLI runs 113 tests.
 JS compares four Admission decisions and one SplitAdmission state trace.
 Missing capacity gives a JS exception and a native refusal with a journal
 entry. O compares eight Calc and Router traces including all expected fields.
-The other 99 cases are recorded as unsupported. These counts apply
+The chat profile checks 39 ChatSession traces against the pinned suite, including a parallel run restored through JSON between every step. The other 60 cases are recorded as unsupported. These counts apply
 to the example corpus only. The 71 generated tests independently exercise
 63 flag histories and eight combinations of typed Access inputs.
 
