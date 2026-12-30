@@ -106,6 +106,32 @@ The stable and additional compilers run separately against the same
 installed package. A preview CLI emitting 0.38 trees is checked as 0.38.
 The SDK continues to reject trees marked 0.39.
 
+### Reproducing a generated scenario
+
+The release check runs 2,400 generated Move and Note scenarios on eight
+retained trees and 160 invalid inputs. A small independent model supplies
+the expected rows and snapshots. JS also runs without restarts as a control.
+The native interpreter checks state, data and outcome after each step.
+The report requires one result per file and the exact batch summary.
+
+`diff.json` and, when requested, `candidate-diff.json` record the seed
+and a digest of the scenario files. Use the same checkout and install the
+reported archive into a separate consumer. To replay case 18, run
+
+```sh
+node scripts/verify-diff.mjs /path/to/consumer "$ALULA_CLI_038" 1592598566 18
+```
+
+Case IDs 1–2400 cover valid inputs, 2401–2560 cover refusals. A failed
+batch can identify a case or just a range if the process stopped early.
+Omit the last argument to reproduce every case for a seed.
+
+`endurance.json` counts 2,016,000 measured Move transitions after warmup.
+It includes GC samples, an intentional retention control and process
+termination before and after a simulated host write. The journal models a
+single writer with persistent operation IDs. This does not test concurrent
+writers, a remote service or loss of power.
+
 ## Inspect the application interface
 
 Call `describe()` on the result of `loadDecision(tree)` or on a

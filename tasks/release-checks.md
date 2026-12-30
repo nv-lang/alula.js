@@ -58,3 +58,15 @@ digest, CLI identity, exact inputs, measurements and reproduction commands.
   do not duplicate host writes.
 - Prove each check fails on an injected fault. Keep runtime code, CLI pins,
   package exports and the supported format matrix unchanged.
+
+### Acceptance evidence
+
+Run the release command from the README with the accepted archive from
+`d1b9ec91` and an additional compiler when reviewing a preview. Require the
+same generated case digest for both runs. Check `upstream.tags` against
+`upstream.json` and keep the original snapshot for offline replay.
+Verify new, moved and deleted tags plus incomplete and duplicate native
+results on disposable copies. The measured heap fails if the last three
+samples' median exceeds the first three by more than the larger of 4 MiB
+and 5% of the starting median, or if the fitted slope exceeds 16 KiB per
+100,800 transitions. Exclude three warmup series and the leak control.
