@@ -521,10 +521,14 @@ function summaryReads(schema,value,collections,t) {
               check(delta.type==='int','fold delta')
               const lo=body.op==='+'?delta.min:-delta.max
               const hi=body.op==='+'?delta.max:-delta.min
-              // Filters may remove every item. Preserve the upper bound for every prefix.
+              // A prefix can be empty even when the final list cannot.
+              // Check all prefix extremes before narrowing the final result.
               const limit=maxItems(collection)
-              return interval(seed.min+(lo<0n?lo*limit:0n),
+              interval(seed.min+(lo<0n?lo*limit:0n),
                 seed.max+(hi>0n?hi*limit:0n))
+              const minimum=minItems(collection)
+              return interval(seed.min+lo*(lo<0n?limit:minimum),
+                seed.max+hi*(hi>0n?limit:minimum))
             }
             if(optionalItem&&x.fn==='map') {
               output(fn.body,guards,optionalItem)

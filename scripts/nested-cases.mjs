@@ -1843,3 +1843,48 @@ export const rowBoundInvalid=()=>{
     ])
   ]
 }
+
+export const foldResultNames=['SumShare','DebitShare','RowShares','BranchShares']
+export function foldResultCases(name){
+  return countCases(name,(ok,lost)=>{
+    const [type,fields]={
+      SumShare:['ShareReport',{missed:lost,share:Math.trunc(60/(ok+3))}],
+      DebitShare:['DebitReport',{received:ok,share:Math.trunc(-60/(lost+3))}],
+      RowShares:['PartsReport',{missed:lost,shares:[Math.trunc(60/(ok+1)),12]}],
+      BranchShares:['WeightReport',{missed:lost,share:ok?12:15}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+export function foldResultInvalid(){
+  const lit=value=>({op:'lit',value})
+  const filter=source=>({op:'call',fn:'filter',args:[source,{op:'lambda',params:['k'],body:lit(false)}]})
+  const max=Number.MAX_SAFE_INTEGER
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=foldResultCases(name)
+    change(pair.parent.ends.rows[0].answer.value.fields[key])
+    return pair
+  })
+  const unsafeSum=sign=>[
+    x=>x.right.args[0]=filter(x.right.args[0]),
+    x=>x.right.args[1]=lit(-sign*3),
+    x=>x.right.args[1]=lit(sign*max),
+    x=>x.right.args[0].items[1]=lit(-2)
+  ]
+  return [
+    ...mutate('SumShare','share',unsafeSum(1)),
+    ...mutate('DebitShare','share',unsafeSum(-1)),
+    ...mutate('RowShares','shares',[
+      x=>x.args[0].items[0]=filter(x.args[0].items[0]),
+      x=>x.args[0].items[1]=filter(x.args[0].items[1]),
+      x=>x.args[0].items[1].items[0]=lit(max),
+      x=>x.args[1].body.right.args[1]=lit(-1)
+    ]),
+    ...mutate('BranchShares','share',[
+      x=>x.value.then=filter(x.value.then),
+      x=>x.value.else=filter(x.value.else),
+      x=>x.value.else.items[0]=lit(-max),
+      x=>x.body.right.args[1]=lit(-4)
+    ])
+  ]
+}

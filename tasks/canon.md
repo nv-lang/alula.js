@@ -483,3 +483,9 @@ Base de09d3fd6246409ed93740ad05036b466387b9f8. Both queue reads stable.
 
 - [x] Track inner sizes and integer ranges across row literals, branches, joins and nested callbacks.
 - [x] Check empty inner filters, division, overflow, replay, native programs, browsers and installed rollback.
+
+## Group summaries — final integer fold bounds
+Base 61ee8b387690b2dcacb673116006def5d82d68ea. Both queue reads stable.
+
+- [x] Distinguish the final interval from prefix safety for addition and subtraction with signed contributions.
+- [x] Test empty filters, zero crossing, overflow, branches, rows, CLI parity, replay, browsers and installed rollback.
