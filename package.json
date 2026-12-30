@@ -9,8 +9,7 @@
     "./local": "./src/local.mjs",
     "./chat": "./src/chat.mjs",
     "./operation": "./src/operation.mjs",
-    "./contract": "./src/contract.mjs",
-    "./chat": "./src/chat.mjs"
+    "./contract": "./src/contract.mjs"
   },
   "scripts": {
     "test": "node --test",

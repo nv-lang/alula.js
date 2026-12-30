@@ -5,7 +5,7 @@ import {loadChat} from 'alula/chat'
 
 // The canonical chat example of 0.38: the tree and its 39 scenarios, byte for byte.
 const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
-const folder = './chat038/'
+const folder = './chat/'
 const scenarios = readdirSync(new URL(folder + 'tests', import.meta.url)).sort().map(file => ({file, ...read(folder + 'tests/' + file)}))
 const json = value => JSON.parse(JSON.stringify(value))
 const restart = (factory, run) => factory.restore(json(run.checkpoint()))
