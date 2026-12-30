@@ -1,4 +1,4 @@
-import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
+import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -259,6 +259,16 @@ try {
         assert.equal(browser.checks.arithmeticRefused,18)
         browser.checks.conditionalRefused=await tab.evaluate(arithmeticRefusals,conditionalInvalid())
         assert.equal(browser.checks.conditionalRefused,16)
+        browser.checks.foldRefused=await tab.evaluate(arithmeticRefusals,foldInvalid())
+        assert.equal(browser.checks.foldRefused,16)
+        browser.checks.folds=[]
+        for(const name of foldNames) {
+          const suite=foldCases(name)
+          const runs=await tab.evaluate(nestedTrace,suite)
+          assert.deepEqual(runs,await nestedTrace(suite,loadNested))
+          checkNested(suite,runs)
+          browser.checks.folds.push({name,histories:runs.length,steps:runs.flat().length})
+        }
         browser.checks.listRefused=await tab.evaluate(arithmeticRefusals,listInvalid())
         assert.equal(browser.checks.listRefused,16)
         browser.checks.lists=[]

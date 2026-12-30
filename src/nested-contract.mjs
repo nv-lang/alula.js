@@ -371,25 +371,56 @@ function summaryReads(schema,value,collections,t) {
       }
       case 'call': {
         keys(x,'op fn args')
-        if(['map','filter','count','any','all'].includes(x.fn)) {
+        if(['fold','map','filter','count','any','all'].includes(x.fn)) {
           // Pipelines are linear. A callback cannot iterate another collection.
           check(!inCallback,'nested list callback')
-          const [source,fn]=tuple(x.args,2)
+          const fold=x.fn==='fold'
+          const args=tuple(x.args,fold?3:2)
+          const source=args[0],fn=args.at(-1)
           const collection=visit(source)
           const item=collection.type.slice(2)
           check(collection.type.startsWith('[]')&&scalar.includes(item),'scalar collection')
           keys(fn,'op params body')
           check(fn.op==='lambda','list callback')
-          const name=id(tuple(fn.params,1)[0])
+          const params=tuple(fn.params,fold?2:1)
+          const name=id(params.at(-1))
+          const acc=fold?id(params[0]):null
+          const seed=fold?visit(args[1]):null
+          if(fold) {
+            check(acc!=='_'&&acc!==name&&!reserved.has(acc)&&!locals.has(acc),'fold binding')
+            check(seed.type==='bool'||seed.type==='int','fold seed')
+          }
           check(!reserved.has(name)&&!locals.has(name),'callback shadow')
-          locals.set(name,item==='int'
+          if(name!=='_') locals.set(name,item==='int'
             ?interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
             :{type:item})
           inCallback=true
           let result
-          try { result=visit(fn.body) } finally {
+          try {
+            if(fold) {
+              if(seed.type==='bool') {
+                locals.set(acc,seed)
+                check(visit(fn.body).type==='bool','boolean fold')
+                return seed
+              }
+              // Only an independent delta may be applied to an integer accumulator.
+              // Include the empty prefix and every prefix up to the JS array limit.
+              const body=fn.body
+              keys(body,'op left right')
+              check(body.op==='+'||body.op==='-','fold operation')
+              same(body.left,ref(acc),'fold accumulator')
+              const delta=visit(body.right)
+              check(delta.type==='int','fold delta')
+              const lo=body.op==='+'?delta.min:-delta.max
+              const hi=body.op==='+'?delta.max:-delta.min
+              return interval(seed.min+(lo<0n?lo*0xffffffffn:0n),
+                seed.max+(hi>0n?hi*0xffffffffn:0n))
+            }
+            result=visit(fn.body)
+          } finally {
+            if(fold) locals.delete(acc)
             inCallback=false
-            locals.delete(name)
+            if(name!=='_') locals.delete(name)
           }
           if(x.fn==='map') {
             check(scalar.includes(result.type),'scalar mapping')

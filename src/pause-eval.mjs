@@ -36,9 +36,15 @@ export function evaluate(x,ctx) {
       switch(x.fn) {
         case 'min':return Math.min(arg,run(x.args[1]))
         case 'max':return Math.max(arg,run(x.args[1]))
+        case 'fold': {
+          const [,initial,fn]=x.args
+          const [acc,item]=fn.params
+          return arg.reduce((value,x)=>evaluate(fn.body,
+            item==='_'?{...ctx,[acc]:value}:{...ctx,[acc]:value,[item]:x}),run(initial))
+        }
         case 'map':case 'filter':case 'count':case 'any':case 'all': {
           const fn=x.args[1]
-          const apply=item=>evaluate(fn.body,{...ctx,[fn.params[0]]:item})
+          const apply=item=>evaluate(fn.body,fn.params[0]==='_'?ctx:{...ctx,[fn.params[0]]:item})
           if(x.fn==='map') return arg.map(apply)
           if(x.fn==='filter') return arg.filter(apply)
           if(x.fn==='any') return arg.some(apply)

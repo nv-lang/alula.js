@@ -333,3 +333,9 @@ Base e19d570c09cc205d89199a93385c00e7400c2e0a. Both queue reads stable.
 
 - [x] Validate typed callbacks, capture, order, empty lists and pipeline semantics.
 - [x] Compare native programs, negative controls, recovery, browsers and installed rollback.
+
+## Group summaries — ordered folds
+Base aa65c4e7979a8f134dbe644af147f908c4dcda0e. Both queue reads stable.
+
+- [x] Check integer accumulation across all iterations, boolean order and empty seeds.
+- [x] Compare four independent programs, refusals, recovery, browsers and installed rollback.

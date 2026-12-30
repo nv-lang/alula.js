@@ -666,3 +666,45 @@ export function listInvalid() {
     return pair
   })
 }
+
+export const foldNames=['Points','Switches','Penalty','Bonus']
+export function foldCases(name) {
+  return countCases(name,(ok,lost,answers)=>{
+    const yes=answers.filter(Boolean).length
+    const [type,fields]={
+      Points:['Ledger',{missed:lost,score:10+3*yes-2*(ok-yes)}],
+      Switches:['Flags',{last:answers.at(-1)??false,odd:yes%2===1,skipped:lost}],
+      Penalty:['BalanceSheet',{net:ok-2*lost,votesSeen:ok}],
+      Bonus:['BonusResult',{awarded:1+4*yes,missed:lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function foldInvalid() {
+  const ref=name=>({op:'name',name})
+  const lit=value=>({op:'lit',value})
+  return [
+    x=>x.args.pop(),
+    x=>x.args.push(lit(0)),
+    x=>x.args[0]=lit(1),
+    x=>x.args[1]=lit('10'),
+    x=>x.args[1]=ref('sum'),
+    x=>x.args[1]=lit(Number.MAX_SAFE_INTEGER-3),
+    x=>x.args[1]=lit(Number.MIN_SAFE_INTEGER+2),
+    (_,fn)=>fn.params=['sum'],
+    (_,fn)=>fn.params=['sum','sum'],
+    (_,fn)=>fn.params=['votes','v'],
+    (_,fn)=>fn.params=['sum','_'],
+    (_,fn)=>fn.body.right=ref('sum'),
+    (_,fn)=>fn.body.right=lit(false),
+    (_,fn)=>fn.body.left=ref('v'),
+    (_,fn)=>fn.body.op='*',
+    (_,fn)=>fn.body.right={op:'call',fn:'count',args:[ref('votes'),{op:'lambda',params:['k'],body:ref('k')}]}
+  ].map(change=>{
+    const {pair}=foldCases('Points')
+    const expr=pair.parent.ends.rows[0].answer.value.fields.score
+    change(expr,expr.args[2])
+    return pair
+  })
+}
