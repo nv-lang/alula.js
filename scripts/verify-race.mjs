@@ -3,7 +3,7 @@
 // the bound revision. Children are synchronized only through IPC.
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
@@ -25,14 +25,14 @@ function startWriter(app, db, options) {
   const args = [writer, '--app=' + app, '--db=' + db, '--tree=' + tree,
     ...Object.entries({op, ...options}).map(([key, value]) => '--' + key + '=' + value)]
   const child = spawn(process.execPath, args, {stdio: ['ignore', 'ignore', 'pipe', 'ipc']})
-  const done = new Promise((resolve, reject) => {
+  const done = new Promise(resolve => {
     // A stuck child fails the run instead of hanging it.
     const watchdog = setTimeout(() => {
       child.kill('SIGKILL')
-      reject(new Error('writer timed out\n' + record.stderr))
+      record.timeout = true
     }, 30000)
     child.stderr.on('data', chunk => { record.stderr += chunk })
-    child.on('error', error => { clearTimeout(watchdog); markReady(record); reject(error) })
+    child.on('error', error => { record.stderr += error.message; markReady(record) })
     child.on('message', message => {
       record.messages.push(message)
       // A kill point is reached exactly when the child reports it.
@@ -40,7 +40,7 @@ function startWriter(app, db, options) {
       if (message.stage === 'ready' && options.release === 'solo') child.send('go')
       if (message.stage === 'ready' || message.stage === 'failed') markReady(record)
     })
-    child.on('exit', (code, signal) => {
+    child.on('close', (code, signal) => {
       clearTimeout(watchdog)
       Object.assign(record, {exitCode: code, signal})
       // Resolves at 'ready', and also when the child exits before it.
@@ -54,12 +54,19 @@ function startWriter(app, db, options) {
 // The parent releases both writers only after each one holds the same revision.
 async function concurrently(writers, db) {
   const runs = writers.map(({app, options}) => startWriter(app, db, {...options, release: 'race'}))
-  for (const record of await Promise.all(runs.map(run => run.ready))) {
-    if (record.exitCode !== null) throw new Error('writer exited before the barrier\n' + record.stderr)
-    if (record.messages.at(-1).stage === 'failed') throw new Error(record.messages.at(-1).error)
+  try {
+    const ready = await Promise.all(runs.map(run => run.ready))
+    for (const record of ready) {
+      assert.equal(record.messages[0]?.stage,'ready',record.messages[0]?.error ?? record.stderr)
+      assert.equal(record.messages[0].revision,0)
+    }
+    assert.notEqual(ready[0].messages[0].pid,ready[1].messages[0].pid)
+    for (const run of runs) run.child.send('go')
+    return await Promise.all(runs.map(run => run.done))
+  } finally {
+    for (const run of runs) if (run.child.connected) run.child.kill('SIGKILL')
+    await Promise.all(runs.map(run => run.done))
   }
-  for (const run of runs) run.child.send('go')
-  return Promise.all(runs.map(run => run.done))
 }
 
 async function alone(app, db, options) {
@@ -76,6 +83,7 @@ function exited(run) {
   return last.status
 }
 function killed(run, point) {
+  assert.ok(!run.timeout)
   assert.equal(run.signal, 'SIGKILL')
   assert.ok(run.messages.some(message => message.stage === point), point + ' barrier')
   assert.ok(!run.messages.some(message => message.stage === 'done'), 'no acknowledgment after kill')
@@ -111,7 +119,7 @@ async function verify(oldDir, newDir) {
   const apps = {old: oldDir, new: newDir}
   const versions = {}
   for (const [name, dir] of Object.entries(apps)) versions[name] = (await installedSDK(dir)).version
-  assert.notEqual(oldDir, newDir)
+  assert.notEqual(realpathSync(oldDir), realpathSync(newDir))
   const dir = mkdtempSync(join(tmpdir(), 'alula-race-'))
   const scenarios = []
   const controls = []
@@ -126,7 +134,7 @@ async function verify(oldDir, newDir) {
     assert.equal(checkpoint.state, 'Waiting')
     // The host's own copy of the pending record, kept outside the store.
     const pending = join(dir, 'pending.json')
-    writeFileSync(pending, JSON.stringify(checkpoint))
+    writeFileSync(pending, JSON.stringify({revision: 0, checkpoint: JSON.stringify(checkpoint)}))
 
     // A fresh store per scenario with one pending record at revision 0.
     async function store(name) {
@@ -171,12 +179,12 @@ async function verify(oldDir, newDir) {
 
     // 2. One writer is killed on both sides of COMMIT; the other installation retries.
     for (const [killedName, other] of [['old', 'new'], ['new', 'old']]) {
-      const victim = {name: killedName, checkpoint: pending}
+      const victim = {name: killedName, checkpoint: 'journal'}
       const db = await store('before-commit-' + killedName)
       killed(await alone(apps[killedName], db, {...victim, guard: 'on', kill: 'before-commit'}), 'before-commit')
       const reopened = verifyStore(db, null)
       const retries = await retry(db, other, [
-        [other, fromPending, 'applied'], [killedName, fromPending, 'conflict'],
+        [other, fromJournal, 'applied'], [killedName, fromPending, 'conflict'],
         ['old', fromJournal, 'ignored'], ['new', fromJournal, 'ignored']])
       scenarios.push({name: 'before-commit', killed: killedName, reopened, retries, state: verifyStore(db, other)})
 
@@ -189,6 +197,35 @@ async function verify(oldDir, newDir) {
         state: verifyStore(late, killedName)})
     }
 
+    // A changed but still pending operation distinguishes revision checking
+    // from merely testing the status or relying on a unique effects table.
+    for (const guard of ['on','status-only']) {
+      const db = await store('replacement-' + guard)
+      const replacement = factory.create()
+      replacement.transition('drop','replacement')
+      const connection = new DatabaseSync(db)
+      try {
+        const change = connection.prepare('UPDATE journal SET revision=1, checkpoint=? WHERE op=? AND revision=0')
+        assert.equal(change.run(JSON.stringify(replacement.checkpoint()),op).changes,1)
+      } finally { connection.close() }
+      const status = exited(await alone(apps.old,db,{...fromPending, name:'old',guard}))
+      const current = read(db)
+      if (guard === 'status-only') {
+        assert.equal(status,'applied')
+        assert.deepEqual(current.effects,[[op,card,'old']])
+        controls.push({name:'stale-overwrite',state:current,detected:true})
+      } else {
+        assert.equal(status,'conflict')
+        assert.deepEqual(current,{status:'pending',revision:1,writer:'host',state:'Waiting',
+          data:{pending:'replacement'},effects:[]})
+        assert.equal(exited(await alone(apps.new,db,{...fromJournal,name:'new'})),'applied')
+        const final = read(db)
+        assert.deepEqual(final,{status:'completed',revision:2,writer:'new',state:'Applied',
+          data:{pending:'replacement'},effects:[[op,'replacement','new']]})
+        scenarios.push({name:'replacement',status,current,final})
+      }
+    }
+
     // 3. Negative controls: the same verifyStore() must reject a broken guard.
     {
       const db = await store('control-broken')
@@ -196,12 +233,15 @@ async function verify(oldDir, newDir) {
       const statuses = runs.map(exited)
       assert.deepEqual(statuses, ['applied', 'applied'])
       for (const winner of [null, 'old', 'new']) assert.throws(() => verifyStore(db, winner), {code: 'ERR_ASSERTION'})
+      assert.equal(read(db).revision,2)
       controls.push({name: 'broken-cas', statuses, state: read(db), detected: true})
     }
     {
       const db = await store('control-split')
       killed(await alone(apps.old, db, {name: 'old', checkpoint: pending, guard: 'split', kill: 'before-commit'}), 'before-commit')
       for (const winner of [null, 'old']) assert.throws(() => verifyStore(db, winner), {code: 'ERR_ASSERTION'})
+      assert.deepEqual(read(db).effects,[[op,card,'old']])
+      assert.equal(read(db).status,'pending')
       controls.push({name: 'split-effect', state: read(db), detected: true})
     }
     return {ok: true, node: process.version, tree: 'test/native-session/fixtures/038/move.json',

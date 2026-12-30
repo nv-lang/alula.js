@@ -20,11 +20,12 @@ try {
   const row = db.prepare('SELECT checkpoint, revision FROM journal WHERE op = ?').get(arg.op)
   // The store is the source of truth. A separate record is only the host's
   // stale copy, used to replay an operation whose revision already moved.
-  const saved = JSON.parse(arg.checkpoint === 'journal' ? row.checkpoint : readFileSync(arg.checkpoint, 'utf8'))
+  const source = arg.checkpoint === 'journal' ? row : JSON.parse(readFileSync(arg.checkpoint, 'utf8'))
+  const saved = JSON.parse(source.checkpoint)
   const run = factory.resume(saved)
   // Both writers bind this revision before they are released together.
-  const expected = row.revision
-  stage({stage: 'ready'})
+  const expected = source.revision
+  stage({stage: 'ready', revision: expected, pid: process.pid})
   await release()
 
   const step = run.transition('confirm')
@@ -38,14 +39,15 @@ try {
       ' INTO effects(op, answer, writer) VALUES (?, ?, ?)')
     // Compare-and-swap: the claim succeeds only from the bound revision of a
     // pending record. The broken control drops both conditions.
+    const condition = arg.guard === 'status-only' ? '' : ' AND revision = ?'
     const claim = db.prepare(broken
       ? "UPDATE journal SET status = 'completed', revision = revision + 1, checkpoint = ?, writer = ? WHERE op = ?"
-      : "UPDATE journal SET status = 'completed', revision = revision + 1, checkpoint = ?, writer = ? WHERE op = ? AND status = 'pending' AND revision = ?")
+      : "UPDATE journal SET status = 'completed', revision = revision + 1, checkpoint = ?, writer = ? WHERE op = ? AND status = 'pending'" + condition)
     // The split control commits the effect outside the claim's transaction.
     if (arg.guard === 'split') effect.run(arg.op, answer, arg.name)
     db.exec('BEGIN IMMEDIATE')
     try {
-      const claimed = broken ? claim.run(completed, arg.name, arg.op) : claim.run(completed, arg.name, arg.op, expected)
+      const claimed = broken || !condition ? claim.run(completed, arg.name, arg.op) : claim.run(completed, arg.name, arg.op, expected)
       if (!broken && claimed.changes !== 1) {
         db.exec('ROLLBACK')
         done({status: 'conflict', version: sdk.version})
