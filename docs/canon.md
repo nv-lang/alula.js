@@ -536,4 +536,10 @@ and the installed consumer reports in `verify-canon` and `verify-browsers`.
 
 SignedHit, SignedMap, SignedRem and SignedIf cover 44 histories with 252 steps. A comparison can exclude zero inside an integer interval. A union preserves this fact only if both inputs exclude zero. Division checks the inner endpoints −1 and 1 when signs differ. Remainder magnitude is strictly below the largest absolute divisor and its sign follows the dividend. The previous refusal for a choice between −1 and 1 now has a CLI comparison. A choice between −1 and zero must still fail before dispatch.
 
-Other interior gaps and correlations between expressions remain outside the proof. A safe program can still be refused when its safety depends on these facts.
+The Gaps extension below retains additional interior exclusions.
+
+### Interior gaps in group summaries
+
+GapHit, GapMap, GapRem and GapProduct test search fallback, reversed subtraction, shifted remainder and two roots of a product. Each program covers 11 histories and 63 steps. The loader normalizes overlapping or adjacent integer intervals and checks every pair of segments for each arithmetic operation. Any possible zero divisor or unsafe intermediate rejects the program.
+
+Each expression retains at most eight intervals. Above this limit the loader fills gaps, keeping negative and positive ranges separate if zero was excluded. This bounds a binary operation to 64 pairs. Widening can reject a safe program. Relationships between repeated operands and gaps inside a single product interval remain outside the proof.

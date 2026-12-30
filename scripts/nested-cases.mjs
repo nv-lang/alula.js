@@ -2071,3 +2071,40 @@ export function signedBoundInvalid(){
     ])
   ]
 }
+
+export const gapBoundNames=['GapHit','GapMap','GapRem','GapProduct']
+export function gapBoundCases(name){
+  return countCases(name,(ok,lost)=>{
+    const [type,fields]={
+      GapHit:['GapResult',{missed:lost,share:Math.trunc(71/(ok===2?3:ok-2))}],
+      GapMap:['OffsetReport',{received:ok,shares:[0,ok,4].filter(n=>n!==2).map(n=>Math.trunc(71/(2-n)))}],
+      GapRem:['Residues',{missed:lost,shares:[-7,ok-3,2].filter(n=>n!==-1).map(n=>-13%(n+1))}],
+      GapProduct:['ProductReport',{received:ok,shares:[0,ok,4].filter(n=>n<=4&&n!==1&&n!==3).map(n=>Math.trunc(71/((n-1)*(n-3))))}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function gapBoundInvalid(){
+  const mutate=(name,changes)=>changes.map(change=>{
+    const {pair}=gapBoundCases(name)
+    const {share,shares}=pair.parent.ends.rows[0].answer.value.fields
+    const source=shares?.args[0]??share.right.left.left
+    change(source.args[1].body,share??shares.args[1].body)
+    return pair
+  })
+  return [
+    ...mutate('GapHit',[
+      x=>x.op='==', x=>x.right.value=1, (_,s)=>s.right.right.value=1, (_,s)=>s.right.left.right.value=2
+    ]),
+    ...mutate('GapMap',[
+      x=>x.left.op='<=', x=>x.right.op='>=', x=>x.left.right.value=3, (_,s)=>s.right.left.value=1
+    ]),
+    ...mutate('GapRem',[
+      x=>x.operand.op='!=', x=>x.operand.right.value=1, x=>x.operand.op='<', (_,s)=>s.right.right.value=2
+    ]),
+    ...mutate('GapProduct',[
+      x=>x.right.left.right.value=0, x=>x.right.right.right.value=4, x=>x.right.op='or', x=>x.left.right.value=100000000
+    ])
+  ]
+}

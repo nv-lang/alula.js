@@ -269,17 +269,37 @@ function single(t,child,{output,increment}) {
 
 // Bound every intermediate before dispatch. Endpoints are exact BigInts,
 // but checkpoints and public results contain only safe JS integers.
-function interval(min,max=min,excludeZero=false) {
+function interval(min,max=min) {
   check(min>=BigInt(Number.MIN_SAFE_INTEGER)&&max<=BigInt(Number.MAX_SAFE_INTEGER),'summary overflow')
-  if(excludeZero && min===0n) min++
-  if(excludeZero && max===0n) max--
   check(min<=max,'empty interval')
-  return {type:'int',min,max,nonzero:excludeZero||min>0n||max<0n}
+  return {type:'int',min,max}
+}
+const parts=x=>x.parts??[x]
+function combine(ranges) {
+  const merged=[]
+  for(const {min,max} of ranges.sort((a,b)=>a.min<b.min?-1:a.min>b.min?1:0)) {
+    const last=merged.at(-1)
+    if(!last||min>last.max+1n) merged.push(interval(min,max))
+    else if(max>last.max) last.max=max
+  }
+  if(merged.length===1) return merged[0]
+  const hull=interval(merged[0].min,merged.at(-1).max)
+  // Limit each binary expression to 64 pairs. Widen separately by
+  // sign to retain the previous proof for signed nonzero divisors.
+  if(merged.length>8) {
+    if(merged.some(x=>x.min<=0n&&x.max>=0n)||hull.min>0n||hull.max<0n) return hull
+    hull.parts=[interval(hull.min,-1n),interval(1n,hull.max)]
+  } else hull.parts=merged
+  return hull
 }
 function bounds(op,a,b) {
+  if(!a.parts&&!b.parts) return segmentBounds(op,a,b)
+  return combine(parts(a).flatMap(x=>parts(b).map(y=>segmentBounds(op,x,y))))
+}
+function segmentBounds(op,a,b) {
   if(op==='+') return interval(a.min+b.min,a.max+b.max)
   if(op==='-') return interval(a.min-b.max,a.max-b.min)
-  if(op==='/'||op==='%') check(b.nonzero,'possible zero divisor')
+  if(op==='/'||op==='%') check(b.min>0n||b.max<0n,'possible zero divisor')
   if(op==='%') {
     // The sign follows the dividend. Remainder extrema can be interior.
     const cap=(-b.min>b.max?-b.min:b.max)-1n
@@ -287,8 +307,8 @@ function bounds(op,a,b) {
     const high=a.max<=0n?0n:a.max>cap?cap:a.max
     return interval(low,high)
   }
-  // Split around the excluded zero. Each sign has its own inner endpoint.
-  const ends=op==='/'&&b.min<0n&&b.max>0n?[b.min,-1n,1n,b.max]:[b.min,b.max]
+  // Each segment of a valid divisor has one sign.
+  const ends=[b.min,b.max]
   const values=[a.min,a.max].flatMap(x=>ends.map(y=>op==='*'?x*y:x/y))
   return interval(values.reduce((x,y)=>x<y?x:y),values.reduce((x,y)=>x>y?x:y))
 }
@@ -339,7 +359,7 @@ function summaryReads(schema,value,collections,t) {
   const minItems=collection=>collection.minimum??0n
   const maxItems=collection=>collection.limit??arrayLimit
   const intItem=collection=>collection.element??interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
-  const union=(a,b)=>interval(a.min<b.min?a.min:b.min,a.max>b.max?a.max:b.max,a.nonzero&&b.nonzero)
+  const union=(a,b)=>combine([...parts(a),...parts(b)])
   const rowItem=collection=>collection.element??{type:collection.type.slice(2)}
   // Joining adds outer lengths. Each inner row still comes from just one side.
   function listUnion(a,b) {
@@ -409,24 +429,26 @@ function summaryReads(schema,value,collections,t) {
     return narrow(result,key,guards)??result
   }
   function narrow(result,key,guards) {
-    let {min,max,nonzero}=result
+    let current=result
     for(const {op,key:target,value} of guards) {
       if(target!==key||op==='present') continue
-      if(op==='>'&&min<=value) min=value+1n
-      if(op==='<'&&max>=value) max=value-1n
-      if(op==='>='&&min<value) min=value
-      if(op==='<='&&max>value) max=value
-      if(op==='==') {
-        if(min>value||max<value) return null
-        min=max=value
+      const kept=[]
+      for(let {min,max} of parts(current)) {
+        if(op==='!='&&min<=value&&value<=max) {
+          if(min<value) kept.push(interval(min,value-1n))
+          if(value<max) kept.push(interval(value+1n,max))
+          continue
+        }
+        if(op==='>'&&min<=value) min=value+1n
+        if(op==='<'&&max>=value) max=value-1n
+        if((op==='>='||op==='==')&&min<value) min=value
+        if((op==='<='||op==='==')&&max>value) max=value
+        if(min<=max) kept.push(interval(min,max))
       }
-      if(op==='!='&&value===0n) nonzero=true
-      if(op==='!='&&min===value) min++
-      if(op==='!='&&max===value) max--
-      if(min>max) return null
+      if(!kept.length) return null
+      current=combine(kept)
     }
-    if(nonzero&&min===0n&&max===0n) return null
-    return interval(min,max,nonzero)
+    return current
   }
   // Each predicate node is visited once. Conjunction refines the
   // previous range. Alternatives start from the same input and retain
@@ -644,7 +666,7 @@ function summaryReads(schema,value,collections,t) {
         keys(x,'op operand')
         const operand=visit(x.operand)
         check(operand.type==='int','integer negation')
-        return interval(-operand.max,-operand.min)
+        return combine(parts(operand).map(x=>interval(-x.max,-x.min)))
       }
       case 'not':
         keys(x,'op operand')

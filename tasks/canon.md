@@ -550,4 +550,12 @@ Base 2b1e1fb6c093e44cf745109a8b76119c10d7baf4. Both queue reads stable.
 
 - [x] Preserve zero exclusion across signed alternatives, search fallback and filter. Bound division and remainder separately.
 - [x] Reclassify the safe ±1 conditional against CLI and retain an unsafe branch with zero. Exercise overflow and loss of facts after arithmetic.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Gaps 0.38
+
+Base a5f053485bf9c90bd06df8e1c7900bbadec01749. Both queue reads stable.
+
+- [x] Preserve internal exclusions through integer arithmetic with bounded widening.
+- [x] Exercise translated divisors, two roots, branch order, fallback identity, overflow and widening with independent 0.38 machines.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
