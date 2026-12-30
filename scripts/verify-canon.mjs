@@ -1,3 +1,4 @@
+import {nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -9,7 +10,7 @@ import {createHash} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import {mkdtempSync,writeFileSync,rmSync,readdirSync,readFileSync,realpathSync} from 'node:fs'
 import {join,relative,sep} from 'node:path'
-import {installedSDK,installedLocal,installedOperation,installedChat,installedAdmission,installedEcho,installedVariants,installedPausable,installedGate,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
+import {installedSDK,installedLocal,installedOperation,installedChat,installedAdmission,installedEcho,installedVariants,installedNested,installedPausable,installedGate,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
 import pin from './canon-038.json' with {type:'json'}
 import tags from './alula-tags.json' with {type:'json'}
 
@@ -84,6 +85,14 @@ try {
     assert.deepEqual(read(src),readFileSync('test/admission/fixtures-038/'+key+'.alula.md'))
     register(JSON.parse(readFileSync('test/admission/fixtures-038/'+key+'.json')),src)
   }
+  const {loadNested}=await installedNested(app)
+  const nested=nestedCases(false,join(root,'examples'),false)
+  for(const tree of trees.values()) await assert.rejects(loadNested(tree),TypeError)
+  const runs=await nestedTrace(nested,loadNested)
+  nativeNested(cli,nested,checkNested(nested,runs))
+  report.nestedSteps=runs.flat().length
+  assert.equal(report.nestedSteps,78)
+  report.pairs=[{parent:'caller',child:'callee',loader:'loadNested'}]
   const decision=loadDecision(trees.get('Admission'))
   const admission=loadAdmission(trees.get('Admission'))
   const typed=load(trees.get('Admission'))
@@ -121,6 +130,10 @@ try {
   for(const file of tests) {
     const {machine,steps}=JSON.parse(read(file))
     assert.ok(trees.has(machine),machine)
+    if(machine==='caller'&&file.startsWith('examples/tests/nested-call-')) {
+      report.traces[file]='nested-restart'
+      continue
+    }
     if(machine==='Pausable') {
       report.pausableSteps=(report.pausableSteps??0)+await compareNativeTrace(JSON.parse(read(file)))
       report.traces[file]='pausable-restart'
@@ -204,7 +217,7 @@ try {
   assert.equal(report.variantSteps,12)
   assert.equal(report.echoSteps,13)
   assert.equal(report.chatSteps,126)
-  assert.deepEqual(report.counts,{'decision-result':4,'admission-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,'echo-restart':4,'variants-restart':5,'retry-restart':4,'keeper-restart':3,'verdict-restart':3,'lenses-restart':3,'gate-restart':5,'pausable-restart':3,unsupported:30})
+  assert.deepEqual(report.counts,{'decision-result':4,'admission-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,'echo-restart':4,'variants-restart':5,'retry-restart':4,'keeper-restart':3,'verdict-restart':3,'lenses-restart':3,'gate-restart':5,'pausable-restart':3,'nested-restart':18,unsupported:12})
   // Non-null answers must survive JSON, restart and native comparison even
   // when JavaScript would coerce them to false. Keep these out of the 113.
   report.answerChecks=[]

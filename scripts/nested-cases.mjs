@@ -1,0 +1,86 @@
+import {readFileSync,readdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+const root=fileURLToPath(new URL('../test/nested/',import.meta.url))
+export function nestedCases(changed=false,dir=root,extra=true) {
+  const read=f=>JSON.parse(readFileSync(join(dir,f)))
+  const pair={parent:read('caller.alula.json'),child:read('callee.alula.json')}
+  const cases=readdirSync(join(dir,'tests')).filter(f=>f.startsWith('nested-call-')).sort().map(f=>read('tests/'+f))
+  if(changed) {
+    pair.parent.states[0].inputs[1].value.value=9
+    pair.parent.parties[0].profile.value='deep'
+    pair.child.params[0].default.value=80
+    pair.child.ends.rows[0].answer.value.fields.score={op:'lit',value:42}
+    pair.parent.ends.rows[1].answer.code.name='ModelRefused'
+    for(const s of cases) for(const step of s.steps) {
+      delete step.expect
+      delete step.also
+    }
+    const ok=cases.find(s=>s.name.startsWith('a call: the nested machine is started'))
+    ok.steps[0].also={'callee-1':{data:{count:9,profile:'deep'}}}
+    ok.steps[1].expect={outcome:'answer:{"$record":"CallOutput","fields":{"answer":"hi","score":42}}'}
+    ok.steps[2].expect={journal:[{code:'child_answered',params:{answer:'hi',score:'42'}}]}
+  }
+  if(extra) for(const offset of [-1,0,1]) {
+    const due=offset>=0
+    cases.push({kind:'test',machine:'caller',name:'deadline '+offset,start_at:1000,steps:[
+      {do:'feed',event:{kind:'start',request:'root-5',input:{task:'probe'}}},
+      {do:'advance',on:'callee-1',ms:(changed?80:5000)+offset},
+      {do:'pump',on:'callee-1',expect:{outcome:due?'refusal:Timeout':'none'}},
+      {do:'pump',expect:{outcome:due?(changed?'refusal:ModelRefused':'refusal:NoResult'):'none'}}
+    ]})
+  }
+  return {pair,cases}
+}
+
+// Serialized for browser execution. Recover the entire pair after every operation.
+export async function nestedTrace({pair,cases},loader) {
+  const f=await (loader??(await import('alula/nested')).loadNested)(pair)
+  return cases.map(s=>{
+    const run=f.create({startAt:s.start_at})
+    let resumed=f.restore(run.checkpoint())
+    return s.steps.map(({expect,also,...command})=>{
+      const view=run.step(command)
+      resumed.step(command)
+      resumed=f.restore(JSON.parse(JSON.stringify(resumed.checkpoint())))
+      return [view,resumed.snapshot()]
+    })
+  })
+}
+export function checkNested(suite,traces) {
+  const scenarios=structuredClone(suite.cases)
+  scenarios.forEach((s,i)=>s.steps.forEach((step,j)=>{
+    const [view,recovered]=traces[i][j]
+    assert.deepEqual(recovered,view,s.name+' restored '+j)
+    const target=step.on??'parent'
+    for(const [name,expected] of Object.entries({[target]:step.expect,...step.also}))
+      for(const [key,value] of Object.entries(expected??{})) {
+        const actual=view[name][key]
+        if(key==='data') for(const [k,v] of Object.entries(value)) assert.deepEqual(actual[k],v,s.name+' '+k)
+        else assert.deepEqual(actual,value,s.name+' '+key)
+      }
+    step.expect=view[target]
+    step.also=Object.fromEntries(Object.entries(view).filter(([k])=>k!==target))
+    if(!Object.keys(step.also).length) delete step.also
+  }))
+  return scenarios
+}
+
+import {copyFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {spawnSync} from 'node:child_process'
+export function nativeNested(cli,suite,scenarios,wrong) {
+  const dir=mkdtempSync(join(tmpdir(),'nested-'))
+  try {
+    for(const f of ['journal.md','registry.md']) copyFileSync(join(root,f),join(dir,f))
+    for(const tree of Object.values(suite.pair)) writeFileSync(join(dir,tree.machine+'.alula.json'),JSON.stringify(tree))
+    scenarios.forEach((s,i)=>writeFileSync(join(dir,i+'.alula.test.json'),JSON.stringify(s)))
+    const result=spawnSync(cli,['test',dir,'-v'],{encoding:'utf8',timeout:30000})
+    const output=result.stdout+result.stderr
+    assert.equal(result.status,wrong?1:0,output)
+    if(wrong) assert.match(output,wrong)
+    else assert.equal(result.stdout.trim().split('\n').at(-1),scenarios.length+' of '+scenarios.length+' tests passed')
+  } finally {rmSync(dir,{recursive:true,force:true})}
+}

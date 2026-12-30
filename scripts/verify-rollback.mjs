@@ -1,3 +1,4 @@
+import {nestedCases} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -6,7 +7,7 @@ import {keeperCases} from './keeper-cases.mjs'
 import {echoTree} from './echo-cases.mjs'
 import {alternateVariants} from './variant-cases.mjs'
 import {boundedRetry} from './retry-cases.mjs'
-import {installedAdmission,installedEcho,installedVariants,installedPausable,installedGate,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
+import {installedAdmission,installedEcho,installedVariants,installedNested,installedPausable,installedGate,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 // Both directories are isolated offline consumers prepared by verify-release.
 import assert from 'node:assert/strict'
@@ -112,6 +113,22 @@ async function verify(previousDir, candidateDir) {
   assert.deepEqual(back.pending().input,{task:'dispatch',attempts:2})
   assert.equal(back.feed(complete.event).outcome,'answer:yes')
   report.variants = {oldRefused:true,restored:true}
+  const {loadNested} = await installedNested(candidateDir)
+  const {pair} = nestedCases()
+  const nested = await loadNested(pair)
+  const call = nested.create()
+  call.step({do:'feed',event:{kind:'start',request:'root',input:{task:'test'}}})
+  call.step({do:'feed',on:'callee-1',event:{kind:'answer',request:'agent-1',input:'ok'}})
+  const savedPair = JSON.stringify(call.checkpoint())
+  assert.throws(()=>load(pair.parent),TypeError)
+  assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(savedPair)),TypeError)
+  const resumedPair = nested.restore(JSON.parse(savedPair))
+  resumedPair.step({do:'restart'})
+  const resultPair = resumedPair.step({do:'pump'})
+  assert.equal(resultPair.parent.outcome,'answer:ok')
+  assert.deepEqual(resultPair['callee-1'].sent,['agent-1'])
+  assert.deepEqual(resumedPair.step({do:'pump'}).parent.queue,[])
+  report.nested = {oldRefused:true,restored:true}
   const {loadPausable} = await installedPausable(candidateDir)
   const expanded = pausableCases().tree
   const pauseLibrary = loadPausable(expanded)

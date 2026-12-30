@@ -220,4 +220,13 @@ two stable queue reads. No temporary workers.
 
 - [x] Interpret expanded Pause rows, optional values and guarded ends.
 - [x] Verify native histories, changed program, controls and restart.
+- [x] Verify installed package, rollback, browsers and the full release gate.
+
+## Nested 0.38
+
+Base 8bba5ffb41d646d49d5271cf8f6484d57d08bb7d. Pausable closed
+with two stable queue reads. No temporary workers.
+
+- [x] Execute one nested call with a typed result and separate queues.
+- [x] Verify parent and child recovery, modified program and controls.
 - [ ] Verify installed package, rollback, browsers and the full release gate.

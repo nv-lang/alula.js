@@ -12,6 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
+| Single nested call `await loadNested` | 0.38, revision 1 |
 | Expanded Pause library `loadPausable` | 0.38, revision 1 |
 | Interruptible agent turn `loadGate` | 0.38, revision 1 |
 | Group of agents `loadLenses` | 0.38, revision 1 |
@@ -142,6 +143,34 @@ npm run verify:package
 The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
+
+### Single nested call
+
+```js
+import { loadNested } from 'alula/nested'
+const factory = await loadNested({parent:callerTree, child:calleeTree})
+const call = factory.create({startAt:1000})
+call.step({do:'feed',event:{kind:'start',request:'root-1',input:{task:'hello'}}})
+call.step({do:'feed',on:'callee-1',event:{kind:'answer',request:'agent-1',input:'hi'}})
+const back = factory.restore(JSON.parse(JSON.stringify(call.checkpoint())))
+back.step({do:'pump'}).parent.outcome // answer:hi
+```
+
+This opt-in profile runs the 0.38 caller/callee example pair in memory.
+The async loader uses Web Crypto SHA-256 to check the fixed tree structure
+after validating the variable slots. Those include the task label, count,
+profile, child deadline, returned score and refusal codes. Both complete
+trees identify the checkpoint. A browser needs a secure context.
+
+Use accept for the initial commit before dispatch. A parent restart step
+requeues an open request with its original ID. Dispatch reuses the child
+and can return its saved result again. Pump consumes up to 16 queued
+responses. Advance the child clock with an advance step followed by pump.
+Plain restore replays up to 4096 commands in memory and preserves the
+last observations. Store the joint checkpoint in trusted storage. The
+host owns external delivery, authorization and durable deduplication.
+Fan-out, recursive calls and arbitrary library expansions are outside
+this profile.
 
 ### Expanded Pause library
 

@@ -1,3 +1,4 @@
+import {evaluate} from './pause-eval.mjs'
 import {canonical,dataOnlyCopy,exact,list,requireShape as check,text} from './shape.mjs'
 import {FAIL_VALUES} from './chat-engine.mjs'
 
@@ -148,31 +149,6 @@ function compile(t) {
   }
   return {agent,work,pause,input,prompt,silence,ends:new Set([done.name,halt.name,error.name]),
     signals:new Map([...t.signals,...human.signals].map(s=>[s.name,s.fields??[]]))}
-}
-
-// Evaluate only the expression forms admitted by compile().
-function evaluate(x,ctx) {
-  const run=y=>evaluate(y,ctx)
-  switch(x.op) {
-    case 'lit':return x.value
-    case 'name':return ctx[x.name]
-    case 'variant':return {$variant:x.type,name:x.name}
-    case 'field':return run(x.of)[x.name]
-    case 'not':return !run(x.operand)
-    case 'and':return run(x.left)&&run(x.right)
-    case '==':return canonical(run(x.left))===canonical(run(x.right))
-    case '!=':return canonical(run(x.left))!==canonical(run(x.right))
-    case 'call': {
-      const arg=run(x.args[0])
-      switch(x.fn) {
-        case 'end':return ctx.ends.has(arg)
-        case 'has':return arg!==null
-        case 'require':return arg.$some
-        case 'text':return typeof arg==='string'?arg:FAIL_VALUES.get(arg.name)
-      }
-    }
-  }
-  check(false,'expression')
 }
 
 export function loadPausable(tree) {

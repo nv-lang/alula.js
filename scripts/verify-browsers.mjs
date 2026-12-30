@@ -1,3 +1,4 @@
+import {nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -237,6 +238,14 @@ try {
           return {restart:result.snapshot.answer.name,foreignRefused:refused,path:end.path}
         },{flags,access:read('test/local/access.alula.json')})
         const {loadVariants}=await import(pathToFileURL(join(packageRoot,'src/variants.mjs')))
+        const {loadNested}=await import(pathToFileURL(join(packageRoot,'src/nested.mjs')))
+        browser.checks.nested=[]
+        for(const suite of [nestedCases(),nestedCases(true)]) {
+          const runs=await tab.evaluate(nestedTrace,suite)
+          assert.deepEqual(runs,await nestedTrace(suite,loadNested))
+          checkNested(suite,runs)
+          browser.checks.nested.push({histories:runs.length,steps:runs.flat().length})
+        }
         const {loadPausable}=await import(pathToFileURL(join(packageRoot,'src/pausable.mjs')))
         browser.checks.pausable=[]
         for(const suite of [pausableCases(),pausableCases(true)]) {

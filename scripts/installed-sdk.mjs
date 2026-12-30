@@ -102,3 +102,9 @@ export async function installedPausable(directory) {
   assert.equal(file,join(root,'node_modules/alula/src/pausable.mjs'))
   return import(pathToFileURL(file))
 }
+export async function installedNested(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/nested'))
+  assert.equal(file,join(root,'node_modules/alula/src/nested.mjs'))
+  return import(pathToFileURL(file))
+}
