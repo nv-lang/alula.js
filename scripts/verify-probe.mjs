@@ -6,6 +6,7 @@
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {accessSync,constants,cpSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,statSync,writeFileSync} from 'node:fs'
+import {corpus as fixtures} from './compiler-corpus.mjs'
 import {installedSDK} from './installed-sdk.mjs'
 import {tmpdir} from 'node:os'
 import {basename,isAbsolute,join} from 'node:path'
@@ -74,16 +75,7 @@ try {
     checked(generated.equals(retained),'bytes_differ',name+' differs in bytes from '+ref)
     return {name,source:src,retained:ref,bytes:generated.length,sha256:sha256(generated),tree}
   }
-  const ref='test/native-session/fixtures/'+format.replace('.','')+'/'
-  const corpus=[
-    {name:'task',src:'test/kanban038/task.alula.md',ref:'test/kanban038/task.alula.json'},
-    {name:'mixed',src:'test/kanban038/mixed.alula.md',ref:'test/kanban038/mixed.alula.json'},
-    {name:'mirror',src:'test/kanban038/mirror.alula.md',ref:'test/kanban038/mirror.json'},
-    {name:'move',src:'fixtures/move/move.alula.md',ref:ref+'move.json'},
-    {name:'note',src:'test/native-session/fixtures/note/note.alula.md',ref:ref+'note.json'},
-    {name:'choose',src:'test/admission/fixtures-038/choose.alula.md',ref:'test/admission/fixtures-038/choose.json'},
-    {name:'flags',src:'test/admission/fixtures-038/flags.alula.md',ref:'test/admission/fixtures-038/flags.json'}
-  ].map(item => compile(item.name,item.src,item.ref))
+  const corpus=fixtures.map(item => compile(item.name,item.src,item.ref))
   const byName=Object.fromEntries(corpus.map(item => [item.name,item]))
   report.trees=corpus.map(({tree,retained,...item}) => item)
 

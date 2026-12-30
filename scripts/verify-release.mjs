@@ -1,4 +1,5 @@
 // Run from a clean Git checkout. Only a successful run writes release.json.
+import {verifyCompiler} from './compiler-checks.mjs'
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
@@ -104,28 +105,8 @@ try {
   save('inputs.json', provenance)
   const priorApp = install('prior', old)
   const app = install('current', candidate)
-  function verifyCompiler(label, compiler, identity) {
-    let digestOfCases
-    for (const stage of ['probe', 'diff']) {
-      const result = check(label + stage, '--expose-gc', 'scripts/verify-' + stage + '.mjs', app, compiler)
-      assert.equal(result.ok, true)
-      if (stage === 'probe') {
-        assert.equal(result.cli.sha256, identity.sha256)
-        assert.equal(result.trees.length, 7)
-        assert.equal(result.decisions.kanban, 36)
-      } else {
-        assert.equal(result.scenarios, 2400)
-        assert.equal(result.refused, 160)
-        assert.ok(result.distinctSignalSequences >= 2000)
-        assert.match(result.digest, /^[0-9a-f]{64}$/)
-        digestOfCases = result.digest
-      }
-      assert.equal(digest(readFileSync(compiler)), identity.sha256, 'CLI changed during verification')
-    }
-    return digestOfCases
-  }
-  const cases = verifyCompiler('', env.ALULA_CLI_038, cli.ALULA_CLI_038)
-  if (preview) assert.equal(verifyCompiler('candidate-', preview, cli.ALULA_CLI_CANDIDATE), cases)
+  const cases = verifyCompiler(check, app, env.ALULA_CLI_038, cli.ALULA_CLI_038)
+  if (preview) assert.equal(verifyCompiler(check, app, preview, cli.ALULA_CLI_CANDIDATE, 'candidate-'), cases)
   const endurance = check('endurance', '--expose-gc', 'scripts/verify-endurance.mjs', app)
   assert.equal(endurance.ok, true)
   assert.ok(endurance.transitions >= 2000000)
@@ -133,7 +114,7 @@ try {
   assert.equal(endurance.interruption.duplicateWriteDetected, true)
   assert.equal(check('reduction', 'scripts/check-reduction.mjs', app, env.ALULA_CLI_038).ok,true)
   const checks = {}
-  for (const stage of ['shrink','overlap','race']) {
+  for (const stage of ['shrink','overlap','race','delivery','restore']) {
     const result = check(stage, 'scripts/verify-' + stage + '.mjs', priorApp, app)
     assert.equal(result.ok, true, stage)
     checks[stage] = result

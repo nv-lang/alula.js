@@ -12,6 +12,7 @@
     "test": "node --test",
     "verify:package": "node scripts/verify-package.mjs",
     "verify:upstream": "node scripts/verify-upstream.mjs",
+    "verify:compat": "node scripts/verify-compat.mjs",
     "verify:release": "node scripts/verify-release.mjs"
   },
   "files": [
