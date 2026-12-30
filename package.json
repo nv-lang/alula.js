@@ -10,7 +10,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "verify:package": "node scripts/verify-package.mjs"
+    "verify:package": "node scripts/verify-package.mjs",
+    "verify:release": "node scripts/verify-release.mjs"
   },
   "files": [
     "src",

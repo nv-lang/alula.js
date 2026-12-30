@@ -1,0 +1,102 @@
+// Run from a clean Git checkout. Only a successful run writes release.json.
+import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {basename, join, resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const npm = process.env.npm_execpath
+const [previous, destination, ...extra] = process.argv.slice(2)
+assert.ok(previous && destination && !extra.length, 'npm run verify:release -- PREVIOUS.tgz NEW_REPORT_DIR')
+assert.ok(npm && basename(npm) === 'npm-cli.js', 'Run through npm')
+assert.equal(process.versions.node.split('.')[0], '24')
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const pin = JSON.parse(readFileSync(join(root, 'scripts/release-baseline.json')))
+const oldBytes = readFileSync(previous)
+assert.equal(digest(oldBytes), pin.sha256, 'Previous archive differs from the accepted release')
+const env = {...process.env}
+for (const key of ['PLAYWRIGHT_ROOT', 'ALULA_CLI', 'ALULA_CLI_035', 'ALULA_CLI_036', 'ALULA_CLI_037', 'ALULA_CLI_038']) {
+  assert.ok(env[key], key + ' is required')
+  env[key] = realpathSync(env[key])
+}
+const playwright = JSON.parse(readFileSync(join(env.PLAYWRIGHT_ROOT, 'node_modules/playwright/package.json')))
+assert.equal(playwright.version, pin.playwright, 'Use the pinned Playwright toolchain')
+
+function run(cwd, command, args, options = {}) {
+  const {log, ...settings} = options
+  const result = spawnSync(command, args, {cwd, env, timeout: 240000, maxBuffer: 16 * 1024 ** 2, ...settings})
+  if (log && result.stdout) writeFileSync(join(output, log), result.stdout)
+  if (result.stderr?.length) process.stderr.write(result.stderr)
+  if (result.error) throw result.error
+  if (result.status !== 0) throw Error(args.join(' ') + ' failed\n' + String(result.stdout).slice(-4000))
+  return result.stdout
+}
+const git = (...args) => run(root, 'git', args).toString().trim()
+assert.equal(git('status', '--porcelain'), '', 'Release checks require a clean checkout')
+const commit = git('rev-parse', 'HEAD')
+const output = resolve(destination)
+mkdirSync(output)
+const save = (name, data) => writeFileSync(join(output, name), JSON.stringify(data, null, 2) + '\n')
+const space = mkdtempSync(join(tmpdir(), 'alula release '))
+const source = join(space, 'source')
+const node = (cwd, ...args) => run(cwd, process.execPath, args).toString()
+function check(name, ...args) {
+  console.error('Checking ' + name)
+  const raw = run(source, process.execPath, args, {log: name + '.json'})
+  const result = JSON.parse(raw)
+  return result
+}
+function install(role, file) {
+  const app = join(space, role)
+  mkdirSync(app)
+  writeFileSync(join(app, 'package.json'), '{"private":true,"type":"module"}')
+  node(app, npm, 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
+    '--no-save', '--package-lock=false', file)
+  return app
+}
+
+try {
+  mkdirSync(source)
+  run(source, 'tar', ['-xf', '-'], {input: run(root, 'git', ['archive', '--format=tar', commit])})
+  const old = join(space, 'previous.tgz')
+  writeFileSync(old, oldBytes)
+  const cli = Object.fromEntries(Object.keys(env).filter(k => /^ALULA_CLI(_03[5-8])?$/.test(k))
+    .map(k => [k, {version: run(source, env[k], ['version']).toString().trim(), sha256: digest(readFileSync(env[k]))}]))
+  console.error('Checking source tests')
+  const tests = run(source, process.execPath, ['--test', '--test-reporter=tap'], {log: 'source.tap'}).toString()
+  for (const key of ['fail', 'skipped', 'cancelled', 'todo'])
+    assert.match(tests, new RegExp('^# ' + key + ' 0\\r?$', 'm'))
+  const passed = Number(tests.match(/^# pass (\d+)/m)?.[1])
+  assert.ok(passed > 0)
+  const pkg = check('package', 'scripts/verify-package.mjs')
+  const [packed] = JSON.parse(node(source, npm, 'pack', '--json', '--offline', '--ignore-scripts',
+    '--pack-destination', output))
+  const candidate = join(output, basename(packed.filename))
+  assert.equal(digest(readFileSync(candidate)), pkg.sha256, 'Delivered archive differs from the tested package')
+  const provenance = {previous: {commit: pin.commit, sha256: pin.sha256},
+    candidate: {commit, sha256: pkg.sha256}, node: process.version, npm: node(root, npm, '-v').trim(),
+    playwright: playwright.version, cli}
+  save('inputs.json', provenance)
+  const rollback = check('rollback', 'scripts/verify-rollback.mjs', candidate, old)
+  assert.equal(rollback.ok, true)
+  const priorApp = install('prior', old)
+  const app = install('current', candidate)
+  env.ALULA_PACKAGE_ROOT = join(app, 'node_modules/alula')
+  const browsers = check('browsers', 'scripts/verify-browsers.mjs')
+  for (const name of ['chromium', 'firefox', 'webkit']) {
+    assert.equal(browsers.browsers[name]?.ok, true, name)
+    save(name + '.json', browsers.browsers[name])
+  }
+  assert.equal(browsers.ok, true)
+  const performance = check('performance', '--expose-gc', 'scripts/verify-performance.mjs', priorApp, app)
+  assert.equal(performance.ok, true)
+  assert.equal(digest(readFileSync(candidate)), pkg.sha256)
+  const report = {...provenance, sourceTests: passed, installedTests: pkg.tests}
+  save('release.json', report)
+  console.log(JSON.stringify(report))
+} finally {
+  rmSync(space, {recursive: true, force: true})
+}

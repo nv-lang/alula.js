@@ -70,3 +70,12 @@ Start fresh sessions on changed trees. On rollback, route new work to the
 verified prior deployment. Drain in-flight work with its compatible SDK and
 original tree, or pause it until that pair is available. Never join histories
 by machine name or rewrite a checkpoint to force a restore.
+
+## Release evidence
+
+Use [the release check](README.md#release-check) before accepting an SDK
+change. Pin the last accepted archive and its source commit independently of
+the candidate. Keep the report directory with the delivered archive. A failed
+run can leave diagnostic files. Only a completed run writes `release.json`.
+Record the browser versions and compare performance on the same host under
+similar load. Investigate a regression before changing a budget or baseline.

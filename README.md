@@ -57,6 +57,36 @@ ALULA_SRC=/path/to/source-036 node scripts/verify-admission.mjs 0.36
 ALULA_SRC=/path/to/source-035 node scripts/verify-admission.mjs 0.35
 ```
 
+## Release check
+
+Run from a clean Git checkout with Node 24, npm, Git, tar and the five CLI
+variables above. The previous archive must match the source commit and SHA-256
+in `scripts/release-baseline.json`. Keep that archive outside the checkout.
+The output directory must be new.
+
+Install the pinned browser toolchain once, separately from the SDK. On Linux
+use a host with the [Playwright browser dependencies](https://playwright.dev/docs/browsers).
+The following example uses a POSIX shell.
+
+```sh
+export PLAYWRIGHT_ROOT="$HOME/alula-browser-tools"
+npm install --prefix "$PLAYWRIGHT_ROOT" --no-audit --no-fund --save-exact playwright@1.66.1
+node "$PLAYWRIGHT_ROOT/node_modules/playwright/cli.js" install --only-shell chromium firefox webkit
+npm run verify:release -- /path/to/previous.tgz /path/to/new-report
+```
+
+The check extracts the current commit with Git, runs source and installed
+tests, and compares the delivered tarball with both offline builds. It then
+tests an upgrade and rollback between isolated installations, exercises the
+installed modules in Chromium, Firefox and WebKit and compares performance
+against the previous installation. The setup downloads tools. Package builds
+and consumer installs run offline with lifecycle scripts disabled.
+
+Keep `release.json`, the per-stage reports and the candidate archive together.
+A missing success report means the run did not finish successfully. Preserve
+failed reports for diagnosis. Run the separate Admission checks above when
+updating the native corpora. See the [SDK convention](CONVENTION.md).
+
 ## Inspect the application interface
 
 Call `describe()` on the result of `loadDecision(tree)` or on a
