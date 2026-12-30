@@ -170,6 +170,16 @@ as `answer:false`. A refusal has its own `refusal:CODE` outcome. Group
 calls support a bounded queue with a list or count result. The child
 interface and supported control flow remain restricted to this profile.
 
+Single calls accept a child result declared as `str`, `bool`, `int` or one
+flat record with `str`, `bool` and `int>=0` fields. Group calls require a
+record. The original `CallOutput` name retains its exact schema. The child
+can return the agent text, compare it with a string literal, or produce a
+nonnegative safe integer from a literal or count plus a constant. For
+example, Inspect returns a Finding with ready, points and detail. Permit
+reads its ready field. A delivery carries a string directly for str and
+JSON text for other types (canonical decimal for integers). Records use `$record` and `fields`. The loader
+checks the import and each field access before the first request.
+
 Use accept for the initial commit before dispatch. A parent restart step
 requeues an open request with its original ID. Dispatch reuses the child
 and can return its saved result again. Pump consumes up to 16 queued

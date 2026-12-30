@@ -180,3 +180,29 @@ export function resultCases(name,changed=false) {
   add('timeout',{do:'advance',on,ms:240},{do:'pump',on},{do:'restart'},refusal,{do:'pump'})
   return {pair,cases}
 }
+
+export const childNames=['Permit','Release','Receipt','Quantity']
+export function childCases(name) {
+  const tree=n=>JSON.parse(readFileSync(join(root,'../independent',n+'.alula.json')))
+  const parent=tree(name),child=tree(parent.parties[0].nested)
+  const start={do:'feed',event:{kind:'start',request:'root-1',input:{prompt:'inspect'}}}
+  const on='writer-1',request='editor-1'
+  const cases=[]
+  function add(label,...steps) {
+    cases.push({kind:'test',machine:name,name:name+' '+label,start_at:1000,steps:structuredClone([start,...steps])})
+  }
+  for(const input of ['clear','hold','']) {
+    const expected=name==='Quantity'?4:input==='clear'
+    add('reply '+JSON.stringify(input),{do:'feed',on,event:{kind:'answer',input,request}},
+      {do:'restart',expect:{queue:['send writer-1','in answer']}},{do:'dispatch'},
+      {do:'pump',expect:{outcome:'answer:'+expected,state:'Recorded'}},{do:'pump',expect:{queue:[],outcome:'answer:'+expected}})
+  }
+  const refusal={do:'pump',expect:{outcome:'refusal:NoResult',state:'Declined'}}
+  add('explicit refusal',{do:'feed',on,event:{kind:'failure',request,code:'ModelRefused'}},{do:'restart'},refusal,{do:'pump'})
+  add('timeout',{do:'advance',on,ms:350},{do:'pump',on},{do:'restart'},refusal,{do:'pump'})
+  const input={Permit:'{"$record":"Finding","fields":{"ready":false,"points":0,"detail":"hold"}}',Release:'false',Receipt:'clear',Quantity:'0'}[name]
+  const expected={Permit:false,Release:false,Receipt:true,Quantity:0}[name]
+  add('delivery',{do:'deliver',event:{kind:'answer',request:on,input}},{do:'restart'},
+    {do:'pump',expect:{outcome:'answer:'+expected}},{do:'pump'})
+  return {pair:{parent,child},cases}
+}

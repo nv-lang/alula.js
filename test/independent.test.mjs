@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},()=>{
@@ -13,9 +13,10 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    for(const f of ['libs','registry.md','journal.md','Caption.alula.md','IndexCard.alula.md','Rating.alula.md','Consent.alula.md'])
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames]
+    for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
-    for(const name of ['Caption','IndexCard','Rating','Consent']) {
+    for(const name of machines) {
       const result=compile(name)
       assert.equal(result.status,0,result.stdout+result.stderr)
       const file=name+'.alula.json'
@@ -146,5 +147,76 @@ test('Typed results reject mismatched expressions, foreign pending work and lost
       change(bad.parent)
       await assert.rejects(loadNested(bad),TypeError)
     }
+  }
+})
+
+test('Child declarations drive native delivery, recovery and refusal across four result types',{skip:!cli},async()=>{
+  for(const name of childNames) {
+    const suite=childCases(name)
+    const traces=await nestedTrace(suite,loadNested)
+    assert.equal(traces.flat().length,34)
+    const cases=checkNested(suite,traces)
+    nativeNested(cli,suite,cases)
+    cases[0].steps[1].expect.outcome='none'
+    nativeNested(cli,suite,[cases[0]],/outcome:/)
+    cases.at(-1).steps[3].expect.outcome='none'
+    nativeNested(cli,suite,[cases.at(-1)],/outcome:/)
+  }
+})
+
+test('Child schemas reject drift in either machine, imports and field projections',async()=>{
+  for(const change of [
+    p=>p.parent.parties[0].result='CallOutput',
+    p=>p.parent.parties[0].callee_types=[],
+    p=>p.parent.types.records[0].fields.reverse(),
+    p=>p.parent.data[5].type='?CallOutput',
+    p=>p.parent.ends.rows[0].answer.value.name='detail',
+    p=>p.parent.states[0].rows[0].actions[1].params[0].value.name='ready',
+    p=>p.child.ends.rows[0].answer.value.type='Other',
+    p=>delete p.child.ends.rows[0].answer.value.fields.ready,
+    p=>p.child.ends.rows[0].answer.value.fields.extra={op:'lit',value:true},
+    p=>p.child.ends.rows[0].answer.value.fields.ready.right.value=1,
+    p=>p.child.types.records[0].fields[1].type='str',
+    p=>p.child.types.records[0].fields[0].name='detail',
+    p=>p.child.ends.result='bool'
+  ]) {
+    const {pair}=childCases('Permit')
+    change(pair)
+    await assert.rejects(loadNested(pair),TypeError)
+  }
+  for(const name of ['Release','Receipt','Quantity']) {
+    const {pair}=childCases(name)
+    pair.parent.parties[0].callee_types=['Finding']
+    await assert.rejects(loadNested(pair),TypeError)
+    delete pair.parent.parties[0].callee_types
+    pair.child.ends.result=name==='Quantity'?'bool':'int'
+    await assert.rejects(loadNested(pair),TypeError)
+  }
+})
+
+test('Invalid deliveries fail atomically and replay cannot transplant a queued child result',async()=>{
+  const record=fields=>JSON.stringify({$record:'Finding',fields:{ready:false,points:0,detail:'hold',...fields}})
+  const invalid={
+    Permit:[record({ready:0}),record({points:-1}),record({detail:null}),record({extra:1}),
+      record({ready:undefined}),record({}).replace('Finding','CallOutput'),'bad'],
+    Release:['0','"false"','null','{}'],Quantity:['false','0.1','1.0000000000000001','9007199254740992','"0"'],Receipt:[false,0,null]
+  }
+  for(const name of childNames) {
+    const suite=childCases(name)
+    const f=await loadNested(suite.pair)
+    const m=f.create()
+    const [start,delivery]=suite.cases.at(-1).steps
+    m.step(start)
+    const before=m.checkpoint()
+    for(const input of invalid[name]) {
+      assert.throws(()=>m.step({...delivery,event:{...delivery.event,input}}),TypeError)
+      assert.deepEqual(m.checkpoint(),before)
+    }
+    m.step(delivery)
+    const saved=m.checkpoint()
+    const other=await loadNested(childCases(name==='Permit'?'Release':'Permit').pair)
+    assert.throws(()=>other.restore(saved),TypeError)
+    saved.history[1].event.input=invalid[name][0]
+    assert.throws(()=>f.restore(saved),TypeError)
   }
 })

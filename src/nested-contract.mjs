@@ -15,7 +15,7 @@ const empty={op:'list',items:[]}
 const init=(name,type,expr)=>({name,type,initial:{expr}})
 const from=({name,type})=>({name,type,initial:{from_input:name}})
 const arg=(field,value)=>({field,value,reads:'party'})
-const output={name:'CallOutput',fields:[{name:'answer',type:'str'},{name:'score',type:'int>=0'}]}
+const legacy={name:'CallOutput',fields:[{name:'answer',type:'str'},{name:'score',type:'int>=0'}]}
 const inputs=[{name:'label',type:'str'},{name:'count',type:'int>=0'},{name:'profile',type:'str'}]
 const natural=x=>Number.isSafeInteger(x)&&x>=0
 const positive=x=>natural(x)&&x>0
@@ -43,14 +43,14 @@ function source(x,name) {
 
 // The evaluator only sees trees whose complete paths have been checked.
 // A slot is optional only where the corresponding runtime can omit it.
-function common(t,role,callee) {
+function common(t,role,callee,output) {
   const group=role==='group',kid=role==='child'
   const extra=group&&t.constants?' constants':(group||kid&&t.params)?' params':''
   keys(t,'kind alula_version machine revision title types input data parties request_limit signals includes initial error_end common_events states ends'+extra)
   check(t.kind==='machine'&&t.alula_version==='0.38'&&t.revision===1,'nested version')
   id(t.machine)
   text(t.title,'title')
-  keys(t.types,'records variants')
+  keys(t.types,t.types.records?'records variants':'variants')
   keys(t.input,'fields')
   keys(t.ends,'result rows')
   const [party,enhanced]=tuple(t.parties,2)
@@ -70,10 +70,10 @@ function common(t,role,callee) {
     keys(party,'name id kind result counter')
     check(party.kind==='agent'&&party.result==='str','agent')
   } else {
-    keys(party,'name id kind nested input callee_types result profile counter')
+    keys(party,'name id kind nested input result profile counter'+(output.fields?' callee_types':''))
     check(party.kind==='machine'&&party.nested===callee&&party.result===output.name,'child contract')
     same(party.input,inputs,'child input')
-    same(party.callee_types,[output.name],'child output')
+    if(output.fields) same(party.callee_types,[output.name],'child output')
     if(group) {
       const prefix=party.profile.left
       literal(prefix,string)
@@ -126,9 +126,38 @@ const assign=(target,value)=>({do:'assign',target,value})
 const lost=x=>({work_lost:[['reason',call('text',x)]]})
 const worked=x=>({worked:[['text',x]]})
 
+function declaration(t) {
+  const name=id(t.ends.result)
+  if(!t.types.records) {
+    check(['str','bool','int'].includes(name),'scalar type')
+    return {name}
+  }
+  const [record]=tuple(t.types.records,1)
+  keys(record,'name fields')
+  check(record.name===name&&!['str','int','bool','PauseReason','State','FailCode'].includes(name),'record name')
+  unique(list(record.fields,'fields',false).map(f=>f.name))
+  for(const f of record.fields) {
+    keys(f,'name type')
+    check(['str','bool','int>=0'].includes(f.type),'field type')
+  }
+  if(name===legacy.name) same(record,legacy,'reserved CallOutput')
+  return record
+}
+
+function projection(output,base,expr,type) {
+  if(!output.fields) {
+    check(output.name===type,'scalar projection')
+    same(expr,base,'scalar binding')
+    return
+  }
+  const f=output.fields.find(f=>f.name===expr.name)
+  check(f&&type===(f.type==='int>=0'?'int':f.type),'field type')
+  same(expr,field(base,f.name),'field binding')
+}
+
 function childContract(t) {
   const {party,halt,error}=common(t,'child')
-  same(t.types.records,[output],'record declaration')
+  const output=declaration(t)
   same(t.input.fields,inputs,'callee input')
   const [work,done]=tuple(t.states,5)
   const [caption,issue]=tuple(t.data.slice(7),2).map(d=>d.name)
@@ -153,18 +182,39 @@ function childContract(t) {
   for(const [i,row] of [timeout,failed].entries())
     response(row,i+2,halt.name,'failure',()=>assign(issue,lit(reasons[i])),
       x=>({...lost(x),...i?{callee_failed:[['reason',call('text',x)]]}:{callee_silent:[['label',ref('label')]]}}),!i)
-  same(done,{name:done.name,kind:'end',reads:['count',caption]},'child answer reads')
+
   same(halt,{name:halt.name,kind:'end',reads:['reason',issue],except:{field:issue,values:['']}},'child halt')
-  const score=t.ends.rows[0].answer.value.fields.score
+  const value=t.ends.rows[0].answer.value
   let increment=0
-  if(score.op==='lit') literal(score,natural)
-  else if(score.op==='+') {
-    increment=literal(score.right,natural)
-    same(score,binary('+',ref('count'),lit(increment)),'score addition')
-  } else same(score,ref('count'),'score')
-  ends(t,done,output.name,{op:'record',type:output.name,fields:{answer:required(caption),score}},
+  const reads=new Set()
+  function scalar(type,x) {
+    if(type==='str'||type==='bool') {
+      reads.add(caption)
+      const answer=required(caption)
+      if(type==='str') same(x,answer,'answer binding')
+      else same(x,binary('==',answer,lit(literal(x.right,string))),'answer comparison')
+    } else if(x.op==='lit') literal(x,natural)
+    else {
+      reads.add('count')
+      if(x.op==='+') {
+        const delta=literal(x.right,natural)
+        increment=Math.max(delta,increment)
+        same(x,binary('+',ref('count'),lit(delta)),'score addition')
+      } else same(x,ref('count'),'score')
+    }
+  }
+  if(output.fields) {
+    keys(value,'op type fields')
+    check(value.op==='record'&&value.type===output.name,'result constructor')
+    exact(value.fields,output.fields.map(f=>f.name),'result fields')
+    for(const f of output.fields) scalar(f.type,value.fields[f.name])
+  } else scalar(output.name,value)
+  // Older CallOutput fixtures retain the count read for a literal score.
+  if(output.name===legacy.name) reads.add('count')
+  same(done,{name:done.name,kind:'end',reads:['count',caption].filter(x=>reads.has(x))},'child answer reads')
+  ends(t,done,output.name,value,
     [[error.name,1,lit(true)],...reasons.map((r,i)=>[halt.name,i+1,binary('==',ref(issue),lit(r)),issue])])
-  return increment
+  return {output,increment}
 }
 
 function request(appeal,party,name,group,increment) {
@@ -175,50 +225,55 @@ function request(appeal,party,name,group,increment) {
   check(natural(literal(count.value,natural)+increment),'score overflow')
   same(appeal.inputs,[arg('label',label.value),arg('count',count.value)],'request fields')
 }
-function single(t,child,increment) {
-  const {party,error}=common(t,'single',child.machine)
+function single(t,child,{output,increment}) {
+  const {party,error}=common(t,'single',child.machine,output)
   const [appeal,done,failed]=tuple(t.states,6)
   const [input]=tuple(t.input.fields,1)
   same(input,{name:id(input.name),type:'str'},'parent input')
-  same(t.types.records,[output],'parent record')
+  same(t.types.records,output.fields?[output]:undefined,'parent record')
   const [,proof,fault]=tuple(t.data.slice(4),3).map(d=>d.name)
-  same(t.data.slice(4),[from(input),init(proof,'?CallOutput',lit(null)),init(fault,'str',lit(''))],'parent data')
+  same(t.data.slice(4),[from(input),init(proof,'?'+output.name,lit(null)),init(fault,'str',lit(''))],'parent data')
   keys(appeal,'name kind reads party inputs rows')
   request(appeal,party,input.name,false,increment)
   const [ok,loss]=tuple(appeal.rows,2)
-  response(ok,1,done.name,'answer',x=>assign(proof,x),x=>({
-    ...worked(field(x,'answer')),child_answered:[['answer',field(x,'answer')],['score',call('text',field(x,'score'))]]}))
+  response(ok,1,done.name,'answer',x=>assign(proof,x),x=>{
+    const log=ok.actions.find(a=>a.do==='journal')
+    if(log.code==='child_answered') {
+      check(output.name===legacy.name,'legacy journal')
+      return {child_answered:[['answer',field(x,'answer')],['score',call('text',field(x,'score'))]]}
+    }
+    const expr=log.params[0].value
+    if(!output.fields&&output.name!=='str') return worked(call('text',x))
+    projection(output,x,expr,'str')
+    return worked(expr)
+  })
   response(loss,2,failed.name,'failure',x=>assign(fault,call('text',x)),
     x=>({...lost(x),child_failed:[['code',call('text',x)]]}))
   same(done,{name:done.name,kind:'end',reads:[proof]},'parent answer reads')
   same(failed,{name:failed.name,kind:'end',reads:[fault]},'failure reads')
-  const answer=field(required(proof),'answer')
-  const score=field(required(proof),'score')
-  const expr=t.ends.rows[0].answer.value
+  const base=required(proof)
+  const value=t.ends.rows[0].answer.value
   const result=t.ends.result
-  let value
-  switch(result) {
-    case 'str':
-      value=expr.op==='call'?call('concat',answer,call('text',score)):answer
-      break
-    case 'int':
-      value=score
-      break
-    case 'bool':
-      value=binary('==',answer,lit(literal(expr.right,string)))
-      break
-    default: check(false,'parent result type')
-  }
+  if(result==='str'&&value.fn==='concat') {
+    const [left,right]=tuple(value.args,2)
+    projection(output,base,left,'str')
+    projection(output,base,right.args[0],'int')
+    same(value,call('concat',left,call('text',right.args[0])),'concat')
+  } else if(result==='bool'&&value.op==='==') {
+    projection(output,base,value.left,'str')
+    same(value,binary('==',value.left,lit(literal(value.right,string))),'compare')
+  } else projection(output,base,value,result)
   ends(t,done,result,value,[[failed.name,1,lit(true),fault],[error.name,1,lit(true)]])
 }
 
-function group(t,child,increment) {
-  const {party,error}=common(t,'group',child.machine)
+function group(t,child,{output,increment}) {
+  const {party,error}=common(t,'group',child.machine,output)
   const [input]=tuple(t.input.fields,1)
   const name=id(input.name)
   same(input,{name,type:'[]str'},'group input')
+  check(output.fields,'group record result')
   const record=id(t.types.records[0].name)
-  check(!['CallOutput','PauseReason','FailCode'].includes(record),'group record')
+  check(![output.name,'PauseReason','FailCode'].includes(record),'group record')
   same(t.types.records,[{name:record,fields:[{name:'name',type:'str'},{name:'attempt',type:'int>=0'}]},output],'member schema')
   const [,,map,answered,lost]=tuple(t.data.slice(4),5)
   const [,key,value]=tuple(map.initial.expr.args,3)
@@ -258,7 +313,11 @@ function group(t,child,increment) {
     const params=[['party',ref('party')],[key,value]]
     return {['job_'+suffix]:params,['lens_'+suffix]:params}
   }
-  response(ok,1,join.name,'answer',push(yes),x=>logs('answered','answer',field(x,'answer')))
+  response(ok,1,join.name,'answer',push(yes),x=>{
+    const expr=ok.actions.find(a=>a.do==='journal').params[1].value
+    projection(output,x,expr,'str')
+    return logs('answered','answer',expr)
+  })
   response(loss,2,join.name,'failure',push(no),x=>logs('lost','code',call('text',x)))
   fork(join,[name,yes,no],binary('>=',binary('+',length(yes),length(no)),length(name)))
   same(done,{name:done.name,kind:'end',reads:[yes]},'group answer reads')
@@ -270,7 +329,7 @@ export function validate(pair) {
   keys(pair,'parent child')
   const {parent,child}=pair
   unique([parent.machine,child.machine])
-  const increment=childContract(child)
-  if(parent.parties[0].id==='') group(parent,child,increment)
-  else single(parent,child,increment)
+  const contract=childContract(child)
+  if(parent.parties[0].id==='') group(parent,child,contract)
+  else single(parent,child,contract)
 }

@@ -1,4 +1,4 @@
-import {resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
+import {childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -244,6 +244,14 @@ try {
         assert.deepEqual(proof,await nestedTrace(independent,loadNested))
         checkNested(independent,proof)
         browser.checks.independent={histories:proof.length,steps:proof.flat().length}
+        browser.checks.children=[]
+        for(const name of childNames) {
+          const suite=childCases(name)
+          const runs=await tab.evaluate(nestedTrace,suite)
+          assert.deepEqual(runs,await nestedTrace(suite,loadNested))
+          checkNested(suite,runs)
+          browser.checks.children.push({name,histories:runs.length,steps:runs.flat().length})
+        }
         browser.checks.results=[]
         for(const name of ['Rating','Consent']) for(const changed of [false,true]) {
           const suite=resultCases(name,changed)

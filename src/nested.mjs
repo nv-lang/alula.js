@@ -27,13 +27,24 @@ function observe(m) {
     outcome:!result?'none':result.kind==='failure'?'refusal:'+result.code:
       'answer:'+(string(result.input)?result.input:JSON.stringify(result.input))}
 }
-function record(input) {
-  check(string(input),'record input')
+function delivered(input,child) {
+  check(string(input),'result input')
+  const type=child.ends.result
+  if(type==='str') return input
   let value
-  try { value=JSON.parse(input) } catch { check(false,'record JSON') }
+  try { value=JSON.parse(input) } catch { check(false,'result JSON') }
+  if(type==='int'||type==='bool') {
+    check(type==='int'?Number.isSafeInteger(value)&&String(value)===input:typeof value==='boolean','scalar type')
+    return value
+  }
+  const fields=child.types.records[0].fields
   keys(value,'$record fields')
-  keys(value.fields,'answer score')
-  check(value.$record==='CallOutput'&&string(value.fields.answer)&&natural(value.fields.score),'record type')
+  check(value.$record===type,'record name')
+  exact(value.fields,fields.map(f=>f.name),'record fields')
+  for(const f of fields) {
+    const v=value.fields[f.name]
+    check(f.type==='str'?string(v):f.type==='bool'?typeof v==='boolean':natural(v),'field type')
+  }
   return value
 }
 function runtime(pair,startAt,limit,roots={parent:null}) {
@@ -118,7 +129,7 @@ function runtime(pair,startAt,limit,roots={parent:null}) {
     const a=end.answer
     const result=a.kind==='answer'?evaluate(a.value,m.data):null
     if(result?.$record) {
-      result.fields=Object.fromEntries(t.types.records[0].fields.map(f=>[f.name,result.fields[f.name]]))
+      result.fields=Object.fromEntries(t.types.records[0].fields.map(f=>f.name).sort().map(k=>[k,result.fields[k]]))
     }
     m.result=a.kind==='answer'?{kind:'answer',input:result,request:m.data.call_request_id}:
       {kind:'failure',code:a.code.name,request:m.data.call_request_id}
@@ -203,7 +214,7 @@ function runtime(pair,startAt,limit,roots={parent:null}) {
         check(root&&e?.kind==='answer','deliver answer')
         keys(e,'kind request input')
         check(m.inbox.length<16,'inbox full')
-        m.inbox.push({kind:'answer',request:text(e.request,'request'),input:record(e.input)})
+        m.inbox.push({kind:'answer',request:text(e.request,'request'),input:delivered(e.input,child)})
         break
       case 'advance':
         check(!root&&natural(ms)&&natural(now+ms),'clock')
