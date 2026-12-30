@@ -582,4 +582,12 @@ Base 5de56a904cff87040e774ee3d46c0607a28838a2. Both queue reads stable.
 
 - [x] Compare integer expressions with a common base, literal factors and shifts after validating the original operations.
 - [x] Exercise reversed subtraction, negative and zero factors, nested scaling, bounded coefficient growth, overflow and changed checkpoints.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Linear 0.38
+
+Base 096f1448383a3947f31ea50778e0ed1ef85e70f4. Both queue reads stable.
+
+- [x] Check cancellation across multiple integer terms and commuted products after validating the original operations.
+- [x] Exercise lost terms, signs, changed coefficients, overflow, zero divisors, exhausted analysis budget and checkpoint identity.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

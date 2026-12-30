@@ -561,3 +561,9 @@ Each intermediate must fit the safe integer range even when the final answer is 
 ScaleDelta, ScaleReverse, ScaleSum and ScaleChain cover 44 histories and 252 steps. The Affine extension follows literal multiplication on either side in addition to the shifts above. It tracks an exact coefficient and offset for one common expression. Equal coefficients cancel in differences, opposite coefficients cancel in sums, and identical coefficients and offsets allow the repeated operand checks.
 
 When the coefficient would exceed the safe integer range, the loader stops decomposition at that product and compares the remaining trees directly. The original operands must still pass every type, divisor and intermediate range check. The proof does not combine unrelated variables or distribute products of two variable expressions.
+
+### Multiple integer terms in group summaries
+
+LinearOrder, LinearExpand, LinearSigns and LinearProduct cover 44 histories and 252 steps. After checking both original operands the loader collects signed terms across sums, differences, negation and multiplication by literals. A product of two variable expressions remains one term with interchangeable integer factors. Matching terms must cancel exactly to prove a constant. Equal operands for division or remainder still require a nonzero divisor.
+
+This extra analysis visits up to 64 nodes across the operands per comparison and limits each propagated coefficient to the safe integer range. If either limit is exceeded the partial proof is discarded and interval checks apply. The loader does not expand products of sums or assume a relationship between different variables.

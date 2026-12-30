@@ -2183,3 +2183,27 @@ export function affineInvalid(){
     return pair
   }))
 }
+
+export const linearNames=['LinearOrder','LinearExpand','LinearSigns','LinearProduct']
+export function linearCases(name){
+  return countCases(name,(ok,lost)=>{
+    const share={LinearOrder:36,LinearExpand:-24,LinearSigns:18,LinearProduct:-14}[name]
+    const shares=[-4,ok-2,4].filter(n=>n>=-4&&n<=4).map(()=>share)
+    return 'answer:'+JSON.stringify({$record:name.slice(6)+'Series',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function linearInvalid(){
+  return linearNames.flatMap(name=>[0,1,2,3].map(index=>{
+    const {pair}=linearCases(name)
+    const d=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    if(index===0) d.left.right.value=0
+    if(index===1) d.left.right.value=false
+    if(index===2) d.left.right={op:'+',left:{op:'lit',value:Number.MAX_SAFE_INTEGER},right:{op:'lit',value:1}}
+    if(index===3) {
+      d.op='-'
+      d.right=structuredClone(d.left)
+    }
+    return pair
+  }))
+}

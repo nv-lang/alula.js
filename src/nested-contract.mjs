@@ -333,6 +333,33 @@ function affine(node) {
   }
   return {base:canonical(node),scale,offset}
 }
+// Prove a constant sum or difference without rewriting the runtime tree.
+// Budget exhaustion discards the entire proof, including partial cancellations.
+function linearConstant(left,right,add) {
+  const terms=new Map()
+  let offset=0n,budget=64
+  function collect(node,factor) {
+    if(--budget<0||factor>9007199254740991n||factor< -9007199254740991n) return false
+    const {op,left,right}=node
+    if(op==='lit') {
+      offset+=factor*BigInt(node.value)
+      return true
+    }
+    if(op==='neg') return collect(node.operand,-factor)
+    if(op==='+'||op==='-')
+      return collect(left,factor)&&collect(right,op==='+'?factor:-factor)
+    if(op==='*'&&left.op==='lit') return collect(right,factor*BigInt(left.value))
+    if(op==='*'&&right.op==='lit') return collect(left,factor*BigInt(right.value))
+    // A product is one opaque term. Only its two integer factors commute.
+    const key=op==='*'?JSON.stringify([canonical(left),canonical(right)].sort()):canonical(node)
+    const total=(terms.get(key)??0n)+factor
+    if(total===0n) terms.delete(key)
+    else terms.set(key,total)
+    return true
+  }
+  if(collect(left,1n)&&collect(right,add?1n:-1n)&&!terms.size) return offset
+  return null
+}
 function segmentBounds(op,a,b) {
   if(op==='+') return interval(a.min+b.min,a.max+b.max)
   if(op==='-') return interval(a.min-b.max,a.max-b.min)
@@ -768,6 +795,11 @@ function summaryReads(schema,value,collections,t) {
           if(x.op==='+'&&left.scale===-right.scale) return interval(left.offset+right.offset)
           if(['*','/','%'].includes(x.op)&&left.scale===right.scale&&left.offset===right.offset)
             return repeatedBounds(x.op,a)
+        }
+        const constant=linearConstant(x.left,x.right,x.op==='+')
+        if(constant!==null) {
+          if(x.op==='+'||x.op==='-') return interval(constant)
+          if(constant===0n) return repeatedBounds(x.op,a)
         }
         return bounds(x.op,a,b)
       }
