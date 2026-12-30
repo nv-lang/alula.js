@@ -507,3 +507,9 @@ Base 0959b47e225ed5e4c19fdc215c0080a1a130ba76. Both queue reads stable.
 
 - [x] Race different first payloads and recover both winner orders after a committed receiver crash.
 - [x] Check expiry −1/0/+1, delayed writers, independent instance keys and replay after pruning. Separate receiver policy from SDK time.
+
+## §3 — bounded receipt window
+Base 9cc8b8067f3ecd552c72b7ece6af93bd871352e0. Both queue reads stable.
+
+- [x] Keep a contiguous receiver sequence and three recent answers per provisioned instance. Reject gaps and retired sends.
+- [x] Compare retry chains with CLI, restart across pruning commits, race delayed and live writers, and demonstrate failures without the sequence fence or gap check.

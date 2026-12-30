@@ -178,5 +178,13 @@ export function timerEffects(alternate=false) {
     deliver(done(1,task)),restart(),
     {...pump(),expect:{sent:['agent-1'],cancelled:[],queue:[],outcome:'answer:'+task}}
   ]})
+  const chain=[{do:'accept',event:{kind:'start'}}]
+  for(let n=1;n<=8;n++) {
+    const event=n===8?done(n,'final'):{...again,request:'agent-'+n}
+    chain.push(restart(),send(),restart(),{do:'accept',event})
+  }
+  chain.push({...restart(),expect:{sent:Array.from({length:8},(_,i)=>'agent-'+(i+1)),
+    open:[],cancelled:[],queue:[],outcome:'answer:final'}})
+  cases.push({kind:'test',machine:tree.machine,name:'receipt window',start_at:1000,steps:chain})
   return {kind:'timerEffects',variants:true,tree,cases}
 }

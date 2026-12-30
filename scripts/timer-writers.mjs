@@ -10,7 +10,7 @@ import {timerEffects} from './variant-cases.mjs'
 const queues=[['send agent-1'],['send agent-2'],['in answer','in answer'],[]]
 
 // Release only after each process has independently loaded the saved point.
-export async function writers(path,instance,revision,specs,action,worker='./timer-writer.mjs') {
+export async function writers(path,instance,revision,specs,action,worker='./timer-writer.mjs',queue=queues[revision]) {
   const handles=[]
   try {
     for(const [app,mode,...args] of specs) {
@@ -38,7 +38,7 @@ export async function writers(path,instance,revision,specs,action,worker='./time
         return kill?mode:status
       }})
     }
-    for(const h of handles) assert.deepEqual(await h.ready,{revision,queue:queues[revision]})
+    for(const h of handles) assert.deepEqual(await h.ready,{revision,queue})
     return await action(handles)
   } finally {
     for(const {child} of handles) if(child.connected) child.kill('SIGKILL')

@@ -449,6 +449,10 @@ write fails. Keep receiver deduplication active across that entire interval.
 If the original reply expires while an old checkpoint can still be replayed,
 keep a retired key and reject further sends for that key. The host chooses
 the retention period independently of the machine deadline.
+For a trusted, gap-free sequence, a receiver can instead keep the last
+committed number and a short window of answers. Reject older requests
+whose answers are gone. Never reset that number under a reused identity.
+The SDK does not enforce this receiver policy.
 
 At the deadline, `advance` only moves the logical clock. A matching reply
 already in the batch processed by `pump` wins. Pumping first with an empty

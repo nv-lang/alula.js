@@ -1,3 +1,4 @@
+import {receiptWindow} from './receipt-window.mjs'
 import {timerReceipts} from './timer-receipts.mjs'
 import {timerWriters} from './timer-writers.mjs'
 import {timerHost} from './timer-host.mjs'
@@ -119,6 +120,7 @@ async function verify(previousDir, candidateDir) {
   report.timerHost=timerHost(candidateDir,loadVariants)
   report.timerWriters=await timerWriters(candidateDir)
   report.timerReceipts=await timerReceipts(candidateDir)
+  report.receiptWindow=await receiptWindow(candidateDir)
   const {loadNested} = await installedNested(candidateDir)
   const independent=independentCases()
   const catalog=await loadNested(independent.pair)
