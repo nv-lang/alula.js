@@ -87,6 +87,39 @@ A missing success report means the run did not finish successfully. Preserve
 failed reports for diagnosis. Run the separate Admission checks above when
 updating the native corpora. See the [SDK convention](CONVENTION.md).
 
+### Application rollout rehearsal
+
+Run `npm run verify:rollout` for application acceptance. This runs the
+entire release check, then requires all three additional stages before
+writing `release.json`. Check its `application` field. The standalone SDK
+check above does not certify applications.
+
+Prepare the NovaUI test toolchain (including Python, Nova and its standard
+library), and a Canopus repository containing commit
+`bcc6b5fb7d19e664dbca670511ee9d4637c4f62b`. Use the reviewed NovaUI commit
+from the locally accepted 012 bundle. The archive is verified before use.
+
+```sh
+export CANOPUS=/path/to/canopus
+export ALULA_NOVA_UI_ARCHIVE=/path/to/novaui.tar
+git -C /path/to/nova-ui archive --format=tar 497db13d4bf55339a32208f7799cbc856e31950e > "$ALULA_NOVA_UI_ARCHIVE"
+npm run verify:rollout -- /path/to/previous.tgz /path/to/new-report
+```
+
+- `novaui.json` requires all 895 Node tests in each layout with the 0.36.0
+  CLI. Separate TAP logs cover the SDK checkout and installed candidate.
+  Kanban proposals cross installations in both directions. Only the Node
+  application suite runs here. Native UI builds are outside this check.
+- `fallback.json` records a temporary CLI and SDK selector. A real 0.37
+  compiler, a false 0.38 label over 0.39 trees and a wrong native result
+  each trigger rollback. A clean run must then reopen the saved work and
+  commit once. This test never changes the active system compiler.
+- `backlog.json` requires a minute of loopback unavailability, durable
+  storage, retries across installations and 100 effects in order. With
+  receiver deduplication disabled the lost reply must cause a 101st write.
+  These are controlled local failures. They cannot establish availability
+  or deduplication guarantees for an external service.
+
 ### Checking new Alula releases
 
 Run `npm run verify:upstream` to compare public Git tags from v0.34.0

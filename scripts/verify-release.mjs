@@ -11,7 +11,8 @@ import {fileURLToPath} from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const npm = process.env.npm_execpath
-const [previous, destination, ...extra] = process.argv.slice(2)
+const rollout = process.argv[2] === '--rollout'
+const [previous, destination, ...extra] = process.argv.slice(rollout ? 3 : 2)
 assert.ok(previous && destination && !extra.length, 'npm run verify:release -- PREVIOUS.tgz NEW_REPORT_DIR')
 assert.ok(npm && basename(npm) === 'npm-cli.js', 'Run through npm')
 assert.equal(process.versions.node.split('.')[0], '24')
@@ -27,6 +28,11 @@ for (const key of ['PLAYWRIGHT_ROOT', 'ALULA_CLI', 'ALULA_CLI_035', 'ALULA_CLI_0
 delete env.ALULA_RECORD_TAGS
 const legacyBytes = env.ALULA_LEGACY_ARCHIVE ? readFileSync(env.ALULA_LEGACY_ARCHIVE) : null
 if (legacyBytes) assert.equal(digest(legacyBytes), pin.legacy.sha256, 'Unexpected legacy SDK archive')
+if (rollout) {
+  env.ALULA_NOVA_UI_ARCHIVE = realpathSync(env.ALULA_NOVA_UI_ARCHIVE)
+  env.CANOPUS = realpathSync(env.CANOPUS)
+  env.ALULA_OUTAGE_MS = '60000'
+}
 const preview = env.ALULA_CLI_CANDIDATE ? realpathSync(env.ALULA_CLI_CANDIDATE) : null
 const tagsFile = env.ALULA_TAGS_FILE ? realpathSync(env.ALULA_TAGS_FILE) : null
 const playwright = JSON.parse(readFileSync(join(env.PLAYWRIGHT_ROOT, 'node_modules/playwright/package.json')))
@@ -157,7 +163,34 @@ try {
   const performance = check('performance', '--expose-gc', 'scripts/verify-performance.mjs', priorApp, app)
   assert.equal(performance.ok, true)
   assert.equal(digest(readFileSync(candidate)), pkg.sha256)
-  const report = {...provenance, cases, transitions:endurance.transitions, sourceTests: passed, installedTests: pkg.tests}
+  let application
+  if (rollout) {
+    const ui = check('novaui', 'scripts/verify-novaui.mjs', priorApp, app, output)
+    assert.equal(ui.ok, true)
+    assert.deepEqual(ui.layouts.map(item=>[item.layout,item.pass,item.skipped]), [['checkout',895,0],['npm',895,0]])
+    assert.equal(ui.transfers.length, 4)
+    for (const entry of ui.transfers) assert.deepEqual(entry.statuses, ['approved','cancelled','expired'])
+    const fallback = check('fallback', 'scripts/verify-fallback.mjs', priorApp, app)
+    assert.equal(fallback.ok,true)
+    assert.deepEqual(fallback.attempts.map(t=>t.reason),['cli_format','compile_format','native_decision_differs'])
+    assert.ok(fallback.attempts.every(t=>t.restored===cli.ALULA_CLI_038.sha256))
+    assert.equal(fallback.effects,1)
+    const queue = check('backlog', 'scripts/verify-backlog.mjs', priorApp, app)
+    assert.equal(queue.ok,true)
+    assert.equal(queue.count,100)
+    assert.equal(queue.backlog.effects,queue.count)
+    assert.equal(queue.backlog.records,queue.count)
+    assert.ok(queue.backlog.outage.ms>=60000)
+    assert.ok(queue.backlog.outage.attempts.length>=10)
+    assert.equal(queue.controls[0].effects,queue.count+1)
+    assert.equal(queue.controls[0].detected,true)
+    application={novaUI:ui.commit, archive:ui.digest, tests:ui.layouts,
+      rollbacks:fallback.attempts.length, outageMs:queue.backlog.outage.ms, effects:queue.backlog.effects}
+    checkInstallation(app,candidate)
+    checkInstallation(priorApp,old)
+    assert.equal(digest(readFileSync(candidate)), pkg.sha256)
+  }
+  const report = {...provenance, application, cases, transitions:endurance.transitions, sourceTests: passed, installedTests: pkg.tests}
   save('release.json', report)
   console.log(JSON.stringify(report))
 } finally {
