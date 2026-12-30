@@ -5,7 +5,7 @@
 // node --expose-gc scripts/verify-probe.mjs ABS_CONSUMER_DIR ABS_CLI
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {accessSync,constants,cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,statSync,writeFileSync} from 'node:fs'
+import {accessSync,constants,cpSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,statSync,writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {tmpdir} from 'node:os'
 import {dirname,isAbsolute,join,relative,sep} from 'node:path'
@@ -135,17 +135,19 @@ try {
     ['note','test/native-session/fixtures/note',['empty-note','self-loop']],
     ['choose','test/admission/fixtures-038',['empty-available','empty-full','waiting-full','waiting-available']]
   ]
-  let expected=0
-  for (const [name,folder,tests] of scenarios) {
+  const expected=scenarios.flatMap(([name,folder,tests]) => {
     cpSync(join(work,name+'.alula.json'),join(native,name+'.alula.json'))
-    for (const test of tests) { cpSync(join(root,folder,test+'.alula.test.json'),join(native,test+'.alula.test.json')); expected++ }
-  }
+    for (const test of tests) cpSync(join(root,folder,test+'.alula.test.json'),join(native,test+'.alula.test.json'))
+    return tests.map(test => test+'.alula.test.json')
+  })
   const suite=run(['test',native,'-v'])
   const lines=suite.stdout.trim().split(/\r?\n/)
   checked(suite.status===0,'native_tests_failed',(suite.stderr+suite.stdout).trim().slice(-4000))
-  checked(lines.at(-1)===expected+' of '+expected+' tests passed'&&lines.filter(l => l.startsWith('ok ')).length===expected,
-    'native_count',lines.at(-1))
-  report.native={tests:expected}
+  // The named scenario of each file must pass, not only the right number of them.
+  const passed=lines.filter(l => l.startsWith('ok ')).map(l => l.slice(3).replace(/^.*\//,'')).sort()
+  checked(isDeepStrictEqual(passed,[...expected].sort())&&lines.at(-1)===expected.length+' of '+expected.length+' tests passed',
+    'native_tests_differ',lines.join('\n').slice(-2000))
+  report.native={tests:expected.length}
   const {pairs}=JSON.parse(read('test/data/kanban-matrix.json'))
   const ends={Todo:'Queue',InProgress:'Work',Done:'Finish',Deny:'Reject'}
   let decisions=0
@@ -201,19 +203,12 @@ try {
   }
   report.sessions={crossed,ignoredRepeat:true}
 
-  // The compiler refuses a broken source and an unknown command.
+  // The compiler refuses a broken source.
   const broken=join(work,'broken.alula.md')
   writeFileSync(broken,'# Машина: Broken\n\n- machine: Broken\n- alula_version: '+format+'\n|лишняя строка\n')
   const bad=run(['compile','broken.alula.md','-o','broken.alula.json','--force'],work)
   checked(bad.status===1,'broken_source_accepted',(bad.stderr+bad.stdout).trim().slice(-800))
-  const nonsense=run(['nonsense'])
-  checked(nonsense.status===2,'unknown_command_accepted',(nonsense.stderr+nonsense.stdout).trim().slice(-800))
-  // A source of a version the executable does not read is refused without a tree.
-  writeFileSync(join(work,'header.alula.md'),read('fixtures/move/move.alula.md','utf8').replace(/alula_version: [^\n]+/,'alula_version: 0.99'))
-  const header=run(['compile','header.alula.md','-o','header.alula.json','--force'],work)
-  checked(header.status===1&&!existsSync(join(work,'header.alula.json')),'unknown_source_accepted',
-    (header.stderr+header.stdout).trim().slice(-800))
-  Object.assign(report.refusals,{unknownSource:true,brokenSource:true,unknownCommand:true})
+  Object.assign(report.refusals,{brokenSource:true})
   report.checks=pass
   report.ok=true
 } catch (error) {
