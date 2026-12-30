@@ -52,3 +52,5 @@ checkpoints and malformed nested values. Exercise deliberate faults in
 queue persistence and timer handling before crediting this profile.
 Keep existing loaders closed to these trees. Track unsupported features
 separately, including external delivery guarantees beyond the interpreter.
+
+The [AlulaJsGoal workflow](../workflows/development/README.md) tracks acceptance of each batch.
