@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -567,4 +567,34 @@ test('Local renaming preserves results but separates checkpoints',{skip:!cli},as
   const next=await loadNested(suite.pair)
   assert.throws(()=>next.restore(run.checkpoint()),TypeError)
   nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
+})
+
+test('Integer extrema in group results match CLI across restarts',{skip:!cli},async()=>{
+  for(const name of boundNames) {
+    const suite=boundCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,58)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    cases[0].steps.at(-1).expect.outcome='answer:{}'
+    nativeNested(cli,suite,[cases[0]],/outcome:/)
+  }
+})
+
+test('Extrema arity, operand safety and zero divisors are checked',async()=>{
+  assert.equal(await arithmeticRefusals(boundInvalid(),loadNested),16)
+})
+
+test('Clamping before multiplication preserves the safe integer boundary across restart',async()=>{
+  const suite=boundCases('Share')
+  const {fields}=suite.pair.parent.ends.rows[0].answer.value
+  fields.denominator={op:'*',left:{op:'lit',value:Number.MAX_SAFE_INTEGER},
+    right:{op:'call',fn:'min',args:[fields.denominator,{op:'lit',value:1}]}}
+  const factory=await loadNested(suite.pair)
+  const run=factory.create()
+  for(const {expect,also,...command} of suite.cases[0].steps) run.step(command)
+  const back=factory.restore(JSON.parse(JSON.stringify(run.checkpoint())))
+  assert.deepEqual(back.snapshot(),run.snapshot())
+  const result=JSON.parse(back.snapshot().parent.outcome.slice('answer:'.length))
+  assert.equal(result.fields.denominator,Number.MAX_SAFE_INTEGER)
 })

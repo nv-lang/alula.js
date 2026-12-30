@@ -1,4 +1,4 @@
-import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
+import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -259,6 +259,16 @@ try {
         assert.equal(browser.checks.arithmeticRefused,18)
         browser.checks.conditionalRefused=await tab.evaluate(arithmeticRefusals,conditionalInvalid())
         assert.equal(browser.checks.conditionalRefused,16)
+        browser.checks.boundRefused=await tab.evaluate(arithmeticRefusals,boundInvalid())
+        assert.equal(browser.checks.boundRefused,16)
+        browser.checks.bounds=[]
+        for(const name of boundNames) {
+          const suite=boundCases(name)
+          const runs=await tab.evaluate(nestedTrace,suite)
+          assert.deepEqual(runs,await nestedTrace(suite,loadNested))
+          checkNested(suite,runs)
+          browser.checks.bounds.push({name,histories:runs.length,steps:runs.flat().length})
+        }
         browser.checks.blockRefused=await tab.evaluate(arithmeticRefusals,blockInvalid())
         assert.equal(browser.checks.blockRefused,16)
         browser.checks.blocks=[]

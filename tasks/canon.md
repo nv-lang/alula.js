@@ -321,3 +321,9 @@ Base b11c4758e738d117d9373de1fd2dc9a62742f6bb. Both queue reads stable.
 - [x] Validate ordered local bindings and isolate nested scopes and guard facts.
 - [x] Exercise independent programs with CLI, invalid references, replay,
   browsers and installed upgrade and rollback.
+
+## Group summaries — integer bounds
+Base 7c0e0b086e506fa23581383f0ad335db8d2f9da2. Both queue reads stable.
+
+- [x] Check integer min/max, strict operands, safe divisors and arithmetic bounds.
+- [x] Compare four independent formulas with native 0.38, replay, browsers and installed rollback.

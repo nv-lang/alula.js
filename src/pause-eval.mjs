@@ -34,6 +34,8 @@ export function evaluate(x,ctx) {
     case 'call': {
       const arg=run(x.args[0])
       switch(x.fn) {
+        case 'min':return Math.min(arg,run(x.args[1]))
+        case 'max':return Math.max(arg,run(x.args[1]))
         case 'length':return arg.length
         case 'dict': {
           const [,key,value]=x.args

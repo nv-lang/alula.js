@@ -571,3 +571,42 @@ export function blockInvalid() {
     return pair
   })
 }
+
+export const boundNames=['Headroom','Clamped','Share','Deficit']
+export function boundCases(name) {
+  return countCases(name,(ok,lost)=>{
+    const total=ok+lost,delta=ok-lost
+    const [type,fields]={
+      Headroom:['Quota',{free:total<2?2-total:0,paid:ok>2?2:ok}],
+      Clamped:['Margin',{delta:Math.sign(delta),tied:ok===lost}],
+      Share:['Fraction',{denominator:total||1,percent:total?Math.floor(ok*100/total):0}],
+      Deficit:['Debt',{debt:delta<0?Math.trunc(12/delta):-12,label:'gap='+Math.abs(delta)}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  })
+}
+
+export function boundInvalid() {
+  const lit=value=>({op:'lit',value})
+  const call=(fn,...args)=>({op:'call',fn,args})
+  const count=call('length',{op:'name',name:'votes'})
+  const op=(op,left,right)=>({op,left,right})
+  const div=x=>op('/',lit(8),x)
+  const overflow=op('+',lit(Number.MAX_SAFE_INTEGER),lit(1))
+  return [
+    call('min'),call('max',count),call('min',count,count,count),
+    call('max',lit(false),count),call('min',count,lit('1')),
+    call('max',count,{op:'name',name:'absent'}),
+    call('min',count,lit(1.5)),call('maximum',count,count),
+    div(call('max',count,lit(0))),div(call('min',count,lit(1))),
+    div(call('min',lit(0),op('-',count,lit(1)))),
+    div(call('max',lit(-1),op('-',count,lit(1)))),
+    call('min',lit(0),overflow),call('max',overflow,lit(0)),
+    op('*',call('max',count,lit(1)),lit(Number.MAX_SAFE_INTEGER)),
+    {...call('max',count,count),extra:true}
+  ].map(expr=>{
+    const {pair}=boundCases('Share')
+    pair.parent.ends.rows[0].answer.value.fields.denominator=expr
+    return pair
+  })
+}

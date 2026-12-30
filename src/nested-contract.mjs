@@ -370,7 +370,15 @@ function summaryReads(schema,value,collections,t) {
       }
       case 'call': {
         keys(x,'op fn args')
-        const args=tuple(x.args,x.fn==='concat'?2:1).map(visit)
+        const extrema=x.fn==='min'||x.fn==='max'
+        const args=tuple(x.args,extrema||x.fn==='concat'?2:1).map(visit)
+        if(extrema) {
+          check(args.every(a=>a.type==='int'),'integer extrema')
+          const [a,b]=args
+          // Both functions are monotone in each argument, including negatives.
+          const pick=x.fn==='min'?(l,r)=>l<r?l:r:(l,r)=>l>r?l:r
+          return interval(pick(a.min,b.min),pick(a.max,b.max))
+        }
         if(x.fn==='length') {
           check(args[0].type.startsWith('[]'),'collection length')
           return interval(0n,0xffffffffn)
