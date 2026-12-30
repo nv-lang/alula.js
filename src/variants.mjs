@@ -3,6 +3,8 @@ import {FAIL_CASES, FAIL_VALUES} from './chat-engine.mjs'
 
 const profile = 'alula/variants/1'
 const clockProfile = 'alula/variants/2'
+const inboxProfile = 'alula/variants/3'
+const quantum = 16
 const own = Object.hasOwn
 function one(items) {
   check(list(items,'single entry').length === 1,'single entry')
@@ -232,12 +234,13 @@ function select(plan,event) {
 function instance(plan,startAt,point) {
   check(Number.isSafeInteger(startAt) && startAt >= 0,'start time')
   const history = [], sent = [], cancelled = []
-  let now = startAt, inbox = null, timed = false
+  const inbox = []
+  let now = startAt, timed = false, multiple = false
   let state = plan.start, data = {[plan.count]:0,[plan.result]:''}, pending = null, journal = []
   function snapshot() {
     return {state,data:{...data},outcome:plan.ends.get(state)?.(data) ?? 'none',
       journal:dataOnlyCopy(journal),open:pending ? [pending.id] : [],sent:[...sent],
-      cancelled:[...cancelled],queue:inbox ? ['in '+inbox.name] : []}
+      cancelled:[...cancelled],queue:inbox.map(event=>'in '+event.name)}
   }
   function request(next) {
     const deadline = now + plan.silence
@@ -292,22 +295,26 @@ function instance(plan,startAt,point) {
     } else if (allowClock && event?.kind === 'deliver') {
       exact(event,['kind','event'],'delivery')
       validate(event.event)
-      check(!inbox && event.event.request === pending?.id && event.event.kind !== 'timeout','delivery target')
-      inbox = event.event
+      check(event.event.request === pending?.id && event.event.kind !== 'timeout','delivery target')
+      inbox.push(event.event)
+      multiple ||= inbox.length > 1
       journal = []
       timed = true
     } else if (allowClock && event?.kind === 'pump') {
       exact(event,['kind'],'pump')
-      // One delivered reply has priority over silence. A retry arms a
-      // strictly positive deadline from now, never from the original start.
-      if (inbox && inbox.request === pending?.id) consume(inbox)
+      // Only replies to the active request may enter. Consuming one
+      // closes that ID, so at most one row can fire in this quantum.
+      // Keep the batch intact until all fallible actions have succeeded.
+      const batch = inbox.slice(0,quantum)
+      const reply = batch.find(item=>item.request === pending?.id)
+      if (reply) consume(reply)
       else if (pending && pending.deadline <= now)
         consume({kind:'timeout',name:'timeout',request:pending.id})
       else {
         journal = []
-        if (!inbox) return
+        if (!batch.length) return
       }
-      inbox = null
+      inbox.splice(0,batch.length)
       timed = true
     } else {
       validate(event)
@@ -326,17 +333,21 @@ function instance(plan,startAt,point) {
     apply(event,clock)
     return snapshot()
   }
+  // The replay log may require a multi-entry inbox even after it drains.
+  function version() {
+    return multiple ? inboxProfile : timed ? clockProfile : profile
+  }
   function durable() {
     const {journal:omitted,...view} = snapshot()
-    return {...view,pending:dataOnlyCopy(pending),...(timed ? {now,inbox:dataOnlyCopy(inbox)} : {})}
+    return {...view,pending:dataOnlyCopy(pending),...(timed ? {now,inbox:dataOnlyCopy(multiple ? inbox : inbox[0] ?? null)} : {})}
   }
   // Rebuild private request state without sending anything. The saved view
   // catches inconsistent edits. Authenticity remains a host responsibility.
   if (point) {
     const events = list(point.history,'history')
     check(events.length <= 4096,'history limit')
-    for (const event of events) apply(event,point.profile === clockProfile)
-    check(timed === (point.profile === clockProfile),'clock profile')
+    for (const event of events) apply(event,point.profile !== profile)
+    check(version() === point.profile,'checkpoint profile')
     journal = []
     check(canonical(point.view) === canonical(durable()),'checkpoint view')
   }
@@ -347,7 +358,7 @@ function instance(plan,startAt,point) {
     advance:ms => step({kind:'advance',ms},true),
     deliver:value => step({kind:'deliver',event:dataOnlyCopy(value)},true),
     pump:() => step({kind:'pump'},true),
-    checkpoint:()=>({profile:timed ? clockProfile : profile,tree:plan.identity,startAt,history:dataOnlyCopy(history),view:durable()})
+    checkpoint:()=>({profile:version(),tree:plan.identity,startAt,history:dataOnlyCopy(history),view:durable()})
   })
 }
 
@@ -362,7 +373,7 @@ export function loadVariants(tree) {
     restore(value) {
       const point = dataOnlyCopy(value)
       exact(point,['profile','tree','startAt','history','view'],'checkpoint')
-      check([profile,clockProfile].includes(point.profile) && point.tree === plan.identity,'checkpoint identity')
+      check([profile,clockProfile,inboxProfile].includes(point.profile) && point.tree === plan.identity,'checkpoint identity')
       return instance(plan,point.startAt,point)
     }
   })

@@ -487,9 +487,9 @@ signals and assignments only; they add no coverage to the rows marked Absent.
 
 ### Variants logical clock
 
-The Variants profile models one outstanding agent request and one queued
-response. The 28 generated deadline histories in `scripts/variant-cases.mjs`
+The Variants profile models one outstanding agent request and a FIFO of
+responses admitted against that request. The 28 generated deadline histories in `scripts/variant-cases.mjs`
 exercise 5000 and 250 ms deadlines, both arrival orders, retry, repeated
 pump and JSON restore. They do not increase the official example count.
-The 4096-entry history boundary is an SDK resource limit. This profile
+The 22 inbox histories add 15/16/17 boundaries, immediate feed races and two pumps across restart on both programs. The 4096-entry history boundary is an SDK resource limit. This profile
 does not model concurrent requests, real-time scheduling or a general inbox.

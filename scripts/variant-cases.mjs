@@ -21,7 +21,7 @@ export function variantCases() {
   cases.push(scenario(tree.machine,'failure code Timeout',
     feed({kind:'failure',name:'failure',request:'agent-1',code:'Timeout'}),restart(),
     feed({kind:'timeout',name:'timeout',request:'agent-2'}),restart()))
-  return {variants:true,tree,cases}
+  return {kind:'responses',variants:true,tree,cases}
 }
 
 export function alternateVariants() {
@@ -44,7 +44,7 @@ export function alternateVariants() {
     journal:[{code:'echoed',params:{text:'yes'}}]}
   const failure=feed({kind:'failure',name:'failure',code:'Timeout',request:'agent-1'})
   failure.expect={state:'Decline',outcome:'refusal:NoResult',data:{attempts:3,output:'timeout'}}
-  return {variants:true,tree,cases:[
+  return {kind:'alternate',variants:true,tree,cases:[
     scenario(tree.machine,'renamed retry',again,restart(),complete,restart()),
     scenario(tree.machine,'changed failure filter',failure,restart())
   ]}
@@ -73,5 +73,32 @@ export function deadlineCases(alternate=false) {
     advance(delay-1),restart(),pump(),advance(1),restart(),pump(),restart(),pump())
   add('old response after retry',advance(delay-1),retry(),advance(1),done(),pump(),
     advance(delay-1),restart(),pump(),restart())
-  return {variants:true,tree,cases}
+  return {kind:'deadlines',variants:true,tree,cases}
+}
+
+export function inboxCases(alternate=false) {
+  const {tree}=alternate ? alternateVariants() : variantCases()
+  const delay=alternate ? 250 : 5000
+  const advance=()=>({do:'advance',ms:delay})
+  const pump=()=>({do:'pump'})
+  const done=(id=1)=>answer('agent-'+id,{case:alternate?'Complete':'Done',fields:{text:'winner'}})
+  const deliver=step=>({do:'deliver',event:step.event})
+  const again=()=>answer('agent-1',{case:alternate?'Again':'Retry',fields:{}})
+  const cases=[]
+  const add=(name,...steps)=>cases.push(scenario(tree.machine,name,...steps))
+  add('old done after feed retry',deliver(done()),again(),restart(),advance(),pump(),pump())
+  add('old retry after feed done',deliver(again()),done(),restart(),pump())
+  for(const n of [15,16,17]) {
+    const old=()=>Array.from({length:n-1},()=>deliver(done()))
+    add('quantum '+n,deliver(again()),...old(),restart(),advance(),pump(),restart(),pump())
+    // The final reply belongs to agent-2. At position 17 it loses to
+    // silence even though the next pump sees it in the inbox.
+    add('deadline at position '+n,...old(),again(),deliver(done(2)),advance(),restart(),pump(),restart(),pump())
+    add('not due at position '+n,...old(),again(),deliver(done(2)),restart(),pump(),restart(),pump())
+  }
+  return {kind:'inbox',variants:true,tree,cases}
+}
+
+export function variantSuites() {
+  return [variantCases(),alternateVariants(),deadlineCases(),deadlineCases(true),inboxCases(),inboxCases(true)]
 }

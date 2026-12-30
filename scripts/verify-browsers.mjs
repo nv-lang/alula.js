@@ -1,4 +1,4 @@
-import {variantCases,alternateVariants,deadlineCases} from './variant-cases.mjs'
+import {variantSuites} from './variant-cases.mjs'
 import {doubleEcho,echoCases,echoTree} from './echo-cases.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
@@ -232,7 +232,7 @@ try {
         },{flags,access:read('test/local/access.alula.json')})
         const {loadVariants}=await import(pathToFileURL(join(packageRoot,'src/variants.mjs')))
         browser.checks.variants=[]
-        for(const suite of [variantCases(),alternateVariants(),deadlineCases(),deadlineCases(true)]) {
+        for(const suite of variantSuites()) {
           const runs=await tab.evaluate(chatTrace,suite)
           assert.deepEqual(runs,await chatTrace(suite,loadVariants))
           suite.cases.forEach((s,i)=>checkChat(s,runs[i]))

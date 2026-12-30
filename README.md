@@ -169,15 +169,19 @@ back.deliver({kind:'answer', name:'answer', request:'agent-2',
 factory.restore(back.checkpoint()).pump().outcome // 'answer:ready'
 ```
 
-This profile holds one matching response via `deliver`. A second queued
-response or a stale delivery throws TypeError. A stale immediate response
+Each `deliver` must target the currently open request. A stale delivery
+throws TypeError. Each pump takes up to 16 responses in arrival order,
+then checks silence even if the inbox still contains responses. When a
+request closes, queued responses for it become stale and still count
+towards the next batch of 16. Immediate feed bypasses the inbox. A stale immediate response
 clears the journal of the last step without consuming history.
 An invalid answer closes its matching request without incrementing the
 counter. A stale response leaves the active request unchanged.
 
 Store checkpoints privately. Untimed checkpoints retain alula/variants/1.
-Recorded clock and delivery operations use alula/variants/2, which requires
-the newer SDK. Keep a pre-upgrade checkpoint for rollback. The limit is
+Clock operations and single deliveries use alula/variants/2. Once two
+responses coexist, replay requires alula/variants/3 even after draining.
+Keep a pre-upgrade checkpoint for rollback. The limit is
 4096 recorded operations including start, positive advances, accepted
 deliveries and effective pumps. Reserve space to finish the request.
 Once full, further operations throw without mutation. Restore replays that history locally and verifies the recorded view

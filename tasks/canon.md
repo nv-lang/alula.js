@@ -144,4 +144,14 @@ Continue / NextBatch observed twice without changes to the journal.
   with native 0.38, including retry, restart and response ordering.
 - [x] Preserve old checkpoints. Bound history at 4096 entries and reject
   entry 4097 atomically. Stale replies must not exhaust the history.
-- [ ] Repeat installed package, rollback, browser and release checks.
+- [x] Repeat installed package, rollback, browser and release checks.
+
+## Variants inbox and scheduling quantum
+
+Base 11bcac75d89a017e7822a0c96b89d4661c6a1af3. Merge confirmed and
+two stable queue reads after Continue / NextBatch.
+
+- [x] Verify 15/16/17 queued events, deadline ordering and two pumps.
+- [x] Exercise both feed/deliver races and restart on both native programs.
+- [ ] Select negative controls by suite kind, check old snapshots and
+  verify rollback, browsers, installation and the full release gate.

@@ -6,10 +6,10 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {loadVariants} from 'alula/variants'
 import {chatTrace,checkChat} from '../scripts/chat-trace.mjs'
-import {variantCases,alternateVariants,deadlineCases} from '../scripts/variant-cases.mjs'
+import {variantCases,alternateVariants,variantSuites} from '../scripts/variant-cases.mjs'
 
 test('Variants interprets both programs with recovery after every step',async()=>{
-  for(const suite of [variantCases(),alternateVariants(),deadlineCases(),deadlineCases(true)]) {
+  for(const suite of variantSuites()) {
     const traces=await chatTrace(suite,loadVariants)
     suite.cases.forEach((s,i)=>checkChat(s,traces[i]))
   }
@@ -66,7 +66,7 @@ test('Variants full traces replay on native CLI with negative controls',{skip:!c
     if(wrong) assert.match(result.stdout+result.stderr,wrong)
     else assert.equal(result.stdout.trim(),'ok')
   }
-  for(const suite of [variantCases(),alternateVariants(),deadlineCases(),deadlineCases(true)]) {
+  for(const suite of variantSuites()) {
     writeFileSync(tree,JSON.stringify(suite.tree))
     const traces=await chatTrace(suite,loadVariants)
     suite.cases.forEach((scenario,i)=>{
@@ -74,17 +74,23 @@ test('Variants full traces replay on native CLI with negative controls',{skip:!c
       scenario.steps.forEach((step,j)=>step.expect=traces[i][j][0])
       compare(scenario)
     })
-    if(suite.cases.length===14) {
-      const early=structuredClone(suite.cases[0])
-      early.steps[3].expect.cancelled=["agent-1"]
+    if(suite.kind==='inbox') {
+      const wrong=structuredClone(suite.cases.find(s=>s.name==='deadline at position 17'))
+      wrong.steps.find(s=>s.do==='pump').expect.queue=[]
+      compare(wrong,/queue:/)
+      continue
+    }
+    if(suite.kind==='deadlines') {
+      const early=structuredClone(suite.cases.find(s=>s.name==='deadline -1'))
+      early.steps.find(s=>s.do==='pump').expect.cancelled=["agent-1"]
       compare(early,/cancelled/)
-      const due=structuredClone(suite.cases[4])
-      due.steps[3].expect.journal=[]
+      const due=structuredClone(suite.cases.find(s=>s.name==='deadline 0'))
+      due.steps.find(s=>s.do==='pump').expect.journal=[]
       compare(due,/journal:/)
       continue
     }
     const wrong=suite.cases[0]
-    if(suite.tree.machine==='Dispatch') {
+    if(suite.kind==='alternate') {
       const bad=structuredClone(wrong)
       bad.steps[1].expect.data.attempts=1
       compare(bad,/attempts/)
@@ -112,7 +118,7 @@ test('Variants deadline is inclusive and a delivered answer wins at pump after r
   const answer={kind:'answer',name:'answer',request:'agent-1',input:{case:'Done',fields:{text:'winner'}}}
   run.deliver(answer)
   const saved=run.checkpoint()
-  for(const invalid of [()=>run.deliver(answer),()=>run.advance(-1),()=>run.advance(Number.MAX_SAFE_INTEGER),
+  for(const invalid of [()=>run.deliver({...answer,request:'unknown'}),()=>run.advance(-1),()=>run.advance(Number.MAX_SAFE_INTEGER),
     ()=>run.feed({kind:'pump'}),()=>run.advance(1.5)]) {
     assert.throws(invalid,TypeError)
     assert.deepEqual(run.checkpoint(),saved)
@@ -147,4 +153,61 @@ test('Variants stale replies cannot exhaust history, event 4097 fails atomically
   }
   saved.history.push(retry(4096))
   assert.throws(()=>factory.restore(saved),/history limit/)
+})
+
+test('Variants quantum checks silence after 16 deliveries and restores remaining input',()=>{
+  for(const suite of variantSuites().filter(s=>s.kind==='inbox')) {
+    const factory=loadVariants(suite.tree)
+    for(const n of [15,16,17]) {
+      const scenario=suite.cases.find(s=>s.name==='deadline at position '+n)
+      const live=factory.create()
+      for(const {do:action,event,ms} of scenario.steps) {
+        if(action==='pump') break
+        if(action==='advance') live.advance(ms)
+        else if(action!=='restart') live[action](event)
+      }
+      const saved=live.checkpoint()
+      assert.equal(saved.profile,'alula/variants/3')
+      assert.equal(saved.view.inbox.length,n)
+      const bad=structuredClone(saved)
+      bad.view.inbox.reverse()
+      assert.throws(()=>factory.restore(bad),TypeError)
+      const back=factory.restore(saved)
+      const first=back.pump()
+      assert.equal(first.outcome,n===17?'refusal:NoResult':'answer:winner')
+      assert.deepEqual(first.queue,n===17?['in answer']:[])
+      assert.deepEqual(first.cancelled,n===17?['agent-2']:[])
+      const next=factory.restore(back.checkpoint())
+      const second=next.pump()
+      assert.deepEqual(second.queue,[])
+      assert.deepEqual(second.journal,[])
+      assert.deepEqual(second.cancelled,first.cancelled)
+      assert.equal(next.checkpoint().profile,'alula/variants/3')
+    }
+  }
+})
+
+test('Variants rejects a failed batch atomically and consumes replies in arrival order',()=>{
+  const {tree,cases}=alternateVariants()
+  const factory=loadVariants(tree)
+  const [start,again,,complete]=cases[0].steps
+  const done={...complete.event,request:'agent-1'}
+  for(const first of [again.event,done]) {
+    const run=factory.create()
+    run.feed(start.event)
+    run.deliver(first)
+    run.deliver(first===done?again.event:done)
+    const result=run.pump()
+    assert.equal(result.outcome,first===done?'answer:yes':'none')
+    assert.equal(result.data.attempts,2)
+    assert.equal(result.journal.length,1)
+  }
+  const run=factory.create({startAt:Number.MAX_SAFE_INTEGER-250})
+  run.feed(start.event)
+  run.deliver(again.event)
+  run.deliver(done)
+  run.advance(1)
+  const saved=run.checkpoint()
+  assert.throws(()=>run.pump(),/deadline/)
+  assert.deepEqual(run.checkpoint(),saved)
 })
