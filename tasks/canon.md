@@ -381,3 +381,9 @@ Base a8d29b2c4cbf183b6a8e42ee94f014d85960b18a. Both queue reads stable.
 
 - [x] Validate typed list literals and equality with ordered, repeated and empty items.
 - [x] Verify native programs, invalid operands, replay, browsers and installed rollback.
+
+## Group summaries — two-level scalar lists
+Base 62229fddeeb76d8da7ccfe42c67acbbdc63bbcce. Both queue reads stable.
+
+- [x] Validate typed rows, empty rows and outer lists, unequal widths, repeated values and order.
+- [x] Compare native programs, invalid nesting, replay, browsers and installed rollback.

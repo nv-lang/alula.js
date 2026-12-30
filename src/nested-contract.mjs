@@ -327,7 +327,9 @@ function summaryReads(schema,value,collections,t) {
   exact(value.fields,names,'constructed fields')
   const used=new Set()
   const scalar=['str','bool','int']
-  const sequence=type=>type.startsWith('[]')&&scalar.includes(type.slice(2))
+  const scalarList=type=>type.startsWith('[]')&&scalar.includes(type.slice(2))
+  const rows=type=>type.startsWith('[]')&&scalarList(type.slice(2))
+  const sequence=type=>scalarList(type)||rows(type)
   function emptyLiteral(x) {
     if(x.op!=='list') return false
     keys(x,'op items')
@@ -391,7 +393,7 @@ function summaryReads(schema,value,collections,t) {
         keys(x,'op items')
         const items=list(x.items,'summary items',false)
         const type=visit(items[0]).type
-        check(scalar.includes(type),'scalar list item')
+        check(scalar.includes(type)||scalarList(type),'list item type')
         for(const item of items.slice(1)) check(visit(item).type===type,'mixed list')
         return {type:'[]'+type}
       }
@@ -594,7 +596,15 @@ function summaryReads(schema,value,collections,t) {
   for(const f of schema.fields) {
     keys(f,'name type')
     const expr=value.fields[f.name]
-    if(sequence(f.type)&&emptyLiteral(expr)) continue
+    if(rows(f.type)&&expr.op==='list') {
+      keys(expr,'op items')
+      const rowType=f.type.slice(2)
+      for(const row of list(expr.items,'summary rows')) {
+        if(!emptyLiteral(row)) check(infer(row).type===rowType,'summary row type')
+      }
+      continue
+    }
+    if(scalarList(f.type)&&emptyLiteral(expr)) continue
     if(f.type.startsWith('?')||f.type.startsWith('[]?')) {
       check(/^(?:[?](?:\[\]|[?])?|\[\][?]{1,2})(?:bool|int|str)$/.test(f.type),'optional field type')
       output(expr,[],f.type)

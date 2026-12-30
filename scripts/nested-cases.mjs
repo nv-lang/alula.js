@@ -988,7 +988,7 @@ export function sequenceInvalid() {
     x=>x.left=lit(null),
     x=>x.left=lit(false),
     x=>x.left=items(lit(false),lit(0)),
-    x=>x.left=items(items(lit(true))),
+    x=>x.left=items(items(items(lit(true)))),
     x=>x.left=items(lit(null)),
     x=>x.left=items(lit(1.5)),
     x=>x.left=items(ref('unknown')),
@@ -1004,6 +1004,57 @@ export function sequenceInvalid() {
     const {pair}=sequenceCases('NoVotes')
     const fields=pair.parent.ends.rows[0].answer.value.fields
     change(fields.empty,fields)
+    return pair
+  })
+}
+
+export const rowNames=['Partitions','Ragged','LabelsGrid','RowOrder']
+export function rowCases(name) {
+  const outcome=(ok,lost,answers,missing)=>{
+    const yes=answers.reduce((n,x)=>n+Number(x),0)
+    const [type,fields]={
+      Partitions:['Sections',{missed:lost,rows:[Array(yes).fill(true),Array(ok-yes).fill(false),answers]}],
+      Ragged:['Counters',{cells:[[ok,lost],[],[ok+lost]],empty:[]}],
+      LabelsGrid:['NamesGrid',{groups:[[],missing,['end','end']],total:ok}],
+      RowOrder:['RowFlags',{equal:ok===2&&!answers[0]&&answers[1],missed:lost,swapped:ok!==1||!answers[0]}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  }
+  const suite=countCases(name,outcome,true)
+  const steps=[
+    {do:'feed',event:{kind:'start',request:'root-1',input:{panel:['a']}}},
+    {do:'feed',on:'a-1',event:{kind:'answer',input:'clear',request:'editor-1'}},
+    {do:'pump',expect:{outcome:outcome(1,0,[true],[])}}
+  ]
+  suite.cases.push({kind:'test',machine:name,name:name+' equal rows',start_at:1000,steps})
+  return suite
+}
+
+export function rowInvalid() {
+  const lit=value=>({op:'lit',value})
+  const items=(...items)=>({op:'list',items})
+  const ref=name=>({op:'name',name})
+  return [
+    rows=>rows[0]=lit(1),
+    rows=>rows[1]=items(lit(false)),
+    rows=>rows[1]=items(lit('0')),
+    rows=>rows[1]=items(lit(null)),
+    rows=>rows[1]=items(items(lit(1))),
+    rows=>rows[1]=items(items()),
+    rows=>rows[1]=ref('votes'),
+    rows=>rows[1]=ref('absent'),
+    rows=>rows[1].extra=true,
+    rows=>rows[1].items={},
+    rows=>rows[2].items.push(lit(false)),
+    rows=>rows[2].items.push({op:'/',left:lit(1),right:lit(0)}),
+    (_,f)=>f.empty=items(lit(0)),
+    (_,f)=>f.empty=items(ref('unknown')),
+    (_,f,t)=>t.type='[][][]int',
+    (_,f,t)=>t.type='[][]Reviewer'
+  ].map(change=>{
+    const {pair}=rowCases('Ragged')
+    const fields=pair.parent.ends.rows[0].answer.value.fields
+    change(fields.cells.items,fields,pair.parent.types.records[1].fields[1])
     return pair
   })
 }
