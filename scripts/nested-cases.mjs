@@ -2108,3 +2108,26 @@ export function gapBoundInvalid(){
     ])
   ]
 }
+
+export const repeatedNames=['SameDelta','SameSquare','SameUnit','SameResidue']
+export function repeatedCases(name){
+  return countCases(name,(ok,lost)=>{
+    const args=[-4,ok-2,4].filter(n=>n>=-4&&n<=4)
+    const values=['SameUnit','SameResidue'].includes(name)?args.filter(Boolean):args
+    const shares=values.map(n=>name==='SameSquare'?Math.trunc(73/(1+n*n)):73)
+    return 'answer:'+JSON.stringify({$record:name.slice(4)+'Stats',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function repeatedInvalid(){
+  const changes={SameDelta:[-3,-1,1,2],SameSquare:[-2,-1,1,2],SameUnit:[-3,-2,2,3],SameResidue:[-3,-2,2,3]}
+  return repeatedNames.flatMap(name=>changes[name].map(value=>{
+    const {pair}=repeatedCases(name)
+    const divisor=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    const expression=name==='SameUnit'?divisor:divisor.left
+    const literal={op:'lit',value}
+    expression.right=name==='SameSquare'&&Math.abs(value)===2
+      ?{op:'+',left:{op:'name',name:'v'},right:literal}:literal
+    return pair
+  }))
+}

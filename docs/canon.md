@@ -542,4 +542,10 @@ The Gaps extension below retains additional interior exclusions.
 
 GapHit, GapMap, GapRem and GapProduct test search fallback, reversed subtraction, shifted remainder and two roots of a product. Each program covers 11 histories and 63 steps. The loader normalizes overlapping or adjacent integer intervals and checks every pair of segments for each arithmetic operation. Any possible zero divisor or unsafe intermediate rejects the program.
 
-Each expression retains at most eight intervals. Above this limit the loader fills gaps, keeping negative and positive ranges separate if zero was excluded. This bounds a binary operation to 64 pairs. Widening can reject a safe program. Relationships between repeated operands and gaps inside a single product interval remain outside the proof.
+Each expression retains at most eight intervals. Above this limit the loader fills gaps, keeping negative and positive ranges separate if zero was excluded. This bounds a binary operation to 64 pairs. Widening can reject a safe program. Gaps inside a single product interval remain outside the proof.
+
+### Repeated operands in group summaries
+
+SameDelta, SameSquare, SameUnit and SameResidue cover 44 histories and 252 steps. The loader compares canonical expression trees in the same scope after validating each integer operand. Equal trees imply a zero difference and a nonnegative square. Self-division yields one and self-remainder yields zero only after every segment excludes zero. Squaring 94,906,265 and its negative is safe. Increasing either magnitude by one exceeds the safe integer range.
+
+Different trees with equal ranges still use independent bounds. Algebraic equivalence between distinct expressions is outside this check.

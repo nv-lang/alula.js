@@ -558,4 +558,12 @@ Base a5f053485bf9c90bd06df8e1c7900bbadec01749. Both queue reads stable.
 
 - [x] Preserve internal exclusions through integer arithmetic with bounded widening.
 - [x] Exercise translated divisors, two roots, branch order, fallback identity, overflow and widening with independent 0.38 machines.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Repeated 0.38
+
+Base f1e3594b5cd9d818ae2c448cd597978cbdd760c1. Both queue reads stable.
+
+- [x] Infer differences, squares, quotients and remainders for identical operands after validating both inputs.
+- [x] Check both square limits, zero, unsafe intermediates, changed operands, native replay and checkpoint identity.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

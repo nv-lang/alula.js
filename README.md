@@ -928,3 +928,5 @@ The original `load` and `start` contract remains available for typed Kanban inpu
 In the nested 0.38 profile, a filter such as `values.filter{|n| n != 0 }.map{|v| 61 / v }` can keep negative and positive integers together. The loader rejects a possible zero divisor or unsafe intermediate before dispatch. See [signed divisors](docs/canon.md#signed-divisors-in-group-summaries) for the limits.
 
 The same profile can check shifted divisors. For example, `values.filter{|n| n != 2 }.map{|v| 71 / (v - 2) }` excludes the root before division. See [interval limits](docs/canon.md#interior-gaps-in-group-summaries).
+
+For [repeated integer operands](docs/canon.md#repeated-operands-in-group-summaries), the loader can prove that `v * v + 1` is positive when the intermediate values are safe. Expressions such as `v / v` still require proof that `v` cannot be zero.

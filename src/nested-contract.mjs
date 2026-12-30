@@ -296,6 +296,20 @@ function bounds(op,a,b) {
   if(!a.parts&&!b.parts) return segmentBounds(op,a,b)
   return combine(parts(a).flatMap(x=>parts(b).map(y=>segmentBounds(op,x,y))))
 }
+// Both subtrees must already have passed inference in the same scope.
+// Equality never excuses an invalid intermediate or a zero divisor.
+function repeatedBounds(op,operand) {
+  if(op==='-') return interval(0n)
+  if(op==='/'||op==='%') {
+    check(parts(operand).every(x=>x.min>0n||x.max<0n),'possible zero divisor')
+    return interval(op==='/'?1n:0n)
+  }
+  return combine(parts(operand).map(({min,max})=>{
+    const left=min*min,right=max*max
+    const low=min<=0n&&max>=0n?0n:left<right?left:right
+    return interval(low,left>right?left:right)
+  }))
+}
 function segmentBounds(op,a,b) {
   if(op==='+') return interval(a.min+b.min,a.max+b.max)
   if(op==='-') return interval(a.min-b.max,a.max-b.min)
@@ -724,6 +738,8 @@ function summaryReads(schema,value,collections,t) {
         }
         check(a.type==='int','integer operands')
         if(['>=','>','<=','<'].includes(x.op)) return {type:'bool'}
+        if(['-','*','/','%'].includes(x.op)&&canonical(x.left)===canonical(x.right))
+          return repeatedBounds(x.op,a)
         return bounds(x.op,a,b)
       }
       default: check(false,'summary expression')
