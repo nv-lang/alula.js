@@ -1,4 +1,5 @@
-import {installedAdmission} from './installed-sdk.mjs'
+import {echoTree} from './echo-cases.mjs'
+import {installedAdmission,installedEcho} from './installed-sdk.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 // Both directories are isolated offline consumers prepared by verify-release.
 import assert from 'node:assert/strict'
@@ -74,6 +75,20 @@ async function verify(previousDir, candidateDir) {
       else assert.equal('answer:'+JSON.stringify(run(input)),expect.outcome)
     }
   }
+  const oldRefusal = () => assert.throws(()=>load(echoTree),TypeError)
+  oldRefusal()
+  const {loadEcho} = await installedEcho(candidateDir)
+  const factory = loadEcho(echoTree)
+  const echo = factory.create()
+  echo.feed({kind:'start'})
+  echo.feed({kind:'signal',name:'message',input:'before rollback'})
+  const saved = JSON.stringify(echo.checkpoint())
+  oldRefusal()
+  assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(saved)),TypeError)
+  const resumed = factory.restore(JSON.parse(saved))
+  assert.deepEqual(resumed.snapshot().journal,[])
+  assert.equal(resumed.feed({kind:'signal',name:'close'}).outcome,'answer:1')
+  report.echo = {oldRefused:true,restored:true}
   legacy()
   const {loadAdmission} = await installedAdmission(candidateDir)
   const observe = loadAdmission(admissionTree)

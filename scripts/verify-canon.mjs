@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import {mkdtempSync,writeFileSync,rmSync,readdirSync,readFileSync,realpathSync} from 'node:fs'
 import {join,relative,sep} from 'node:path'
-import {installedSDK,installedLocal,installedOperation,installedChat,installedAdmission} from './installed-sdk.mjs'
+import {installedSDK,installedLocal,installedOperation,installedChat,installedAdmission,installedEcho} from './installed-sdk.mjs'
 import pin from './canon-038.json' with {type:'json'}
 import tags from './alula-tags.json' with {type:'json'}
 
@@ -50,6 +50,7 @@ try {
   const {load,loadDecision,loadSession}=await installedSDK(app)
   const {loadOperation}=await installedOperation(app)
   const {loadAdmission}=await installedAdmission(app)
+  const {loadEcho}=await installedEcho(app)
   const {loadChat}=await installedChat(app)
   const {loadLocal}=await installedLocal(app)
   const trees=new Map()
@@ -58,7 +59,7 @@ try {
     assert.ok(!trees.has(name),name)
     trees.set(name,tree)
     const accepted=[],refused={}
-    for(const [key,fn] of Object.entries({load,loadDecision,loadSession,loadLocal,loadOperation,loadChat,loadAdmission})) {
+    for(const [key,fn] of Object.entries({load,loadDecision,loadSession,loadLocal,loadOperation,loadChat,loadAdmission,loadEcho})) {
       try {fn(tree);accepted.push(key)}
       catch(error) {
         assert.ok(error instanceof TypeError && error.message.startsWith('Unsupported Alula'),error.message)
@@ -66,7 +67,7 @@ try {
       }
     }
     report.machines[name]={path,accepted,refused}
-    const expected=name==='Admission'?['load','loadDecision','loadAdmission']:name==='SplitAdmission'?['loadLocal']:['Calc','Router'].includes(name)?['loadOperation']:name==='ChatSession'?['loadChat']:[]
+    const expected=name==='Admission'?['load','loadDecision','loadAdmission']:name==='SplitAdmission'?['loadLocal']:['Calc','Router'].includes(name)?['loadOperation']:name==='ChatSession'?['loadChat']:name==='Echo'?['loadEcho']:[]
     assert.deepEqual(accepted,expected,'Review changed coverage for '+name)
   }
   for(const file of files.filter(p=>p.startsWith('examples/')&&p.endsWith('.alula.json')))
@@ -80,8 +81,10 @@ try {
   const admission=loadAdmission(trees.get('Admission'))
   const typed=load(trees.get('Admission'))
   const flags=loadLocal(trees.get('SplitAdmission'))
-  async function compareNativeChat(scenario) {
-      const [trace]=await chatTrace({tree:trees.get('ChatSession'),cases:[scenario]},loadChat)
+  async function compareNativeTrace(scenario) {
+      const echo=scenario.machine==='Echo'
+      const tree=trees.get(scenario.machine)
+      const [trace]=await chatTrace({tree,cases:[scenario]},echo?loadEcho:loadChat)
       checkChat(scenario,trace)
       // Native run checks every supplied expectation. Include the fields
       // absent from the upstream tests, notably the inbox before pump().
@@ -90,20 +93,23 @@ try {
         const path=join(temp,'trace.alula.test.json')
         scenario.steps.forEach((s,i)=>{ s.expect=trace[i][0] })
         writeFileSync(path,JSON.stringify(scenario))
-        assert.equal(native(['run',join(root,'examples/chat/chat.alula.json'),path]),'ok',scenario.name)
+        assert.equal(native(['run',join(root,echo?'examples/echo.alula.json':'examples/chat/chat.alula.json'),path]),'ok',scenario.name)
         return trace.length
       } finally { rmSync(temp,{recursive:true,force:true}) }
   }
   const extra=extraCases()
   assert.equal(extra.length,36)
   report.chatExtra=extra.length
-  for(const scenario of extra) await compareNativeChat(scenario)
+  for(const scenario of extra) await compareNativeTrace(scenario)
   for(const file of tests) {
     const {machine,steps}=JSON.parse(read(file))
     assert.ok(trees.has(machine),machine)
-    if(machine==='ChatSession') {
+    if(machine==='Echo') {
+      report.echoSteps=(report.echoSteps??0)+await compareNativeTrace(JSON.parse(read(file)))
+      report.traces[file]='echo-restart'
+    } else if(machine==='ChatSession') {
       const scenario=JSON.parse(read(file))
-      report.chatSteps=(report.chatSteps??0)+await compareNativeChat(scenario)
+      report.chatSteps=(report.chatSteps??0)+await compareNativeTrace(scenario)
       report.traces[file]='chat-restart'
     } else if(['Calc','Router'].includes(machine)) {
       replay(loadOperation,trees.get(machine),JSON.parse(read(file)))
@@ -141,8 +147,9 @@ try {
     } else report.traces[file]='unsupported'
   }
   report.counts=Object.fromEntries(Object.entries(Object.groupBy(Object.values(report.traces),v=>v)).map(([k,v])=>[k,v.length]))
+  assert.equal(report.echoSteps,13)
   assert.equal(report.chatSteps,126)
-  assert.deepEqual(report.counts,{'decision-result':4,'admission-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,unsupported:60})
+  assert.deepEqual(report.counts,{'decision-result':4,'admission-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,'echo-restart':4,unsupported:56})
   // Non-null answers must survive JSON, restart and native comparison even
   // when JavaScript would coerce them to false. Keep these out of the 113.
   report.answerChecks=[]

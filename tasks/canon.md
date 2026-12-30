@@ -109,9 +109,9 @@ Base 17dabdda091824f1f3fb5bf89b2fd471e41453ac. Admission finished
 Continue / NextBatch after independent review and a clean release merge.
 Two queue reads preserved the journal, events and snapshot.
 
-- [ ] Compare all four Echo traces with CLI 0.38.0, including journal order,
+- [x] Compare all four Echo traces with CLI 0.38.0, including journal order,
   message count, last content, immediate close and the final integer answer.
-- [ ] Restore at every boundary. Reject inconsistent checkpoints and ensure
+- [x] Restore at every boundary. Reject inconsistent checkpoints and ensure
   replay never re-emits a previously recorded journal entry.
 - [ ] Verify installed package, three browsers, rollback and old loader refusals.
   Submit the bundle and reports for independent review before merging.

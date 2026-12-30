@@ -12,6 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
+| Echo `loadEcho` | 0.38, exact reference program revision 1 |
 | ChatSession `loadChat` | 0.38 |
 | Stateful local tables `loadLocal` | 0.38 |
 
@@ -134,6 +135,27 @@ npm run verify:package
 The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
+
+### Echo journal and restart
+
+```js
+import {loadEcho} from 'alula/echo'
+const factory = loadEcho(echoTree)
+const live = factory.create()
+live.feed({kind:'start'})
+live.feed({kind:'signal', name:'message', input:'hello'})
+const resumed = factory.restore(JSON.parse(JSON.stringify(live.checkpoint())))
+resumed.snapshot().journal // []
+resumed.feed({kind:'signal', name:'close'}).outcome // 'answer:1'
+```
+
+This specialized profile accepts only the 0.38 reference Echo tree.
+Feed one start before signals. The CLI records that start as event_unknown.
+Each observation includes only the last step's journal. After close, message
+and close produce event_ignored. A restored instance keeps the count and
+last string without repeating any journal entry. Checkpoints require
+trusted storage. Structural checks cannot prove a plausible count was
+actually observed. Delivery and deduplication belong to the host.
 
 ### Admission start observations
 

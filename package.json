@@ -9,6 +9,7 @@
     "./local": "./src/local.mjs",
     "./chat": "./src/chat.mjs",
     "./admission": "./src/admission.mjs",
+    "./echo": "./src/echo.mjs",
     "./operation": "./src/operation.mjs",
     "./contract": "./src/contract.mjs"
   },

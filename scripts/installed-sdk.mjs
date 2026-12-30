@@ -51,3 +51,10 @@ export async function installedAdmission(directory) {
   assert.equal(file,join(root,'node_modules/alula/src/admission.mjs'))
   return import(pathToFileURL(file))
 }
+
+export async function installedEcho(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/echo'))
+  assert.equal(file,join(root,'node_modules/alula/src/echo.mjs'))
+  return import(pathToFileURL(file))
+}

@@ -1,3 +1,4 @@
+import {echoCases,echoTree} from './echo-cases.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 // Run the public SDK in Playwright chromium, firefox and webkit against the
@@ -228,6 +229,12 @@ try {
           if(end.snapshot.answer.name!=='Review'||end.path.length!==3) throw Error('fork chain')
           return {restart:result.snapshot.answer.name,foreignRefused:refused,path:end.path}
         },{flags,access:read('test/local/access.alula.json')})
+        const echo={tree:echoTree,cases:echoCases()}
+        const histories=await tab.evaluate(chatTrace,echo)
+        const {loadEcho}=await import(pathToFileURL(join(packageRoot,'src/echo.mjs')))
+        assert.deepEqual(histories,await chatTrace(echo,loadEcho))
+        echo.cases.forEach((scenario,i)=>checkChat(scenario,histories[i]))
+        browser.checks.echo={histories:histories.length,steps:histories.flat().length}
         const examples=admissionCases()
         const observations=await tab.evaluate(async ({tree,inputs})=>{
           const {loadAdmission}=await import('alula/admission')
