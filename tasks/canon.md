@@ -73,10 +73,10 @@ machines and the public 0.38 SDK gates unchanged. Use the separate executor
 - [x] Lose a child settlement with missing, foreign and torn snapshots.
   Require four byte-stable passes, retained capacity and exactly one
   admission per call after recovery.
-- [ ] Run a real batch through release validation, a parent decision from
+- [x] Run a real batch through release validation, a parent decision from
   BB, observed merge and cleanup. Keep the old adapter for prior journals.
   Archive workers only after acceptance and integration.
-- [ ] Next SDK batch: reproduce the remaining NoResult mismatch against
+- [x] Next SDK batch: reproduce the remaining NoResult mismatch against
   the native 0.38 runner. Track the 60 unsupported scenarios independently.
   Require a versioned upstream diff, explicit refusal cases and rollback
   evidence before admitting any new format.
@@ -84,3 +84,21 @@ machines and the public 0.38 SDK gates unchanged. Use the separate executor
 The [operator procedure](../tools/alula/development/standard/README.md)
 distinguishes test doubles from live evidence. A successful batch alone
 does not establish complete parity or a performance advantage.
+
+## Admission input refusals on the standard executor
+
+The first standard batch closed on 3bd3efc51c3fda2339138f201a9d65c2669ae938
+with Continue / NextBatch. The next instance reached Implement from this
+base. BB wakes the same integrator thread every 15 minutes. An owner
+directory per accepted base prevents duplicate batches. An explicit
+independent decision and an observed Git update remain mandatory.
+
+- [x] Reproduce the 0.38 mismatch for missing and mistyped backlog and
+  capacity. Both legacy APIs throw TypeError on the four inputs.
+- [ ] Add a separate structured profile for supported Admission input.
+  Compare state, outcome, open requests, sends and ordered journal fields
+  against native execution. Preserve valid answers and legacy exceptions.
+- [ ] Cover the installed package, browsers, negative controls and rollback.
+  Credit only verified examples in the canon audit. Preserve older pins.
+- [ ] Require independent review, clean release confirmation and closure
+  before selecting the next uncovered scenario.
