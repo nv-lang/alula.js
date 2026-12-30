@@ -29,6 +29,11 @@ function run(cwd, command, args, options = {}) {
   const {log, ...settings} = options
   const result = spawnSync(command, args, {cwd, env, timeout: 240000, maxBuffer: 16 * 1024 ** 2, ...settings})
   if (log && result.stdout) writeFileSync(join(output, log), result.stdout)
+  if (log === 'browsers.json' && result.stdout?.length) {
+    const {browsers} = JSON.parse(result.stdout)
+    for (const name of ['chromium', 'firefox', 'webkit'])
+      save(name + '.json', browsers[name] ?? {ok: false, error: 'Missing result'})
+  }
   if (result.stderr?.length) process.stderr.write(result.stderr)
   if (result.error) throw result.error
   if (result.status !== 0) throw Error(args.join(' ') + ' failed\n' + String(result.stdout).slice(-4000))
@@ -78,7 +83,7 @@ try {
   assert.equal(digest(readFileSync(candidate)), pkg.sha256, 'Delivered archive differs from the tested package')
   const provenance = {previous: {commit: pin.commit, sha256: pin.sha256},
     candidate: {commit, sha256: pkg.sha256}, node: process.version, npm: node(root, npm, '-v').trim(),
-    playwright: playwright.version, cli}
+    playwright: playwright.version, hostValidationFlag: env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS ?? null, cli}
   save('inputs.json', provenance)
   const priorApp = install('prior', old)
   const app = install('current', candidate)
@@ -88,7 +93,6 @@ try {
   const browsers = check('browsers', 'scripts/verify-browsers.mjs')
   for (const name of ['chromium', 'firefox', 'webkit']) {
     assert.equal(browsers.browsers[name]?.ok, true, name)
-    save(name + '.json', browsers.browsers[name])
   }
   assert.equal(browsers.ok, true)
   const performance = check('performance', '--expose-gc', 'scripts/verify-performance.mjs', priorApp, app)

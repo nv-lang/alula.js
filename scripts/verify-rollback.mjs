@@ -28,7 +28,7 @@ function roundTrip(previous, candidate, point, id, answer, injectRepeat = false)
   const effects = []
   const sent = new Set()
   function dispatch(result, key) {
-    if (result.status === 'applied' && result.snapshot.answer !== null && !sent.has(key)) {
+    if (result.status === 'applied' && result.snapshot.answer !== null && (injectRepeat || !sent.has(key))) {
       effects.push(result.snapshot.answer)
       sent.add(key)
     }
@@ -51,8 +51,6 @@ function roundTrip(previous, candidate, point, id, answer, injectRepeat = false)
     assert.deepEqual(retry.snapshot, done.snapshot)
     dispatch(retry, 'fresh-host')
   }
-  // Negative control: simulate a host that writes again on seeing an answer.
-  if (injectRepeat) effects.push(previous.resume(completed).snapshot().answer)
   assert.deepEqual(effects, [answer], 'terminal replay duplicated a write')
   return {effects: effects.length, pendingReplay: replay.status, terminalRetries: 2}
 }
@@ -96,7 +94,7 @@ async function verify(previousDir, candidateDir) {
     const forward = roundTrip(old, next, points[0], 'upgrade', answer)
     const reverse = roundTrip(next, old, points[1], 'rollback', answer)
     assert.throws(() => roundTrip(old, next, points[0], 'control', answer, true),
-      {code: 'ERR_ASSERTION', message: /terminal replay duplicated a write/})
+      {code: 'ERR_ASSERTION', message: /pending replay duplicated a write/})
     report.trees[v] = {forward, reverse, duplicateWriteDetected: true}
   }
   return {...report, ok: true}
