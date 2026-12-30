@@ -11,6 +11,10 @@ import tags from './alula-tags.json' with {type:'json'}
 
 const report={ok:false,commit:pin.commit,changes:[],machines:{},traces:{}}
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
+// Native test outcomes render strings directly, other local values as JSON.
+function outcome(answer) {
+  return answer !== null ? 'answer:'+(typeof answer==='string'?answer:JSON.stringify(answer)) : 'none'
+}
 const [app,cli,directory]=process.argv.slice(2)
 try {
   assert.equal(pin.commit,tags['v0.38.0'])
@@ -95,13 +99,34 @@ try {
         const snapshot=run.snapshot()
         assert.equal(snapshot.state,expect.state)
         if(expect.data) assert.deepEqual(snapshot.data,expect.data)
-        assert.equal(snapshot.answer?'answer:'+JSON.stringify(snapshot.answer):'none',expect.outcome)
+        assert.equal(outcome(snapshot.answer),expect.outcome)
       }
       report.traces[file]='local-state-data-answer'
     } else report.traces[file]='unsupported'
   }
   report.counts=Object.fromEntries(Object.entries(Object.groupBy(Object.values(report.traces),v=>v)).map(([k,v])=>[k,v.length]))
   assert.deepEqual(report.counts,{'decision-result':4,'different-refusal':1,'local-state-data-answer':1,unsupported:107})
+  // Non-null answers must survive JSON, restart and native comparison even
+  // when JavaScript would coerce them to false. Keep these out of the 113.
+  report.answerChecks=[]
+  for(const [treeFile,testFile,expected] of [
+    ['test/local/false.alula.json','test/local/negative.alula.test.json',false],
+    ['test/native-session/fixtures/038/move.json','test/native-session/fixtures/move/empty.alula.test.json','']
+  ]) {
+    assert.equal(native(['run',treeFile,testFile]),'ok')
+    const factory=loadLocal(JSON.parse(readFileSync(treeFile)))
+    let run=factory.create()
+    for(const {event,expect} of JSON.parse(readFileSync(testFile)).steps) {
+      if(event.kind==='signal') run.transition(event.name,event.name==='drop'?{card:event.input}:{})
+      else assert.equal(event.kind,'start')
+      run=factory.resume(JSON.parse(JSON.stringify(run.checkpoint())))
+      const snapshot=run.snapshot()
+      assert.equal(snapshot.state,expect.state)
+      if(Object.hasOwn(expect,'outcome')) assert.equal(outcome(snapshot.answer),expect.outcome)
+    }
+    assert.equal(run.snapshot().answer,expected)
+    report.answerChecks.push(outcome(expected))
+  }
   report.ok=true
 } catch(error) { report.error=error.stack;process.exitCode=1 }
 console.log(JSON.stringify(report))

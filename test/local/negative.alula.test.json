@@ -1,0 +1,3 @@
+{"kind":"test","machine":"Negative","name":"false is an answer","start_at":1000,"steps":[
+{"do":"feed","event":{"kind":"start"},"expect":{"state":"Ready","outcome":"none"}},
+{"do":"feed","event":{"kind":"signal","name":"finish"},"expect":{"state":"Done","outcome":"answer:false"}}]}

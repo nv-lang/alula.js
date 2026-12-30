@@ -19,3 +19,7 @@ features explicit. A language label is not a completeness claim.
 
 Use installed packages, browser tests, exact CLI pins and a review bundle.
 Do not enable 0.39 by label. Report only measured coverage.
+
+Review follow-up. Distinguish an absent result from false and the empty
+string in native comparisons. Check both after a JSON restart on compiled
+0.38 machines. Keep these controls separate from upstream coverage counts.

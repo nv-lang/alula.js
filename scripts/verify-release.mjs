@@ -169,6 +169,7 @@ try {
     const canon=check('canon','scripts/verify-canon.mjs',app,env.ALULA_CLI_038,env.ALULA_CANON_ROOT)
     assert.equal(canon.ok,true)
     assert.equal(canon.native,113)
+    assert.deepEqual(canon.answerChecks,['answer:false','answer:'])
     const ui = check('novaui', 'scripts/verify-novaui.mjs', priorApp, app, output)
     assert.equal(ui.ok, true)
     assert.deepEqual(ui.layouts.map(item=>[item.layout,item.pass,item.skipped]), [['checkout',895,0],['npm',895,0]])
