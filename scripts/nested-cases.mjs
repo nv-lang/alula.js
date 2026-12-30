@@ -912,7 +912,7 @@ export function coalesceInvalid() {
     x=>{x.left=some(lit(0));x.right=op('/',lit(1),lit(0))},
     x=>{x.left=some(lit(1));x.right=op('+',lit(Number.MAX_SAFE_INTEGER),lit(1))},
     (x,f)=>f.code=op('/',lit(1),x),
-    (x,f)=>f.code=op('+',x,lit(1))
+    (x,f)=>f.code=op('+',x,lit(Number.MIN_SAFE_INTEGER))
   ].map(change=>{
     const {pair}=coalesceCases('FirstCode')
     const fields=pair.parent.ends.rows[0].answer.value.fields
@@ -1885,6 +1885,54 @@ export function foldResultInvalid(){
       x=>x.value.else=filter(x.value.else),
       x=>x.value.else.items[0]=lit(-max),
       x=>x.body.right.args[1]=lit(-4)
+    ])
+  ]
+}
+
+export const matchBoundNames=['FoundShare','CheckedShare','SelectedRow','CheckedRow']
+export function matchBoundCases(name){
+  return countCases(name,(ok,lost)=>{
+    const [type,fields]={
+      FoundShare:['FoundReport',{missed:lost,share:ok?20:12}],
+      CheckedShare:['CheckedReport',{received:ok,share:lost?-15:0}],
+      SelectedRow:['SelectedReport',{missed:lost,share:ok?Math.trunc(60/(ok+1)):15}],
+      CheckedRow:['RowReport',{received:ok,share:Math.trunc(60/(lost+3))}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+export function matchBoundInvalid(){
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  const mutate=(name,changes)=>changes.map(change=>{
+    const {pair}=matchBoundCases(name)
+    change(pair.parent.ends.rows[0].answer.value.fields.share)
+    return pair
+  })
+  return [
+    ...mutate('FoundShare',[
+      x=>x.right.right=lit(0),
+      x=>x.right.left.args[0].args[1].body=lit(0),
+      x=>x.right.right=lit(false),
+      x=>x.right.left={op:'some',operand:{op:'*',left:lit(0),right:{op:'call',fn:'length',args:[ref('votes')]}}}
+    ]),
+    ...mutate('CheckedShare',[
+      x=>x.body.cond=lit(true),
+      x=>x.value.args[0].args[1].body=lit(0),
+      x=>x.body.then.right.args[0]=ref('absent'),
+      x=>x.body.else=x.body.then
+    ]),
+    ...mutate('SelectedRow',[
+      x=>x.body.right.args[0].right={op:'list',items:[]},
+      x=>x.body.right.args[0].right=ref('votes'),
+      x=>x.value.args[0].items[0]=ref('votes'),
+      x=>x.body.right.args[0].right=ref('absent')
+    ]),
+    ...mutate('CheckedRow',[
+      x=>x.body.cond=lit(true),
+      x=>x.value.args[0].items[0].items[1]=lit(Number.MAX_SAFE_INTEGER),
+      x=>x.value.args[0].items[0].items[1]=lit(0),
+      x=>x.body.then.right.args[1]=lit(-3)
     ])
   ]
 }

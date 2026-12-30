@@ -525,3 +525,9 @@ Base 13c0282c600f937dbe696ad56bd6563136a1c588. Both queue reads stable.
 
 - [x] Resolve a cancellation against committed sends and skips. Refuse missing, conflicting and retired evidence without acknowledging the sender.
 - [x] Check repeated receiver crashes, competing compensators, rollback and lost acknowledgments. Distinguish CLI observations from host compensation.
+
+## §3 — bounded selection in group summaries
+Base ea055ec70896ebc41dfe4a21021436d389e3c6a1. Both queue reads stable.
+
+- [x] Preserve integer and row bounds for first_where through guarded require and typed fallback. Check both fallback and match.
+- [x] Exercise independent programs, unsafe branches, replay, CLI, browsers and rollback.

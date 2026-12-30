@@ -468,12 +468,14 @@ function summaryReads(schema,value,collections,t) {
         keys(x,'op fn args')
         if(x.fn==='has'||x.fn==='require') {
           const [source]=tuple(x.args,1)
-          const {type}=visit(source)
+          const optional=visit(source)
+          const type=optional.type
           const item=type.slice(1)
           check(type.startsWith('?')&&(scalar.includes(item)||optionalScalar(item)||scalarList(item)),'optional scalar, nested scalar or list')
           if(x.fn==='has') return {type:'bool'}
           const key=canonical(source)
           check(guards.some(g=>g.op==='present'&&g.key===key),'unguarded require')
+          if(optional.present) return optional.present
           return item==='int'
             ?interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
             :{type:item}
@@ -548,7 +550,12 @@ function summaryReads(schema,value,collections,t) {
             return mapped
           }
           check(result.type==='bool','list predicate')
-          if(x.fn==='first_where') return {type:'?'+item}
+          if(x.fn==='first_where') {
+            // The predicate may miss. A hit comes from the source, even
+            // when the predicate itself says nothing about numeric bounds.
+            const present=item==='int'?intItem(collection):overRows?rowItem(collection):{type:item}
+            return {type:'?'+item,present}
+          }
           if(x.fn==='filter') return {...collection,minimum:0n}
           if(x.fn==='count') return interval(0n,maxItems(collection))
           return {type:'bool'}
@@ -572,10 +579,11 @@ function summaryReads(schema,value,collections,t) {
       }
       case 'some': {
         keys(x,'op operand')
-        const {type}=visit(x.operand)
+        const present=visit(x.operand)
+        const {type}=present
         check(scalar.includes(type)||scalarList(type)||(type.startsWith('?')&&scalar.includes(type.slice(1))),
           'optional constructor type')
-        return {type:'?'+type}
+        return {type:'?'+type,present}
       }
       case '??': {
         keys(x,'op left right')
@@ -584,7 +592,9 @@ function summaryReads(schema,value,collections,t) {
           return {type:left.type.slice(1)}
         const right=visit(x.right)
         check(left.type==='?'+right.type,'optional fallback type')
-        // The fallback bounds alone say nothing about a matched integer.
+        // Join both alternatives. Unknown optional payloads stay unrestricted.
+        if(left.present && right.type==='int') return union(left.present,right)
+        if(left.present && scalarList(right.type)) return listUnion(left.present,right)
         return right.type==='int'
           ?interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
           :{type:right.type}
