@@ -15,6 +15,7 @@
     "./keeper": "./src/keeper.mjs",
     "./verdict": "./src/verdict.mjs",
     "./lenses": "./src/lenses.mjs",
+    "./gate": "./src/gate.mjs",
     "./operation": "./src/operation.mjs",
     "./contract": "./src/contract.mjs"
   },

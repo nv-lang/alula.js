@@ -202,4 +202,13 @@ two stable queue reads. No temporary workers.
 
 - [x] Compile set appeals, ordered responses, failure and the length fork.
 - [x] Compare three native histories, changed program and restart controls.
+- [x] Verify installed package, rollback, browsers and the full release gate.
+
+## Gate 0.38
+
+Base 292c5f223dee78d29ccb4db72c82ccda4cec16df. Lenses closed with
+two stable queue reads. No temporary workers.
+
+- [x] Interpret common stop, cancellation, resume and guarded outcomes.
+- [x] Check five histories, a changed program, stale replies and restart.
 - [ ] Verify installed package, rollback, browsers and the full release gate.

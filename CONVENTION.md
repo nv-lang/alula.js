@@ -10,6 +10,7 @@ executables and the [verification commands](README.md#verification).
 | `start(phase, event)` | Constructs the typed Kanban input. It never reads a tree or checks its version. |
 | `load(tree)` | Checks the tree and its format for typed Kanban. Its result has no `describe()`. |
 | `loadDecision(tree)` | Checks a named enum decision and exposes `describe()` and `explain()`. |
+| `loadGate(tree)` | Checks one interruptible agent turn, enhanced signals and return through `@previous`. The host authorizes senders and delivers cancellations. |
 | `loadLenses(tree)` | Checks one 0.38 set appeal with to_send, typed string replies and ordered completion. The host delivers requests. |
 | `loadVerdict(tree)` | Checks a single agent with numeric, text and empty answer cases. Replays one trusted response without dispatch. |
 | `loadKeeper(tree)` | Checks a two-signal gate, threshold fork and two guarded outcomes in 0.38. The caller authorizes the sender. |

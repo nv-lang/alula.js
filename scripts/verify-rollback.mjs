@@ -1,10 +1,11 @@
+import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
 import {verdictCases} from './verdict-cases.mjs'
 import {keeperCases} from './keeper-cases.mjs'
 import {echoTree} from './echo-cases.mjs'
 import {alternateVariants} from './variant-cases.mjs'
 import {boundedRetry} from './retry-cases.mjs'
-import {installedAdmission,installedEcho,installedVariants,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
+import {installedAdmission,installedEcho,installedVariants,installedGate,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 // Both directories are isolated offline consumers prepared by verify-release.
 import assert from 'node:assert/strict'
@@ -110,6 +111,21 @@ async function verify(previousDir, candidateDir) {
   assert.deepEqual(back.pending().input,{task:'dispatch',attempts:2})
   assert.equal(back.feed(complete.event).outcome,'answer:yes')
   report.variants = {oldRefused:true,restored:true}
+  const {loadGate} = await installedGate(candidateDir)
+  const pauseTree = gateCases().tree
+  const pauseFactory = loadGate(pauseTree)
+  const runningTurn = pauseFactory.create()
+  runningTurn.feed({kind:'start'})
+  const actor = {author:'a',source:'ui'}
+  runningTurn.feed({kind:'signal',name:'stop',input:actor})
+  const savedPause = JSON.stringify(runningTurn.checkpoint())
+  assert.throws(()=>load(pauseTree),TypeError)
+  assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(savedPause)),TypeError)
+  const resumedTurn = pauseFactory.restore(JSON.parse(savedPause))
+  resumedTurn.feed({kind:'signal',name:'continue',input:actor})
+  assert.deepEqual(resumedTurn.feed({kind:'answer',name:'answer',request:'agent-1'}).open,['agent-2'])
+  assert.equal(resumedTurn.feed({kind:'answer',name:'answer',request:'agent-2'}).outcome,'answer:1')
+  report.gate = {oldRefused:true,restored:true}
   const {loadLenses} = await installedLenses(candidateDir)
   const setTree = lensesCases().tree
   const group = loadLenses(setTree)

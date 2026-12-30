@@ -90,3 +90,9 @@ export async function installedLenses(directory) {
   assert.equal(file,join(root,'node_modules/alula/src/lenses.mjs'))
   return import(pathToFileURL(file))
 }
+export async function installedGate(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/gate'))
+  assert.equal(file,join(root,'node_modules/alula/src/gate.mjs'))
+  return import(pathToFileURL(file))
+}

@@ -12,6 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
+| Interruptible agent turn `loadGate` | 0.38, revision 1 |
 | Group of agents `loadLenses` | 0.38, revision 1 |
 | Typed verdict `loadVerdict` | 0.38, revision 1 |
 | Gatekeeper signals `loadKeeper` | 0.38, revision 1 |
@@ -140,6 +141,29 @@ npm run verify:package
 The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
+
+### Interruptible agent turn
+
+```js
+import { loadGate } from 'alula/gate'
+const gate = loadGate(gateTree)
+const m = gate.create()
+m.feed({kind:'start'})
+const input = {author:'ann',source:'console'}
+m.feed({kind:'signal',name:'stop',input}) // cancels agent-1 locally
+const back = gate.restore(JSON.parse(JSON.stringify(m.checkpoint())))
+back.feed({kind:'signal',name:'continue',input})
+back.feed({kind:'answer',name:'answer',request:'agent-1'}).open // ['agent-2']
+back.feed({kind:'answer',name:'answer',request:'agent-2'}).outcome // answer:1
+```
+
+This profile covers the expanded Gate shape with a common stop signal,
+an enhanced pause, return through @previous and guarded refusals. The
+previous field has a fixed name in 0.38. Plain restore clears the journal
+without consuming an input number. Call restart() only to account for an
+explicit restart step in a native test sequence. The host authenticates
+signals, stores trusted checkpoints and dispatches sends and cancellations.
+A local cancellation cannot guarantee an external worker has stopped.
 
 ### Group of agents
 
