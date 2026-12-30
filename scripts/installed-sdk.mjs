@@ -96,3 +96,9 @@ export async function installedGate(directory) {
   assert.equal(file,join(root,'node_modules/alula/src/gate.mjs'))
   return import(pathToFileURL(file))
 }
+export async function installedPausable(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/pausable'))
+  assert.equal(file,join(root,'node_modules/alula/src/pausable.mjs'))
+  return import(pathToFileURL(file))
+}

@@ -12,6 +12,7 @@ Supported machine/2 versions by entry point
 | Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
+| Expanded Pause library `loadPausable` | 0.38, revision 1 |
 | Interruptible agent turn `loadGate` | 0.38, revision 1 |
 | Group of agents `loadLenses` | 0.38, revision 1 |
 | Typed verdict `loadVerdict` | 0.38, revision 1 |
@@ -141,6 +142,29 @@ npm run verify:package
 The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
+
+### Expanded Pause library
+
+```js
+import { loadPausable } from 'alula/pausable'
+const factory = loadPausable(pausableTree)
+const worker = factory.create()
+worker.feed({kind:'start'})
+worker.feed({kind:'signal',name:'human_stop',
+  input:{human_word:'stop',author:'ann',source:'console'}})
+const paused = factory.restore(JSON.parse(JSON.stringify(worker.checkpoint())))
+paused.feed({kind:'signal',name:'halt'}).outcome // refusal:StoppedByHuman
+```
+
+This profile validates the expanded English Pause tree with its fixed
+include metadata, one agent and no nested calls. It reads no library files.
+Human signals with fields take a record. Single-field parent and cancellation
+signals take a raw string ID. The standalone call ID is empty. The host must
+authorize these signals, store trusted checkpoints and handle delivery.
+Only explicit answers and failures close worker requests through the
+response API. The deadline uses the fixed start time of this profile.
+History is limited to 4096 steps including stale events and explicit
+restart() steps. Plain restore consumes no step and sends nothing.
 
 ### Interruptible agent turn
 

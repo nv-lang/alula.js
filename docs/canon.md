@@ -57,7 +57,7 @@ JS compares five Admission observations and one SplitAdmission state trace.
 The opt-in `alula/admission` entry handles missing capacity with a native
 refusal and ordered journal parameters. Both legacy loaders still throw.
 See `test/admission-result.test.mjs` for generated input errors. O compares eight Calc and Router traces including all expected fields.
-The chat profile checks 39 ChatSession traces against the pinned suite, including a parallel run restored through JSON between every step. The Echo profile checks four histories (13 steps) including ignored input after close and an empty journal after restore. Its restricted row interpreter is in `src/echo.mjs`. The renamed DoubleEcho program adds two and is checked separately from the reference counts. Variants compares five agent response histories (12 steps) including retry, malformed input, failure and explicit timeout. Dispatch is an independent changed program outside those counts. Retry compares four histories (13 steps). Generated fork limits 2, 3 and 5 are additional checks. Keeper compares three histories (7 steps). The separate gatekeeper profile in `src/keeper.mjs` covers two bare signals and a threshold fork. Turnstile tests renamed signals and a different increment after restore. Verdict compares three typed responses (6 steps). The Rating program and malformed, stale, duplicate, failure and timeout controls run separately. Lenses compares three histories (8 steps). Panel, all six arrival orders, repeated names and a renamed queue control are separate. See native `src/machine_run/chain.nv` enter_appeal for the literal `to_send` rule. Gate compares five histories (16 steps). Break changes the agent, signals, states, increment, journal and refusal. The explicit test restart advances the input number. Plain JSON recovery does not. The other 33 cases are recorded as unsupported. These counts apply
+The chat profile checks 39 ChatSession traces against the pinned suite, including a parallel run restored through JSON between every step. The Echo profile checks four histories (13 steps) including ignored input after close and an empty journal after restore. Its restricted row interpreter is in `src/echo.mjs`. The renamed DoubleEcho program adds two and is checked separately from the reference counts. Variants compares five agent response histories (12 steps) including retry, malformed input, failure and explicit timeout. Dispatch is an independent changed program outside those counts. Retry compares four histories (13 steps). Generated fork limits 2, 3 and 5 are additional checks. Keeper compares three histories (7 steps). The separate gatekeeper profile in `src/keeper.mjs` covers two bare signals and a threshold fork. Turnstile tests renamed signals and a different increment after restore. Verdict compares three typed responses (6 steps). The Rating program and malformed, stale, duplicate, failure and timeout controls run separately. Lenses compares three histories (8 steps). Panel, all six arrival orders, repeated names and a renamed queue control are separate. See native `src/machine_run/chain.nv` enter_appeal for the literal `to_send` rule. Gate compares five histories (16 steps). Break changes the agent, signals, states, increment, journal and refusal. The explicit test restart advances the input number. Plain JSON recovery does not. Pausable compares three histories (9 steps). Intermission, cancellation routing and restart checks run separately. The other 30 cases are recorded as unsupported. These counts apply
 to the example corpus only. The 71 generated tests independently exercise
 63 flag histories and eight combinations of typed Access inputs.
 
@@ -357,10 +357,13 @@ body is evaluated.
 
 ### §9 Libraries
 
-Refused. An `includes` key is not accepted even when the library content is
-already copied into the tree, as SPEC §6 says an interpreter needs. The Pause
-library, its parameters, its data, common events and `Куда: предыдущее` are
-outside every profile. No fixture exercises a tree produced from a library.
+The separate `alula/pausable` profile accepts the expanded English Pause
+library in `test/pausable/pausable.alula.json`. It validates the metadata
+and executable rows, interprets common signals, optional values and
+@previous, and checks cancellation against the standalone call ID.
+The SDK does not resolve source includes or execute arbitrary libraries.
+Nested calls, general machine errors and time progression are outside this
+profile. See `src/pausable.mjs` and `test/pausable.test.mjs`.
 
 ### §10 Table checks
 
@@ -460,7 +463,7 @@ These are measured and deliberate. They are not conformance.
 6. No `Отказ`, no conditional output rows, no `Кроме`.
 7. Parties: only `free_input` and `human` with a required counter name but no counter updates (S); none (K, D).
 8. No tools, no host bindings, no author functions, no catalogue functions.
-9. No libraries, including the implicit `контракт` and Pause.
+9. No general library resolver. Expanded Pause has a separate restricted profile.
 10. No event protocol: envelopes, receipts, arbitration, dedup, storage.
 11. No value codec: no typed bytes, digest, manifest or vectors.
 12. Source compilation, keyword and table checks, and test files stay with the CLI.

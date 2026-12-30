@@ -211,4 +211,13 @@ two stable queue reads. No temporary workers.
 
 - [x] Interpret common stop, cancellation, resume and guarded outcomes.
 - [x] Check five histories, a changed program, stale replies and restart.
+- [x] Verify installed package, rollback, browsers and the full release gate.
+
+## Pausable 0.38
+
+Base e89cc07b161c279691df70f9dea5e5e7b913a58c. Gate closed with
+two stable queue reads. No temporary workers.
+
+- [x] Interpret expanded Pause rows, optional values and guarded ends.
+- [x] Verify native histories, changed program, controls and restart.
 - [ ] Verify installed package, rollback, browsers and the full release gate.

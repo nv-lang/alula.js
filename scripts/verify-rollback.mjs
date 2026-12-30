@@ -1,3 +1,4 @@
+import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
 import {verdictCases} from './verdict-cases.mjs'
@@ -5,7 +6,7 @@ import {keeperCases} from './keeper-cases.mjs'
 import {echoTree} from './echo-cases.mjs'
 import {alternateVariants} from './variant-cases.mjs'
 import {boundedRetry} from './retry-cases.mjs'
-import {installedAdmission,installedEcho,installedVariants,installedGate,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
+import {installedAdmission,installedEcho,installedVariants,installedPausable,installedGate,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
 import {admissionCases,admissionTree} from './admission-cases.mjs'
 // Both directories are isolated offline consumers prepared by verify-release.
 import assert from 'node:assert/strict'
@@ -111,6 +112,22 @@ async function verify(previousDir, candidateDir) {
   assert.deepEqual(back.pending().input,{task:'dispatch',attempts:2})
   assert.equal(back.feed(complete.event).outcome,'answer:yes')
   report.variants = {oldRefused:true,restored:true}
+  const {loadPausable} = await installedPausable(candidateDir)
+  const expanded = pausableCases().tree
+  const pauseLibrary = loadPausable(expanded)
+  const worker = pauseLibrary.create()
+  worker.feed({kind:'start'})
+  const person = {author:'a',source:'ui',human_word:'stop'}
+  worker.feed({kind:'signal',name:'human_stop',input:person})
+  const savedWorker = JSON.stringify(worker.checkpoint())
+  assert.throws(()=>load(expanded),TypeError)
+  assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(savedWorker)),TypeError)
+  const resumedWorker = pauseLibrary.restore(JSON.parse(savedWorker))
+  resumedWorker.feed({kind:'signal',name:'continue',input:{...person,human_word:'go'}})
+  const response = {kind:'answer',name:'answer',request:'worker-1',input:'ok'}
+  assert.deepEqual(resumedWorker.feed(response).open,['worker-2'])
+  assert.equal(resumedWorker.feed({...response,request:'worker-2'}).outcome,'answer:ok')
+  report.pausable = {oldRefused:true,restored:true}
   const {loadGate} = await installedGate(candidateDir)
   const pauseTree = gateCases().tree
   const pauseFactory = loadGate(pauseTree)

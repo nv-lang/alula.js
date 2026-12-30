@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import {mkdtempSync,writeFileSync,rmSync,readdirSync,readFileSync,realpathSync} from 'node:fs'
 import {join,relative,sep} from 'node:path'
-import {installedSDK,installedLocal,installedOperation,installedChat,installedAdmission,installedEcho,installedVariants,installedGate,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
+import {installedSDK,installedLocal,installedOperation,installedChat,installedAdmission,installedEcho,installedVariants,installedPausable,installedGate,installedLenses,installedVerdict,installedKeeper,installedRetry} from './installed-sdk.mjs'
 import pin from './canon-038.json' with {type:'json'}
 import tags from './alula-tags.json' with {type:'json'}
 
@@ -50,6 +50,7 @@ try {
   const {load,loadDecision,loadSession}=await installedSDK(app)
   const {loadOperation}=await installedOperation(app)
   const {loadAdmission}=await installedAdmission(app)
+  const {loadPausable}=await installedPausable(app)
   const {loadGate}=await installedGate(app)
   const {loadLenses}=await installedLenses(app)
   const {loadVerdict}=await installedVerdict(app)
@@ -65,7 +66,7 @@ try {
     assert.ok(!trees.has(name),name)
     trees.set(name,tree)
     const accepted=[],refused={}
-    for(const [key,fn] of Object.entries({load,loadDecision,loadSession,loadLocal,loadOperation,loadChat,loadAdmission,loadEcho,loadVariants,loadGate,loadLenses,loadVerdict,loadKeeper,loadRetry})) {
+    for(const [key,fn] of Object.entries({load,loadDecision,loadSession,loadLocal,loadOperation,loadChat,loadAdmission,loadEcho,loadVariants,loadPausable,loadGate,loadLenses,loadVerdict,loadKeeper,loadRetry})) {
       try {fn(tree);accepted.push(key)}
       catch(error) {
         assert.ok(error instanceof TypeError && error.message.startsWith('Unsupported Alula'),error.message)
@@ -73,7 +74,7 @@ try {
       }
     }
     report.machines[name]={path,accepted,refused}
-    const expected=name==='Admission'?['load','loadDecision','loadAdmission']:name==='SplitAdmission'?['loadLocal']:['Calc','Router'].includes(name)?['loadOperation']:name==='ChatSession'?['loadChat']:name==='Echo'?['loadEcho']:name==='Variants'?['loadVariants']:name==='Retry'?['loadRetry']:name==='Gate'?['loadGate']:name==='Lenses'?['loadLenses']:name==='Verdict'?['loadVerdict']:name==='Keeper'?['loadKeeper']:[]
+    const expected=name==='Admission'?['load','loadDecision','loadAdmission']:name==='SplitAdmission'?['loadLocal']:['Calc','Router'].includes(name)?['loadOperation']:name==='ChatSession'?['loadChat']:name==='Echo'?['loadEcho']:name==='Variants'?['loadVariants']:name==='Retry'?['loadRetry']:name==='Pausable'?['loadPausable']:name==='Gate'?['loadGate']:name==='Lenses'?['loadLenses']:name==='Verdict'?['loadVerdict']:name==='Keeper'?['loadKeeper']:[]
     assert.deepEqual(accepted,expected,'Review changed coverage for '+name)
   }
   for(const file of files.filter(p=>p.startsWith('examples/')&&p.endsWith('.alula.json')))
@@ -89,6 +90,7 @@ try {
   const flags=loadLocal(trees.get('SplitAdmission'))
   async function compareNativeTrace(scenario) {
       const [loader,program]={
+        Pausable:[loadPausable,'examples/pausable.alula.json'],
         Gate:[loadGate,'examples/gate.alula.json'],
         Lenses:[loadLenses,'examples/lenses.alula.json'],
         Verdict:[loadVerdict,'examples/verdict.alula.json'],
@@ -119,6 +121,11 @@ try {
   for(const file of tests) {
     const {machine,steps}=JSON.parse(read(file))
     assert.ok(trees.has(machine),machine)
+    if(machine==='Pausable') {
+      report.pausableSteps=(report.pausableSteps??0)+await compareNativeTrace(JSON.parse(read(file)))
+      report.traces[file]='pausable-restart'
+      continue
+    }
     if(machine==='Gate') {
       report.gateSteps=(report.gateSteps??0)+await compareNativeTrace(JSON.parse(read(file)))
       report.traces[file]='gate-restart'
@@ -188,6 +195,7 @@ try {
     } else report.traces[file]='unsupported'
   }
   report.counts=Object.fromEntries(Object.entries(Object.groupBy(Object.values(report.traces),v=>v)).map(([k,v])=>[k,v.length]))
+  assert.equal(report.pausableSteps,9)
   assert.equal(report.gateSteps,16)
   assert.equal(report.lensesSteps,8)
   assert.equal(report.verdictSteps,6)
@@ -196,7 +204,7 @@ try {
   assert.equal(report.variantSteps,12)
   assert.equal(report.echoSteps,13)
   assert.equal(report.chatSteps,126)
-  assert.deepEqual(report.counts,{'decision-result':4,'admission-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,'echo-restart':4,'variants-restart':5,'retry-restart':4,'keeper-restart':3,'verdict-restart':3,'lenses-restart':3,'gate-restart':5,unsupported:33})
+  assert.deepEqual(report.counts,{'decision-result':4,'admission-refusal':1,'local-state-data-answer':1,'operation-step':8,'chat-restart':39,'echo-restart':4,'variants-restart':5,'retry-restart':4,'keeper-restart':3,'verdict-restart':3,'lenses-restart':3,'gate-restart':5,'pausable-restart':3,unsupported:30})
   // Non-null answers must survive JSON, restart and native comparison even
   // when JavaScript would coerce them to false. Keep these out of the 113.
   report.answerChecks=[]

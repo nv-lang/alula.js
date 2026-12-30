@@ -16,6 +16,7 @@
     "./verdict": "./src/verdict.mjs",
     "./lenses": "./src/lenses.mjs",
     "./gate": "./src/gate.mjs",
+    "./pausable": "./src/pausable.mjs",
     "./operation": "./src/operation.mjs",
     "./contract": "./src/contract.mjs"
   },

@@ -1,3 +1,4 @@
+import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
 import {verdictCases} from './verdict-cases.mjs'
@@ -236,6 +237,14 @@ try {
           return {restart:result.snapshot.answer.name,foreignRefused:refused,path:end.path}
         },{flags,access:read('test/local/access.alula.json')})
         const {loadVariants}=await import(pathToFileURL(join(packageRoot,'src/variants.mjs')))
+        const {loadPausable}=await import(pathToFileURL(join(packageRoot,'src/pausable.mjs')))
+        browser.checks.pausable=[]
+        for(const suite of [pausableCases(),pausableCases(true)]) {
+          const runs=await tab.evaluate(chatTrace,suite)
+          assert.deepEqual(runs,await chatTrace(suite,loadPausable))
+          suite.cases.forEach((s,i)=>checkChat(s,runs[i]))
+          browser.checks.pausable.push({machine:suite.tree.machine,histories:runs.length,steps:runs.flat().length})
+        }
         const {loadGate}=await import(pathToFileURL(join(packageRoot,'src/gate.mjs')))
         browser.checks.gate=[]
         for(const suite of [gateCases(),gateCases(true)]) {

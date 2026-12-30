@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 
 // Also serialized by Playwright. Keep the runner independent of Node helpers.
-export async function chatTrace({tree,cases,variants=false,retry=false,keeper=false,verdict=false,lenses=false,gate=false},loader) {
-  const load=loader ?? (gate ? (await import('alula/gate')).loadGate : lenses ? (await import('alula/lenses')).loadLenses : verdict ? (await import('alula/verdict')).loadVerdict : keeper ? (await import('alula/keeper')).loadKeeper : retry ? (await import('alula/retry')).loadRetry :
+export async function chatTrace({tree,cases,variants=false,retry=false,keeper=false,verdict=false,lenses=false,gate=false,pausable=false},loader) {
+  const load=loader ?? (pausable ? (await import('alula/pausable')).loadPausable : gate ? (await import('alula/gate')).loadGate : lenses ? (await import('alula/lenses')).loadLenses : verdict ? (await import('alula/verdict')).loadVerdict : keeper ? (await import('alula/keeper')).loadKeeper : retry ? (await import('alula/retry')).loadRetry :
     variants ? (await import('alula/variants')).loadVariants : tree.machine!=='ChatSession' ? (await import('alula/echo')).loadEcho : (await import('alula/chat')).loadChat)
   const factory=load(tree)
   const restore=m=>factory.restore(JSON.parse(JSON.stringify(m.checkpoint())))
@@ -12,7 +12,7 @@ export async function chatTrace({tree,cases,variants=false,retry=false,keeper=fa
     return steps.map(({do:action,event,ms})=>{
       function run(m) {
         switch(action) {
-          case 'restart':if(factory.profile==='alula/gate/1') m.restart();return restore(m)
+          case 'restart':if(['alula/gate/1','alula/pausable/1'].includes(factory.profile)) m.restart();return restore(m)
           case 'advance':m.advance(ms);break
           case 'pump':case 'dispatch':m[action]();break
           case 'feed':case 'accept':case 'deliver':m[action](structuredClone(event));break
