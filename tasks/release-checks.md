@@ -133,3 +133,7 @@ directory, automatically return to the last verified installation on
 failure and demonstrate that previous state and effects survive. Require
 deliberate faults, explicit coverage and independent release evidence.
 No production switching, publishing or automatic format admission.
+
+Follow-up to 7d2b289. Require an absolute path for each SDK before the
+first switch. Preserve the probe error when CLI metadata is unavailable.
+Check both invalid arguments and the successful absolute-path rehearsal.

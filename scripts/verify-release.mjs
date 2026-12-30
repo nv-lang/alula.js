@@ -170,6 +170,7 @@ try {
     assert.deepEqual(ui.layouts.map(item=>[item.layout,item.pass,item.skipped]), [['checkout',895,0],['npm',895,0]])
     assert.equal(ui.transfers.length, 4)
     for (const entry of ui.transfers) assert.deepEqual(entry.statuses, ['approved','cancelled','expired'])
+    assert.equal(check('fallback-path', 'scripts/check-fallback-path.mjs').refusals,2)
     const fallback = check('fallback', 'scripts/verify-fallback.mjs', priorApp, app)
     assert.equal(fallback.ok,true)
     assert.deepEqual(fallback.attempts.map(t=>t.reason),['cli_format','compile_format','native_decision_differs'])

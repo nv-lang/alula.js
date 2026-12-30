@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {mkdtempSync,readFileSync,realpathSync,renameSync,rmSync,writeFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {isAbsolute,join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {installedSDK} from './installed-sdk.mjs'
 
@@ -29,6 +29,7 @@ function probe() {
   if(run.error) throw run.error
   const result=JSON.parse(run.stdout)
   assert.equal(run.status,result.ok?0:1,run.stderr)
+  if (!result.cli && result.reason) throw new Error(result.reason.code + ': ' + result.reason.detail)
   assert.equal(result.cli.sha256,digest)
   if(result.ok) assert.equal(result.checks,291)
   return result
@@ -54,6 +55,9 @@ process.exitCode=r.status??1
 }
 
 try {
+  for (const [role,path] of [['previous',previous],['current',current]]) {
+    if (!path || !isAbsolute(path)) throw new Error('absolute_path: '+role+' SDK')
+  }
   const stable=route(previous,process.env.ALULA_CLI_038)
   select(stable)
   assert.equal(probe().ok,true)
