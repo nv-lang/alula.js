@@ -1346,3 +1346,55 @@ export function optionalItemInvalid(){
     ])
   ]
 }
+
+export const optionalOpNames=['FillVotes','KeepNames','CountVotes','FindGap']
+export function optionalOpCases(name){
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const some=value=>({$some:value})
+    const [type,fields]={
+      FillVotes:['FillReport',{filled:[false,answers[0]??true],missed:lost}],
+      KeepNames:['KeptReport',{kept:lost?[some(missing[0]),some('')]:[some('')],received:ok}],
+      CountVotes:['CountReport',{counted:answers[0]?2:1,missed:lost}],
+      FindGap:['GapReport',{gap:ok?null:some(null),missed:lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function optionalOpInvalid(){
+  const lit=value=>({op:'lit',value})
+  const some=operand=>({op:'some',operand})
+  const ref=name=>({op:'name',name})
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=optionalOpCases(name)
+    const call=pair.parent.ends.rows[0].answer.value.fields[key]
+    change(call.args[0].items,call.args[1])
+    return pair
+  })
+  return [
+    ...mutate('FillVotes','filled',[
+      items=>items[0]=lit(false),
+      items=>items[0]=lit(null),
+      items=>items[0]=some(lit(0)),
+      items=>items[0]=some(items[0]),
+      (_,fn)=>fn.body.right=lit('true'),
+      (_,fn)=>fn.body=ref('x')
+    ]),
+    ...mutate('KeepNames','kept',[
+      items=>items[1]=some(lit(false)),
+      (_,fn)=>fn.body=ref('x'),
+      (_,fn)=>fn.body.fn='require'
+    ]),
+    ...mutate('CountVotes','counted',[
+      (_,fn)=>fn.body.op='or',
+      (_,fn)=>fn.body=fn.body.right,
+      (_,fn)=>fn.body.left.args=[some(lit(true))],
+      (_,fn)=>fn.body.right.args=[ref('votes')]
+    ]),
+    ...mutate('FindGap','gap',[
+      (_,fn)=>fn.body.right=lit(false),
+      (_,fn)=>fn.body.left=ref('unknown'),
+      (_,fn)=>fn.params=['votes']
+    ])
+  ]
+}

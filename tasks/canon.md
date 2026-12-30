@@ -423,3 +423,9 @@ Base de24baed1756b0695d80078aaa912185fe9e6fc2. Both queue reads stable.
 
 - [x] Check each literal item against its declared optional scalar type and tag depth.
 - [x] Verify missing and present values, malformed tags, replay, four native programs, browsers and rollback.
+
+## Group summaries — traversing optional items
+Base e8ef909a0ca93b1074381396a751be527fa325c7. Both queue reads stable.
+
+- [x] Infer homogeneous typed optional scalar lists for map, filter, count and first_where.
+- [x] Distinguish no match from a matched absence, check guards, replay, native programs, browsers and rollback.

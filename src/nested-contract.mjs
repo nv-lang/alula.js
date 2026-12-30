@@ -327,6 +327,7 @@ function summaryReads(schema,value,collections,t) {
   exact(value.fields,names,'constructed fields')
   const used=new Set()
   const scalar=['str','bool','int']
+  const optionalScalar=type=>type.startsWith('?')&&scalar.includes(type.slice(1))
   const scalarList=type=>type.startsWith('[]')&&scalar.includes(type.slice(2))
   const rows=type=>type.startsWith('[]')&&scalarList(type.slice(2))
   const sequence=type=>scalarList(type)||rows(type)
@@ -406,7 +407,7 @@ function summaryReads(schema,value,collections,t) {
         keys(x,'op items')
         const items=list(x.items,'summary items',false)
         const type=visit(items[0]).type
-        check(scalar.includes(type)||scalarList(type),'list item type')
+        check(scalar.includes(type)||scalarList(type)||optionalScalar(type),'list item type')
         for(const item of items.slice(1)) check(visit(item).type===type,'mixed list')
         return {type:'[]'+type}
       }
@@ -458,8 +459,9 @@ function summaryReads(schema,value,collections,t) {
           const collection=visit(source)
           const item=collection.type.slice(2)
           const overRows=rows(collection.type)
-          check(scalarList(collection.type)||(overRows&&['fold','first_where','map','filter','count','any','all'].includes(x.fn)),
-            'callback collection')
+          const overOptional=collection.type.startsWith('[]')&&optionalScalar(item)
+          check(sequence(collection.type)||
+            (overOptional&&['map','filter','count','first_where'].includes(x.fn)),'callback collection')
           keys(fn,'op params body')
           check(fn.op==='lambda','list callback')
           const params=tuple(fn.params,fold?2:1)
