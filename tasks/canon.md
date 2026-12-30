@@ -435,3 +435,9 @@ Base 1a30c858815003171d62545f412db30592c99d81. Both queue reads stable.
 
 - [x] Verify any, all, integer and boolean fold on optional scalar lists, including empty inputs.
 - [x] Reject unguarded access and unsafe accumulators. Verify native results, replay, browsers and rollback.
+
+## Group summaries — independent optional layer guards
+Base d75d5bc51ee7b95903be367453c2885bf899780a. Both queue reads stable.
+
+- [x] Validate each require against its own presence proof for two optional scalar layers.
+- [x] Check absence at both levels, false, zero, unsafe extraction, native results, replay, browsers and rollback.

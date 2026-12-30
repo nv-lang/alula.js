@@ -446,7 +446,7 @@ function summaryReads(schema,value,collections,t) {
           const [source]=tuple(x.args,1)
           const {type}=visit(source)
           const item=type.slice(1)
-          check(type.startsWith('?')&&(scalar.includes(item)||scalarList(item)),'optional scalar or list')
+          check(type.startsWith('?')&&(scalar.includes(item)||optionalScalar(item)||scalarList(item)),'optional scalar, nested scalar or list')
           if(x.fn==='has') return {type:'bool'}
           const key=canonical(source)
           check(guards.some(g=>g.op==='present'&&g.key===key),'unguarded require')

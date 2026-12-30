@@ -1448,3 +1448,53 @@ export function optionalReduceInvalid(){
     ])
   ]
 }
+
+export const layerGuardNames=['ReadVote','ReadName','ReadScore','ReadGap']
+export function layerGuardCases(name){
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const [type,fields]={
+      ReadVote:['ReadReport',{missed:lost,yes:answers[0]===true}],
+      ReadName:['NameRead',{label:missing[0]??'empty',received:ok}],
+      ReadScore:['ScoreRead',{missed:lost,score:ok?Number(answers[0]):-1}],
+      ReadGap:['GapRead',{matched:!ok,missed:lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function layerGuardInvalid(){
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=layerGuardCases(name)
+    const field=pair.parent.ends.rows[0].answer.value.fields[key]
+    change(field.body)
+    return pair
+  })
+  return [
+    ...mutate('ReadVote','yes',[
+      x=>x.left=x.left.left,
+      x=>x.left=x.left.right,
+      x=>x.left.op='or',
+      x=>x.op='or',
+      x=>x.left.right.args=[ref('hit')],
+      x=>x.left.right.args=[{op:'some',operand:lit(false)}],
+      x=>x.right.args=[ref('hit')]
+    ]),
+    ...mutate('ReadName','label',[
+      x=>x.cond.left.op='==',
+      x=>x.cond.right.op='==',
+      x=>x.cond.op='or',
+      x=>x.else=structuredClone(x.then),
+      x=>x.then.args=[ref('hit')]
+    ]),
+    ...mutate('ReadScore','score',[
+      x=>x.then.right=lit(false),
+      x=>x.then={op:'+',left:x.then,right:lit(1)},
+      x=>x.cond=lit(true)
+    ]),
+    ...mutate('ReadGap','matched',[
+      x=>x.op='or'
+    ])
+  ]
+}
