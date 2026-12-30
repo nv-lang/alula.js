@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {coalesceNames,coalesceCases,coalesceInvalid,layerNames,layerCases,layerInvalid,presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {equalityNames,equalityCases,equalityInvalid,coalesceNames,coalesceCases,coalesceInvalid,layerNames,layerCases,layerInvalid,presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames,...layerNames,...coalesceNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames,...layerNames,...coalesceNames,...equalityNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -854,4 +854,38 @@ test('A changed fallback affects only missing results and separates checkpoints'
   const next=await loadNested(suite.pair)
   assert.throws(()=>next.restore(run.checkpoint()),TypeError)
   nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
+})
+
+test('Strict optional comparisons in group results match CLI across restarts',{skip:!cli},async()=>{
+  for(const name of equalityNames) {
+    const suite=equalityCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,63)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    cases[0].steps.at(-1).expect.outcome='answer:{}'
+    nativeNested(cli,suite,[cases[0]],/outcome:/)
+  }
+})
+
+test('Bare values, mixed depth, ordering and invalid presence proofs are checked',async()=>{
+  assert.equal(await arithmeticRefusals(equalityInvalid(),loadNested),16)
+})
+
+test('Reversed absence comparison guards only the else branch and isolates replay',{skip:!cli},async()=>{
+  const suite=equalityCases('NameTest')
+  const factory=await loadNested(suite.pair)
+  const run=factory.create()
+  for(const {expect,also,...command} of suite.cases[0].steps.slice(0,3)) run.step(command)
+  const branch=suite.pair.parent.ends.rows[0].answer.value.fields.selected.body
+  const {left,right}=branch.cond
+  branch.cond={op:'==',left:right,right:left}
+  const extract=branch.then
+  branch.then=branch.else
+  branch.else=extract
+  const next=await loadNested(suite.pair)
+  assert.throws(()=>next.restore(run.checkpoint()),TypeError)
+  nativeNested(cli,suite,checkNested(suite,await nestedTrace(suite,loadNested)))
+  branch.then=extract
+  await assert.rejects(loadNested(suite.pair),TypeError)
 })

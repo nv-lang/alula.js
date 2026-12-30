@@ -369,3 +369,9 @@ Base 0c63d68b5e96442a7d0735dc3cf8a59b8a07c080. Both queue reads stable.
 
 - [x] Check typed defaults, right association, single-layer unwrapping and short circuit.
 - [x] Compare native programs, invalid operands, replay, browsers and installed rollback.
+
+## Group summaries — strict optional equality (AL-154)
+Base 8e4d78cd1bea3a64796e6f063f2592e45ffbecae. Both queue reads stable.
+
+- [x] Compare typed options, none and present none without implicit lifting or ordering.
+- [x] Verify guarded extraction, native parity, invalid operands, replay, browsers and rollback.

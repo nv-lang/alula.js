@@ -920,3 +920,46 @@ export function coalesceInvalid() {
     return pair
   })
 }
+
+export const equalityNames=['BallotTest','NameTest','CodeTest','NestedTest']
+export function equalityCases(name) {
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const firstNo=answers[0]===false
+    const [type,fields]={
+      BallotTest:['FlagsResult',{empty:ok===0,firstNo,missing:lost}],
+      NameTest:['IdentityResult',{different:missing[0]!=='a',received:ok,selected:missing[0]??'empty'}],
+      CodeTest:['CodeFlags',{equal:!firstNo,missing:lost,zero:firstNo}],
+      NestedTest:['NestedFlags',{absent:false,inner:ok===0,missing:lost,negative:firstNo}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function equalityInvalid() {
+  const lit=value=>({op:'lit',value})
+  const some=operand=>({op:'some',operand})
+  const ref=name=>({op:'name',name})
+  return [
+    x=>x.right=lit('a'),
+    x=>x.left=lit('a'),
+    x=>x.right=some(lit(0)),
+    x=>x.right=some(lit(false)),
+    x=>x.right=some(x.right),
+    x=>x.op='<',
+    x=>x.op='>=',
+    x=>{x.left=lit(null);x.right=lit(null)},
+    x=>{x.left=lit(null);x.right=lit(false)},
+    x=>x.right={...lit(null),extra:true},
+    x=>{x.left=ref('votes');x.right=ref('votes')},
+    (_,b)=>b.cond.op='==',
+    (_,b)=>b.cond.left=some(lit('a')),
+    (_,b)=>b.cond.right=some(lit('a')),
+    (_,b)=>b.else=b.then,
+    (_,b)=>b.cond={op:'or',left:b.cond,right:lit(true)}
+  ].map(change=>{
+    const {pair}=equalityCases('NameTest')
+    const fields=pair.parent.ends.rows[0].answer.value.fields
+    change(fields.different,fields.selected.body)
+    return pair
+  })
+}

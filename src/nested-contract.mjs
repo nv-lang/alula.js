@@ -291,6 +291,7 @@ function bounds(op,a,b) {
 
 // A fact applies only on the edge where it was established, and only
 // to the same pure expression over immutable completion data.
+const noneLiteral=x=>x.op==='lit'&&x.value===null
 function guarded(guards,test,truth) {
   if(test.op==='not') return guarded(guards,test.operand,!truth)
   if((truth&&test.op==='and')||(!truth&&test.op==='or'))
@@ -302,6 +303,10 @@ function guarded(guards,test,truth) {
   if(!Object.hasOwn(inverse,test.op)) return guards
   const zero=x=>x.op==='lit'&&x.value===0
   const op=truth?test.op:inverse[test.op]
+  if(op==='!=') {
+    if(noneLiteral(test.left)) return [...guards,{op:'present',key:canonical(test.right)}]
+    if(noneLiteral(test.right)) return [...guards,{op:'present',key:canonical(test.left)}]
+  }
   if(zero(test.right)) return [...guards,{op,key:canonical(test.left)}]
   if(zero(test.left)) return [...guards,{op:reverse[op],key:canonical(test.right)}]
   return guards
@@ -532,15 +537,30 @@ function summaryReads(schema,value,collections,t) {
         keys(x,'op operand')
         check(visit(x.operand).type==='bool','boolean operand')
         return {type:'bool'}
+      case '==': case '!=': {
+        keys(x,'op left right')
+        // Only a literal absence can take its type from the other operand.
+        // A bare scalar never acquires an implicit tag in a comparison.
+        const operand=node=>{
+          if(!noneLiteral(node)) return visit(node).type
+          keys(node,'op value')
+          return null
+        }
+        const left=operand(x.left),right=operand(x.right)
+        const type=left??right
+        if(left===null||right===null) check(type?.startsWith('?'),'typed absence')
+        else check(left===right,'operand types')
+        check(scalar.includes(type)||/^[?]{1,2}(bool|int|str)$/.test(type),'equality type')
+        return {type:'bool'}
+      }
       case 'and': case 'or':
       case '-': case '*': case '/': case '%':
-      case '+': case '>=': case '>': case '<': case '<=': case '==': case '!=': {
+      case '+': case '>=': case '>': case '<': case '<=': {
         keys(x,'op left right')
         const a=visit(x.left)
         const b=x.op==='and'||x.op==='or'
           ?infer(x.right,guarded(guards,x.left,x.op==='and')):visit(x.right)
         check(a.type===b.type&&scalar.includes(a.type),'operand types')
-        if(x.op==='=='||x.op==='!=') return {type:'bool'}
         if(x.op==='and'||x.op==='or') {
           check(a.type==='bool','boolean operands')
           return {type:'bool'}
