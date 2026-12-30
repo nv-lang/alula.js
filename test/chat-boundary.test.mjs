@@ -11,6 +11,9 @@ test('a restart cannot silently drop or duplicate a pending send',()=>{
   const machine=factory.create({startAt:1000})
   machine.accept(message)
   const save=()=>JSON.parse(JSON.stringify(machine.checkpoint()))
+  const inflated=save()
+  inflated.live.attempts[0][1]++
+  assert.throws(()=>factory.restore(inflated),TypeError)
   const pending=save()
   assert.deepEqual(factory.restore(pending).snapshot().queue,['send agent-1'])
   const lost=save()
@@ -47,4 +50,7 @@ test('a different silence interval survives restart one tick before expiry',()=>
   assert.equal(result.outcome,'refusal:Timeout')
   assert.deepEqual(result.cancelled,['agent-1'])
   assert.equal(live.snapshot().state,'Awaiting')
+  const altered=resumed.checkpoint()
+  altered.live.outcome='answer:unexpected'
+  assert.throws(()=>factory.restore(altered),TypeError)
 })

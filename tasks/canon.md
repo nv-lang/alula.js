@@ -36,7 +36,7 @@ track remaining primitives, services and interactions separately.
 
 Acceptance includes Router, exhaustive enum forks and error journals,
 101 generated Calc inputs, three native fault traces and a wrong answer.
-The reference corpus still has 99 unsupported cases and one different
+At the operations milestone the corpus had 99 unsupported cases and one different
 refusal. Follow up with records and nested data, then child machines,
 timers and the event protocol. Keep each boundary independently tested.
 
@@ -54,3 +54,9 @@ Keep existing loaders closed to these trees. Track unsupported features
 separately, including external delivery guarantees beyond the interpreter.
 
 The [AlulaJsGoal workflow](../tools/alula/development/README.md) tracks acceptance of each batch.
+
+Compare all eight observable fields of the 126 official steps against native
+execution, including previously unspecified fields. Repeat with 36 extra
+histories. Pump drains at most 16 arrivals before evaluating silence. Test
+cancellation between acceptance and dispatch and a custom 17 ms timer.
+Keep one different refusal and the 60 remaining cases visible.
