@@ -23,3 +23,13 @@ Do not enable 0.39 by label. Report only measured coverage.
 Review follow-up. Distinguish an absent result from false and the empty
 string in native comparisons. Check both after a JSON restart on compiled
 0.38 machines. Keep these controls separate from upstream coverage counts.
+
+## Automatic operations and data
+
+Base c4f0f101e2304619a9bb35d90797996fb539b5c2. Exercise the official
+Calc machine, all four upstream scenarios and generated variants. Add
+an independent operation profile for typed start inputs, constants and
+defaults, checked integers, collections, pure functions, immediate rows,
+ordered actions, journals and explicit refusal paths. Compare native
+results, errors and data. Preserve existing profile boundaries and
+track remaining primitives, services and interactions separately.
