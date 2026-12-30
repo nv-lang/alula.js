@@ -1,0 +1,21 @@
+# Executable Alula semantics in JavaScript
+
+Base e5a1cbfe57cc526e90541a35066e8d111fd309ab. Reference v0.38.0,
+0261e48beb5b87afe04dc3f2f96348b4c718c6bc. Russian specification,
+event protocol and value codec are the reference. Keep unsupported
+features explicit. A language label is not a completeness claim.
+
+1. Map the reference sections to evidence, restrictions and gaps. Detect
+   upstream document changes independently of a tag change.
+2. Introduce a separate local machine profile for compiled 0.38 trees.
+   Prove signal handling, typed data, assignment, ordered forks, typed
+   results, checkpoint identity and restart on SplitAdmission. Keep all
+   existing loader refusals. Include negative and differential controls.
+3. Extend the matrix incrementally to composite values, the remaining
+   expressions and built-ins, operation and interaction semantics, timers,
+   host events and side effects. Prove each addition against native traces.
+4. Gate later formats on reviewed spec and fixture changes, verified
+   behavior, upgrade and rollback. Source compilation remains separate.
+
+Use installed packages, browser tests, exact CLI pins and a review bundle.
+Do not enable 0.39 by label. Report only measured coverage.
