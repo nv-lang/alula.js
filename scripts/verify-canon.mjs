@@ -1,4 +1,4 @@
-import {dashboardControl,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {dashboardControl,arithmeticInvalid,arithmeticRefusals,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -97,6 +97,15 @@ try {
     nativeNested(cli,suite,[...suite.malformed,...valid])
   }
   report.dashboardMismatch=await dashboardControl(cli,loadNested)
+  report.arithmeticRefused=await arithmeticRefusals(arithmeticInvalid(),loadNested)
+  assert.equal(report.arithmeticRefused,18)
+  report.arithmetic=[]
+  for(const name of arithmeticNames) {
+    const suite=arithmeticCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    nativeNested(cli,suite,checkNested(suite,runs))
+    report.arithmetic.push({name,histories:runs.length,steps:runs.flat().length})
+  }
   report.logic=[]
   for(const name of logicNames) {
     const suite=logicCases(name)

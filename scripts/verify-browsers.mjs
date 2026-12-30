@@ -1,4 +1,4 @@
-import {dashboardMismatch,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
+import {dashboardMismatch,arithmeticInvalid,arithmeticRefusals,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -255,6 +255,16 @@ try {
           return false
         },dashboardMismatch().pair)
         assert.equal(browser.checks.dashboardRefused,true)
+        browser.checks.arithmeticRefused=await tab.evaluate(arithmeticRefusals,arithmeticInvalid())
+        assert.equal(browser.checks.arithmeticRefused,18)
+        browser.checks.arithmetic=[]
+        for(const name of arithmeticNames) {
+          const suite=arithmeticCases(name)
+          const runs=await tab.evaluate(nestedTrace,suite)
+          assert.deepEqual(runs,await nestedTrace(suite,loadNested))
+          checkNested(suite,runs)
+          browser.checks.arithmetic.push({name,histories:runs.length,steps:runs.flat().length})
+        }
         browser.checks.logic=[]
         for(const name of logicNames) {
           const suite=logicCases(name)

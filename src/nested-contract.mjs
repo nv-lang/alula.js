@@ -267,6 +267,28 @@ function single(t,child,{output,increment}) {
   ends(t,done,result,value,[[failed.name,1,lit(true),fault],[error.name,1,lit(true)]])
 }
 
+// Bound every intermediate before dispatch. Endpoints are exact BigInts,
+// but checkpoints and public results contain only safe JS integers.
+function interval(min,max=min) {
+  check(min>=BigInt(Number.MIN_SAFE_INTEGER)&&max<=BigInt(Number.MAX_SAFE_INTEGER),'summary overflow')
+  return {type:'int',min,max}
+}
+function bounds(op,a,b) {
+  if(op==='+') return interval(a.min+b.min,a.max+b.max)
+  if(op==='-') return interval(a.min-b.max,a.max-b.min)
+  if(op==='/'||op==='%') check(b.min>0n||b.max<0n,'possible zero divisor')
+  if(op==='%') {
+    // The sign follows the dividend. Remainder extrema can be interior.
+    const cap=(b.max<0n?-b.min:b.max)-1n
+    const low=a.min>=0n?0n:a.min < -cap?-cap:a.min
+    const high=a.max<=0n?0n:a.max>cap?cap:a.max
+    return interval(low,high)
+  }
+  // With a divisor of fixed sign, corner quotients bound truncation too.
+  const values=[a.min,a.max].flatMap(x=>[b.min,b.max].map(y=>op==='*'?x*y:x/y))
+  return interval(values.reduce((x,y)=>x<y?x:y),values.reduce((x,y)=>x>y?x:y))
+}
+
 // Infer from the two completed collections. Constructor field order does
 // not define the schema or the order of the compiler's data dependencies.
 function summaryReads(schema,value,collections) {
@@ -291,25 +313,32 @@ function summaryReads(schema,value,collections) {
         keys(x,'op value')
         if(string(x.value)) return {type:'str'}
         if(typeof x.value==='boolean') return {type:'bool'}
-        check(natural(x.value),'summary integer')
-        return {type:'int',max:x.value}
+        check(Number.isSafeInteger(x.value),'summary integer')
+        return interval(BigInt(x.value))
       }
       case 'call': {
         keys(x,'op fn args')
         const args=tuple(x.args,x.fn==='concat'?2:1).map(infer)
         if(x.fn==='length') {
           check(args[0].type.startsWith('[]'),'collection length')
-          return {type:'int',max:0xffffffff}
+          return interval(0n,0xffffffffn)
         }
         if(x.fn==='text') check(scalar.includes(args[0].type),'scalar text')
         else check(x.fn==='concat'&&args.every(a=>a.type==='str'),'string concatenation')
         return {type:'str'}
+      }
+      case 'neg': {
+        keys(x,'op operand')
+        const operand=infer(x.operand)
+        check(operand.type==='int','integer negation')
+        return interval(-operand.max,-operand.min)
       }
       case 'not':
         keys(x,'op operand')
         check(infer(x.operand).type==='bool','boolean operand')
         return {type:'bool'}
       case 'and': case 'or':
+      case '-': case '*': case '/': case '%':
       case '+': case '>=': case '>': case '<': case '<=': case '==': case '!=': {
         keys(x,'op left right')
         const a=infer(x.left),b=infer(x.right)
@@ -320,10 +349,8 @@ function summaryReads(schema,value,collections) {
           return {type:'bool'}
         }
         check(a.type==='int','integer operands')
-        if(x.op!=='+') return {type:'bool'}
-        // Reject unsafe sums before a call can enqueue any work.
-        check(natural(a.max+b.max),'summary overflow')
-        return {type:'int',max:a.max+b.max}
+        if(['>=','>','<=','<'].includes(x.op)) return {type:'bool'}
+        return bounds(x.op,a,b)
       }
       default: check(false,'summary expression')
     }

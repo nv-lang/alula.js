@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -403,7 +403,7 @@ test('Summary type checker refuses unknown names, invalid operators, overflow an
     f=>f.decisions.name='absent',
     f=>f.complete.right.value=false,
     f=>f.complete.left=f.decisions,
-    f=>f.counted.op='-',
+    f=>f.counted.op='unknown',
     f=>f.counted.right={op:'lit',value:Number.MAX_SAFE_INTEGER},
     f=>f.counted.left.args[0].name='missing',
     f=>f.counted.left.args[0]={op:'lit',value:'text'},
@@ -467,4 +467,42 @@ test('Summary logic validates unreachable operands, operator types and exact exp
     change(pair.parent.ends.rows[0].answer.value.fields)
     await assert.rejects(loadNested(pair),TypeError)
   }
+})
+
+test('Signed summaries agree with native division, remainder and order after restart',{skip:!cli},async()=>{
+  for(const name of arithmeticNames) {
+    const suite=arithmeticCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,58)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    const wrong=cases[0]
+    const end=wrong.steps.at(-1).expect
+    const answer=JSON.parse(end.outcome.slice('answer:'.length))
+    const key=Object.keys(answer.fields).find(k=>typeof answer.fields[k]==='number')
+    answer.fields[key]++
+    end.outcome='answer:'+JSON.stringify(answer)
+    nativeNested(cli,suite,[wrong],/outcome:/)
+  }
+})
+
+test('Arithmetic rejects potential zero, unsafe intermediates and type drift before dispatch',async()=>{
+  assert.equal(await arithmeticRefusals(arithmeticInvalid(),loadNested),18)
+})
+
+test('Safe integer endpoints and negative remainders survive JSON recovery',async()=>{
+  const suite=arithmeticCases('Allocation')
+  const baseline=await loadNested(suite.pair)
+  const original=baseline.create()
+  for(const {expect,also,...command} of suite.cases[0].steps.slice(0,3)) original.step(command)
+  const fields=suite.pair.parent.ends.rows[0].answer.value.fields
+  fields.portion={op:'/',left:{op:'lit',value:Number.MIN_SAFE_INTEGER},right:{op:'lit',value:-1}}
+  const altered=await loadNested(suite.pair)
+  assert.throws(()=>altered.restore(original.checkpoint()),TypeError)
+  const m=altered.create()
+  for(const {expect,also,...command} of suite.cases[0].steps) m.step(command)
+  const back=altered.restore(JSON.parse(JSON.stringify(m.checkpoint())))
+  const {leftover,portion}=JSON.parse(back.snapshot().parent.outcome.slice('answer:'.length)).fields
+  assert.equal(leftover,-2)
+  assert.equal(portion,Number.MAX_SAFE_INTEGER)
 })

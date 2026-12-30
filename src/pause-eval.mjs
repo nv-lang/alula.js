@@ -14,6 +14,11 @@ export function evaluate(x,ctx) {
     }
     case 'record':return {$record:x.type,fields:Object.fromEntries(
       Object.entries(x.fields).map(([k,v])=>[k,run(v)]))}
+    case 'neg':return Number(-BigInt(run(x.operand)))
+    case '-':return Number(BigInt(run(x.left))-BigInt(run(x.right)))
+    case '*':return Number(BigInt(run(x.left))*BigInt(run(x.right)))
+    case '/':return Number(BigInt(run(x.left))/BigInt(run(x.right)))
+    case '%':return Number(BigInt(run(x.left))%BigInt(run(x.right)))
     case '+':return run(x.left)+run(x.right)
     case '<':return run(x.left)<run(x.right)
     case '<=':return run(x.left)<=run(x.right)

@@ -371,18 +371,10 @@ export function schemaCases(name) {
 }
 
 export const logicNames=['Majority','Coverage','Threshold']
-export function logicCases(name) {
+function countCases(name,outcome) {
   const parent=JSON.parse(readFileSync(join(root,'../independent',name+'.alula.json')))
   const {pair,cases}=compositeCases('Survey')
   pair.parent=parent
-  function outcome(ok,lost) {
-    const [type,fields]={
-      Majority:['Verdict',{ahead:ok>lost,minority:ok<lost,tied:ok===lost}],
-      Coverage:['Limits',{empty:ok+lost===0,partial:ok>0&&lost>0,sufficient:ok>=2||ok>lost}],
-      Threshold:['Policy',{escalated:lost>1||(!ok&&lost>0),within:lost<=1}]
-    }[name]
-    return 'answer:'+JSON.stringify({$record:type,fields})
-  }
   for(const scenario of cases) {
     scenario.machine=name
     scenario.name=name+' '+scenario.name
@@ -436,4 +428,60 @@ export async function dashboardControl(cli,loader) {
     nativeNested(cli,suite,[wrong],/outcome:/)
     return {declared:'bool',nativeCount:3,sdkRefused:true,wrongRefused:true}
   } finally {rmSync(cwd,{recursive:true,force:true})}
+}
+
+export function logicCases(name) {
+  return countCases(name,(ok,lost)=>{
+    const [type,fields]={
+      Majority:['Verdict',{ahead:ok>lost,minority:ok<lost,tied:ok===lost}],
+      Coverage:['Limits',{empty:ok+lost===0,partial:ok>0&&lost>0,sufficient:ok>=2||ok>lost}],
+      Threshold:['Policy',{escalated:lost>1||(!ok&&lost>0),within:lost<=1}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  })
+}
+
+export const arithmeticNames=['Balance','Allocation','ReverseScale','Scoreboard']
+export function arithmeticCases(name) {
+  return countCases(name,(ok,lost)=>{
+    const net=3*ok-5*lost
+    const [type,fields]={
+      Balance:['Ledger',{debt:-lost,net,solvent:net>=0}],
+      Allocation:['Share',{leftover:(ok-7)%(lost+2),portion:Math.trunc((ok-7)/(lost+2))}],
+      ReverseScale:['Scale',{remainderValue:(5*ok+1)%(-2-lost),rendered:String(ok-lost),units:Math.trunc((5*ok+1)/(-2-lost))}],
+      Scoreboard:['Results',{margin:3*(lost-ok),passed:ok>=lost,points:(ok+lost)*4}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  })
+}
+
+export function arithmeticInvalid() {
+  const lit=value=>({op:'lit',value})
+  const op=(op,left,right)=>({op,left,right})
+  const max=lit(Number.MAX_SAFE_INTEGER),min=lit(Number.MIN_SAFE_INTEGER)
+  const n={op:'call',fn:'length',args:[{op:'name',name:'absent'}]}
+  return [
+    op('/',n,lit(0)),op('%',n,lit(0)),op('/',lit(1),n),op('%',lit(1),op('-',n,lit(2))),
+    op('/',lit(1),op('%',n,lit(3))),op('/',lit(1),op('/',n,lit(-3))),
+    op('+',max,lit(1)),op('-',min,lit(1)),op('*',min,lit(-2)),op('*',n,n),
+    op('-',op('+',max,lit(1)),lit(1)),op('*',op('-',n,lit(4)),max),
+    op('/',n,lit(false)),op('%',lit('4'),lit(2)),{op:'neg',operand:lit(true)},
+    {op:'neg',operand:n,extra:1},op('-',n,lit(0.5)),op('*',n,lit(Number.MAX_SAFE_INTEGER+1))
+  ].map(expr=>{
+    const {pair}=arithmeticCases('Allocation')
+    pair.parent.ends.rows[0].answer.value.fields.portion=expr
+    return pair
+  })
+}
+
+export async function arithmeticRefusals(pairs,loader) {
+  const load=loader??(await import('alula/nested')).loadNested
+  for(const pair of pairs) {
+    try {await load(pair)} catch(error) {
+      if(error instanceof TypeError) continue
+      throw error
+    }
+    throw Error('unsafe arithmetic accepted')
+  }
+  return pairs.length
 }

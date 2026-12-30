@@ -298,3 +298,11 @@ Base 175b2dc25b73c26e884cab4a49b0171d5c27ec16. Both queue reads stable.
   comparisons. Exercise empty, tied and mixed outcomes against CLI.
 - [x] Isolate the Dashboard mismatch as a named control and retain the
   strict SDK boundary through installation, browser replay and rollback.
+
+## Group summaries — §3 signed arithmetic
+Base c0813fad3e2b810478dd8f63f142b1c320b4b4f8. Both queue reads stable.
+
+- [x] Validate signed bounds at every arithmetic node before starting work.
+  Reject potential zero denominators and unsafe intermediate values.
+- [x] Exercise negative quotients, remainders and computed divisors on
+  independent programs, CLI, replay, browsers and installed rollback.

@@ -178,9 +178,15 @@ records. Archive wraps this list in a Portfolio with the names of failed
 members and the number of successes. Survey wraps boolean answers in
 the same layout. Group summaries check each field by name against the
 declared record. Expressions can read the success and failure lists, use
-scalar literals, length, safe integer addition, equality and inequality, integer ordering
+scalar literals, length, signed integer arithmetic, equality and inequality, integer ordering
 (`<`, `<=`, `>`, `>=`), boolean not, and, or, text and two-string concat.
 Both operands are validated at load. Evaluation short-circuits `and` and `or`. The loader checks the exact read set in
+Summaries support unary minus and `+`, `-`, `*`, `/`, `%`. Integer division
+truncates toward zero. Remainders follow the dividend sign. Before starting
+work the SDK checks each intermediate against the safe JS integer range
+and requires divisor bounds to exclude zero. It treats collection lengths
+independently, so a safe expression with correlated operands may be
+refused. These load-time checks cover a subset of native int semantics.
 data declaration order. It rejects a boolean field initialized with an
 integer sum even when CLI 0.38.0 accepts that Dashboard mutation.
 Failures contribute to completion without adding a result. For example,
