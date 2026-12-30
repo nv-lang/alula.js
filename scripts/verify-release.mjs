@@ -1,4 +1,5 @@
 // Run from a clean Git checkout. Only a successful run writes release.json.
+import {checkInstallation} from './check-installation.mjs'
 import {verifyCompiler} from './compiler-checks.mjs'
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
@@ -70,6 +71,7 @@ function install(role, file) {
   writeFileSync(join(app, 'package.json'), '{"private":true,"type":"module"}')
   node(app, npm, 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
     '--no-save', '--package-lock=false', file)
+  save(role + "-installation", {files: checkInstallation(app, file), sha256: digest(readFileSync(file))})
   return app
 }
 

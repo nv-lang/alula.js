@@ -1,4 +1,5 @@
 // Standalone compiler review. A new upstream tag may already block release.
+import {checkInstallation} from './check-installation.mjs'
 // Never install a downloaded compiler or write a release success marker.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
@@ -47,6 +48,7 @@ try {
   writeFileSync(join(app,'package.json'),'{"private":true}')
   run(app,process.execPath,[npm,'install','--offline','--ignore-scripts','--no-audit','--no-fund',
     '--package-lock=false','--no-save',archive])
+  report.sdk.verifiedFiles = checkInstallation(app, archive)
   function check(stage,...args) {
     report.stage = stage
     const data = JSON.parse(run(source,process.execPath,args,{stage}))
