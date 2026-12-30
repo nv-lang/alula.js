@@ -80,10 +80,10 @@ try {
     candidate: {commit, sha256: pkg.sha256}, node: process.version, npm: node(root, npm, '-v').trim(),
     playwright: playwright.version, cli}
   save('inputs.json', provenance)
-  const rollback = check('rollback', 'scripts/verify-rollback.mjs', candidate, old)
-  assert.equal(rollback.ok, true)
   const priorApp = install('prior', old)
   const app = install('current', candidate)
+  const rollback = check('rollback', 'scripts/verify-rollback.mjs', priorApp, app)
+  assert.equal(rollback.ok, true)
   env.ALULA_PACKAGE_ROOT = join(app, 'node_modules/alula')
   const browsers = check('browsers', 'scripts/verify-browsers.mjs')
   for (const name of ['chromium', 'firefox', 'webkit']) {
