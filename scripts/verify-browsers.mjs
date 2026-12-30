@@ -1,4 +1,4 @@
-import {schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
+import {dashboardMismatch,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -246,6 +246,23 @@ try {
         browser.checks.independent={histories:proof.length,steps:proof.flat().length}
         browser.checks.records=await tab.evaluate(recordChecks,recordCases())
         assert.deepEqual(browser.checks.records,{atomic:18,replay:18,valid:4})
+        browser.checks.dashboardRefused=await tab.evaluate(async pair=>{
+          const {loadNested}=await import('alula/nested')
+          try {await loadNested(pair)} catch(error) {
+            if(error instanceof TypeError) return true
+            throw error
+          }
+          return false
+        },dashboardMismatch().pair)
+        assert.equal(browser.checks.dashboardRefused,true)
+        browser.checks.logic=[]
+        for(const name of logicNames) {
+          const suite=logicCases(name)
+          const runs=await tab.evaluate(nestedTrace,suite)
+          assert.deepEqual(runs,await nestedTrace(suite,loadNested))
+          checkNested(suite,runs)
+          browser.checks.logic.push({name,histories:runs.length,steps:runs.flat().length})
+        }
         browser.checks.schemas=[]
         for(const name of schemaNames) {
           const suite=schemaCases(name)

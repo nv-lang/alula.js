@@ -1,6 +1,6 @@
 import {readFileSync,readdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {join} from 'node:path'
+import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../test/nested/',import.meta.url))
@@ -68,7 +68,7 @@ export function checkNested(suite,traces) {
   return scenarios
 }
 
-import {copyFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {copyFileSync,cpSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 export function nativeNested(cli,suite,scenarios,wrong) {
@@ -368,4 +368,72 @@ export function schemaCases(name) {
     }
   }
   return {pair,cases}
+}
+
+export const logicNames=['Majority','Coverage','Threshold']
+export function logicCases(name) {
+  const parent=JSON.parse(readFileSync(join(root,'../independent',name+'.alula.json')))
+  const {pair,cases}=compositeCases('Survey')
+  pair.parent=parent
+  function outcome(ok,lost) {
+    const [type,fields]={
+      Majority:['Verdict',{ahead:ok>lost,minority:ok<lost,tied:ok===lost}],
+      Coverage:['Limits',{empty:ok+lost===0,partial:ok>0&&lost>0,sufficient:ok>=2||ok>lost}],
+      Threshold:['Policy',{escalated:lost>1||(!ok&&lost>0),within:lost<=1}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  }
+  for(const scenario of cases) {
+    scenario.machine=name
+    scenario.name=name+' '+scenario.name
+    for(const {expect} of scenario.steps) if(expect?.outcome) {
+      const {answers,missing}=JSON.parse(expect.outcome.slice('answer:'.length)).fields
+      expect.outcome=outcome(answers.length,missing.length)
+    }
+  }
+  for(const [ok,lost] of [[1,1],[0,2],[1,2],[2,2],[2,0]]) {
+    const panel=['a','b','c','d'].slice(0,ok+lost)
+    const steps=[{do:'feed',event:{kind:'start',request:'root-1',input:{panel}}}]
+    for(const [i,id] of panel.entries()) {
+      const event=i<ok?{kind:'answer',input:'hold'}:{kind:'failure',code:'ModelRefused'}
+      steps.push({do:'feed',on:id+'-1',event:{...event,request:'editor-1'}},{do:'pump'})
+    }
+    steps.at(-1).expect={outcome:outcome(ok,lost)}
+    cases.push({kind:'test',machine:name,name:name+' counts '+ok+' '+lost,start_at:1000,steps})
+  }
+  return {pair,cases}
+}
+
+export function dashboardMismatch() {
+  const suite=schemaCases('Dashboard')
+  const field=suite.pair.parent.types.records.find(r=>r.name==='Stats').fields.find(f=>f.name==='counted')
+  assert.equal(field.type,'int')
+  field.type='bool'
+  return suite
+}
+
+export async function dashboardControl(cli,loader) {
+  const cwd=mkdtempSync(join(tmpdir(),'dashboard-'))
+  try {
+    const source=join(root,'../independent')
+    for(const file of ['libs','registry.md','journal.md','Decide.alula.md'])
+      cpSync(join(source,file),join(cwd,file),{recursive:true})
+    const file='Dashboard.alula.md'
+    writeFileSync(join(cwd,file),readFileSync(join(source,file),'utf8').replace('counted int','counted bool'))
+    const compiled=spawnSync(resolve(cli),['compile',file,'-o','Dashboard.alula.json'],{cwd,encoding:'utf8',timeout:30000})
+    assert.equal(compiled.status,0,compiled.stdout+compiled.stderr)
+    const suite=dashboardMismatch()
+    const emitted=JSON.parse(readFileSync(join(cwd,'Dashboard.alula.json')))
+    assert.deepEqual(emitted,suite.pair.parent)
+    suite.pair.parent=emitted
+    await loader(schemaCases('Dashboard').pair)
+    await assert.rejects(loader(suite.pair),TypeError)
+    nativeNested(cli,suite,suite.cases)
+    const wrong=structuredClone(suite.cases[0])
+    const answer=wrong.steps.find(s=>s.expect?.outcome).expect
+    assert.match(answer.outcome,/"counted":3/)
+    answer.outcome=answer.outcome.replace('"counted":3','"counted":true')
+    nativeNested(cli,suite,[wrong],/outcome:/)
+    return {declared:'bool',nativeCount:3,sdkRefused:true,wrongRefused:true}
+  } finally {rmSync(cwd,{recursive:true,force:true})}
 }

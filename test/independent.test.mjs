@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -22,17 +22,6 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
       const file=name+'.alula.json'
       assert.deepEqual(readFileSync(join(cwd,file)),readFileSync(join(root,file)))
     }
-    // On pinned 0.38 the compiler emits this inconsistent record.
-    // Keep the stricter SDK boundary explicit on a real compiler output.
-    const dashboard=join(cwd,'Dashboard.alula.md')
-    writeFileSync(dashboard,readFileSync(dashboard,'utf8').replace('counted int','counted bool'))
-    const mismatch=compile('Dashboard')
-    assert.equal(mismatch.status,0,mismatch.stdout+mismatch.stderr)
-    const suite=schemaCases('Dashboard')
-    suite.pair.parent=JSON.parse(readFileSync(join(cwd,'Dashboard.alula.json')))
-    assert.equal(suite.pair.parent.types.records[1].fields[1].type,'bool')
-    nativeNested(cli,suite,suite.cases)
-    await assert.rejects(loadNested(suite.pair),TypeError)
     const source=join(cwd,'Caption.alula.md')
     writeFileSync(source,readFileSync(source,'utf8').replace('count + 2','missingScore + 2'))
     const bad=compile('Caption')
@@ -436,5 +425,46 @@ test('Summary type checker refuses unknown names, invalid operators, overflow an
     const cp=m.checkpoint()
     cp.view.parent.outcome='answer:{}'
     assert.throws(()=>f.restore(cp),TypeError)
+  }
+})
+
+test('Dashboard mismatch: CLI emits integer counted for bool and SDK refuses',{skip:!cli},async()=>{
+  assert.deepEqual(await dashboardControl(cli,loadNested),{
+    declared:'bool',nativeCount:3,sdkRefused:true,wrongRefused:true})
+})
+
+test('Ordering and boolean summary logic agree with native outcomes on both sides of ties',{skip:!cli},async()=>{
+  for(const name of logicNames) {
+    const suite=logicCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,58)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    const tie=cases[5]
+    const end=tie.steps.at(-1).expect
+    const answer=JSON.parse(end.outcome.slice('answer:'.length))
+    const key=Object.keys(answer.fields)[0]
+    answer.fields[key]=!answer.fields[key]
+    end.outcome='answer:'+JSON.stringify(answer)
+    nativeNested(cli,suite,[tie],/outcome:/)
+  }
+})
+
+test('Summary logic validates unreachable operands, operator types and exact expression shapes',async()=>{
+  for(const change of [
+    f=>f.empty.operand={op:'lit',value:1},
+    f=>f.empty.extra=true,
+    f=>f.partial.right.right.value='0',
+    f=>f.partial.left.op='unsupported',
+    f=>f.sufficient.right.left={op:'lit',value:false},
+    f=>f.sufficient.right.right={op:'name',name:'votes'},
+    f=>f.sufficient.right={op:'lit',value:1},
+    f=>f.sufficient={op:'or',left:{op:'lit',value:true},right:{op:'name',name:'missing'}},
+    f=>f.partial={op:'and',left:{op:'lit',value:false},right:{op:'lit',value:0}},
+    f=>f.sufficient={op:'>',left:{op:'lit',value:'a'},right:{op:'lit',value:'b'}}
+  ]) {
+    const {pair}=logicCases('Coverage')
+    change(pair.parent.ends.rows[0].answer.value.fields)
+    await assert.rejects(loadNested(pair),TypeError)
   }
 })

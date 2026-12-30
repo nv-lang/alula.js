@@ -178,8 +178,9 @@ records. Archive wraps this list in a Portfolio with the names of failed
 members and the number of successes. Survey wraps boolean answers in
 the same layout. Group summaries check each field by name against the
 declared record. Expressions can read the success and failure lists, use
-scalar literals, length, safe integer addition, equality, integer comparison
-(`>=`), text and two-string concat. The loader checks the exact read set in
+scalar literals, length, safe integer addition, equality and inequality, integer ordering
+(`<`, `<=`, `>`, `>=`), boolean not, and, or, text and two-string concat.
+Both operands are validated at load. Evaluation short-circuits `and` and `or`. The loader checks the exact read set in
 data declaration order. It rejects a boolean field initialized with an
 integer sum even when CLI 0.38.0 accepts that Dashboard mutation.
 Failures contribute to completion without adding a result. For example,

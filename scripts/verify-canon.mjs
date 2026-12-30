@@ -1,4 +1,4 @@
-import {schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {dashboardControl,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -95,6 +95,14 @@ try {
   for(const suite of recordCases()) {
     const valid=checkNested(suite,await nestedTrace(suite,loadNested))
     nativeNested(cli,suite,[...suite.malformed,...valid])
+  }
+  report.dashboardMismatch=await dashboardControl(cli,loadNested)
+  report.logic=[]
+  for(const name of logicNames) {
+    const suite=logicCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    nativeNested(cli,suite,checkNested(suite,runs))
+    report.logic.push({name,histories:runs.length,steps:runs.flat().length})
   }
   report.schemas=[]
   for(const name of schemaNames) {

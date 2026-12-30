@@ -15,6 +15,10 @@ export function evaluate(x,ctx) {
     case 'record':return {$record:x.type,fields:Object.fromEntries(
       Object.entries(x.fields).map(([k,v])=>[k,run(v)]))}
     case '+':return run(x.left)+run(x.right)
+    case '<':return run(x.left)<run(x.right)
+    case '<=':return run(x.left)<=run(x.right)
+    case '>':return run(x.left)>run(x.right)
+    case 'or':return run(x.left)||run(x.right)
     case '>=':return run(x.left)>=run(x.right)
     case 'not':return !run(x.operand)
     case 'and':return run(x.left)&&run(x.right)

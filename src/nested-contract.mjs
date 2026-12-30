@@ -305,13 +305,22 @@ function summaryReads(schema,value,collections) {
         else check(x.fn==='concat'&&args.every(a=>a.type==='str'),'string concatenation')
         return {type:'str'}
       }
-      case '+': case '>=': case '==': {
+      case 'not':
+        keys(x,'op operand')
+        check(infer(x.operand).type==='bool','boolean operand')
+        return {type:'bool'}
+      case 'and': case 'or':
+      case '+': case '>=': case '>': case '<': case '<=': case '==': case '!=': {
         keys(x,'op left right')
         const a=infer(x.left),b=infer(x.right)
         check(a.type===b.type&&scalar.includes(a.type),'operand types')
-        if(x.op==='==') return {type:'bool'}
+        if(x.op==='=='||x.op==='!=') return {type:'bool'}
+        if(x.op==='and'||x.op==='or') {
+          check(a.type==='bool','boolean operands')
+          return {type:'bool'}
+        }
         check(a.type==='int','integer operands')
-        if(x.op==='>=') return {type:'bool'}
+        if(x.op!=='+') return {type:'bool'}
         // Reject unsafe sums before a call can enqueue any work.
         check(natural(a.max+b.max),'summary overflow')
         return {type:'int',max:a.max+b.max}

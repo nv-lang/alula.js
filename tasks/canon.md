@@ -290,3 +290,11 @@ Base 968d1652927daaf11c5bcffe8ef9adf7d24efdde. Both queue reads stable.
 - [x] Check each constructed field against its declared type and actual reads.
 - [x] Compile independent layouts, compare CLI results, reject malformed
   expressions, replay both queues and verify installed upgrades.
+
+## Group summaries — §3 logic and ordering
+Base 175b2dc25b73c26e884cab4a49b0171d5c27ec16. Both queue reads stable.
+
+- [x] Check both operands of boolean operators and ordered integer
+  comparisons. Exercise empty, tied and mixed outcomes against CLI.
+- [x] Isolate the Dashboard mismatch as a named control and retain the
+  strict SDK boundary through installation, browser replay and rollback.
