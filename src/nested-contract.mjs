@@ -353,6 +353,11 @@ function summaryReads(schema,value,collections,t) {
       return {type:expected}
     }
     const optionalItems=expected.startsWith('[]?')
+    if(optionalItems&&x.op==='list') {
+      keys(x,'op items')
+      for(const item of list(x.items,'optional result items')) output(item,guards,expected.slice(2))
+      return {type:expected}
+    }
     if(!optionalItems&&x.op==='lit'&&x.value===null) {
       keys(x,'op value')
       return {type:expected}

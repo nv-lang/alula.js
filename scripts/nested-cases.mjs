@@ -1296,3 +1296,53 @@ export function emptyListInvalid(){
     ])
   ]
 }
+
+export const optionalItemNames=['VoteSlots','ScoreSlots','NameSlots','LayerSlots']
+export function optionalItemCases(name){
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const some=value=>({$some:value})
+    const [type,fields]={
+      VoteSlots:['VoteReport',{missed:lost,slots:[null,some(false),ok?some(answers[0]):null,some(true)]}],
+      ScoreSlots:['ScoreReport',{scores:[some(0),null,ok?some(ok):null],total:lost}],
+      NameSlots:['NameReport',{names:lost?[some(''),some(missing[0]),null]:[],received:ok}],
+      LayerSlots:['LayerReport',{layers:[null,some(null),some(some(0)),some(some(ok))],missed:lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function optionalItemInvalid(){
+  const lit=value=>({op:'lit',value})
+  const some=operand=>({op:'some',operand})
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=optionalItemCases(name)
+    change(pair.parent.ends.rows[0].answer.value.fields[key])
+    return pair
+  })
+  return [
+    ...mutate('VoteSlots','slots',[
+      x=>x.items[0]=some(lit(null)),
+      x=>x.items[1]=some(lit(0)),
+      x=>x.items[2]=some(x.items[2]),
+      x=>x.items[3]=lit({$some:true}),
+      x=>x.extra=true,
+      x=>x.items={}
+    ]),
+    ...mutate('ScoreSlots','scores',[
+      x=>x.items[0]=lit(Number.MAX_SAFE_INTEGER+1),
+      x=>x.items[1]={op:'list',items:[]},
+      x=>x.items[2].else=lit(false),
+      x=>x.items[2].then={op:'/',left:lit(1),right:lit(0)}
+    ]),
+    ...mutate('NameSlots','names',[
+      x=>x.else.items.push(lit(0)),
+      x=>x.then.items[2]=some(lit(false))
+    ]),
+    ...mutate('LayerSlots','layers',[
+      x=>x.items[0]=some(some(lit(null))),
+      x=>x.items[1].operand.extra=true,
+      x=>x.items[2]=some(x.items[2]),
+      x=>x.items[3]=some(some(lit('0')))
+    ])
+  ]
+}

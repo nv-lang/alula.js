@@ -417,3 +417,9 @@ Base db8c0d1031a9d69def3d58d4810270cff7ed0bb1. Both queue reads stable.
 
 - [x] Resolve empty lists only from a typed context and reject mismatched or ambiguous elements.
 - [x] Check empty and absent values, four native programs, replay, browsers and installed rollback.
+
+## Group summaries — optional list items
+Base de24baed1756b0695d80078aaa912185fe9e6fc2. Both queue reads stable.
+
+- [x] Check each literal item against its declared optional scalar type and tag depth.
+- [x] Verify missing and present values, malformed tags, replay, four native programs, browsers and rollback.
