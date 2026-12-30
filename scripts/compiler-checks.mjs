@@ -1,3 +1,4 @@
+import {corpus} from './compiler-corpus.mjs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -11,7 +12,11 @@ export function verifyCompiler(check, app, compiler, identity, label = '') {
     const result = check(label + stage, '--expose-gc', 'scripts/verify-' + stage + '.mjs', app, compiler)
     assert.equal(result.ok, true)
     if (stage === 'assess') {
-      assert.equal(result.trees.length, 7)
+      assert.equal(result.cli.sha256, identity.sha256)
+      assert.deepEqual(result.trees.map(t=>t.name), corpus.map(t=>t.name))
+      assert.ok(result.trees.every(t=>t.bytesEqual && t.mismatch.length===0))
+      assert.equal(result.controls.length, 8)
+      assert.ok(result.controls.every(t=>t.detected))
     } else if (stage === 'probe') {
       assert.equal(result.cli.sha256, identity.sha256)
       assert.equal(result.trees.length, 7)

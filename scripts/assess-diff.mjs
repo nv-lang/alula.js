@@ -3,7 +3,6 @@
 // so a format change is diagnosed before anyone decides what it means.
 import {isDeepStrictEqual} from 'node:util'
 
-export const CLASSES=['identical','serialization_drift','version_label','semantic_change','not_a_tree']
 const LABEL='/alula_version'
 const isRecord=value => value!==null&&typeof value==='object'&&!Array.isArray(value)
 const typeOf=value => Array.isArray(value) ? 'array' : value===null ? 'null' : typeof value
@@ -11,10 +10,6 @@ const preview=(value,keep=160) => {
   const text=JSON.stringify(value)??String(value)
   return text.length>keep ? text.slice(0,keep)+'…' : text
 }
-
-// Canonical JSON: sorted object keys, preserved array order.
-export const canonical=value => Array.isArray(value) ? value.map(canonical)
-  : isRecord(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key,canonical(value[key])])) : value
 
 // Every differing path with a short preview of both sides. `ignore` names a
 // path that is counted separately and never takes room in `paths`.
@@ -42,7 +37,7 @@ export function jsonPaths(retained,emitted,{limit=64,ignore=LABEL}={}) {
         else if (!Object.hasOwn(b,key)) add('removed',at,a[key],undefined)
         else walk(a[key],b[key],at)
       }
-    } else if (a!==b) add('changed',path,a,b)
+    } else if (!Object.is(a,b)) add('changed',path,a,b)
   }
   walk(retained,emitted,'')
   return report
@@ -63,15 +58,13 @@ export function keyOrderPaths(a,b,path='',out=[]) {
 export function classifyTree({retained,emitted,bytes,limit=64}) {
   const bytesEqual=Buffer.isBuffer(bytes)&&bytes.equals(retained.bytes)
   if (!isRecord(emitted)) return {class:'not_a_tree',bytesEqual,canonicalEqual:false,label:undefined,differences:jsonPaths(retained.tree,emitted,{limit}),keyOrder:[]}
-  const differences=jsonPaths(retained.tree,emitted,limit)
-  const canonicalEqual=isDeepStrictEqual(canonical(retained.tree),canonical(emitted))
+  const differences=jsonPaths(retained.tree,emitted,{limit})
+  const canonicalEqual=isDeepStrictEqual(retained.tree,emitted)
   const keyOrder=canonicalEqual?keyOrderPaths(retained.tree,emitted):[]
-  const rest=value => { const copy=canonical(value); delete copy.alula_version; return copy }
-  const restEqual=isDeepStrictEqual(rest(retained.tree),rest(emitted))
   // Identical bytes; or only serialization; or only the version label; or content.
   const kind=bytesEqual?'identical'
     :differences.total===0&&canonicalEqual?'serialization_drift'
-    :differences.total===0&&restEqual?'version_label'
+    :differences.total===0&&differences.ignored===1?'version_label'
     :'semantic_change'
   return {class:kind,bytesEqual,canonicalEqual,label:emitted.alula_version,retainedLabel:retained.tree.alula_version,
     differences,keyOrder,formatChange:!bytesEqual&&differences.ignored>0}
