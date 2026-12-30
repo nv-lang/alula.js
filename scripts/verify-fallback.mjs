@@ -22,14 +22,14 @@ function reopen() {
   return target
 }
 const route=(app,path)=>({app,cli:realpathSync(path),digest:sha(path)})
-function probe() {
+function probe(expectSuccess=true) {
   const {app,cli,digest}=reopen()
   const run=spawnSync(process.execPath,['--expose-gc','scripts/verify-probe.mjs',app,cli],
     {encoding:'utf8',timeout:45000})
   if(run.error) throw run.error
   const result=JSON.parse(run.stdout)
   assert.equal(run.status,result.ok?0:1,run.stderr)
-  if (!result.cli && result.reason) throw new Error(result.reason.code + ': ' + result.reason.detail)
+  if ((!result.cli || (expectSuccess && !result.ok)) && result.reason) throw new Error(result.reason.code + ': ' + result.reason.detail)
   assert.equal(result.cli.sha256,digest)
   if(result.ok) assert.equal(result.checks,291)
   return result
@@ -77,7 +77,7 @@ try {
     let accepted=false
     try {
       select(candidate)
-      const result=probe()
+      const result=probe(false)
       if(!result.ok) return result.reason.code
       const dry=await resume()
       assert.equal(dry.transition('confirm').snapshot.answer,'order-123')
