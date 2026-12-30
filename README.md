@@ -171,9 +171,12 @@ calls support a bounded queue with a list or count result. The child
 interface and supported control flow remain restricted to this profile.
 
 Single and group calls accept a child result declared as `str`, `bool`, `int` or one
-flat record with `str`, `bool` and `int>=0` fields. Groups collect
-one scalar value per successful response in completion order. They can
-also collect a selected record field or, for fan and Batch, member names.
+flat record with `str`, `bool` and `int>=0` fields. Single callers can return
+the entire record. Groups collect scalars, selected fields, whole records
+or member names in completion order. Dossiers returns a list of Finding
+records. Archive wraps this list in a Portfolio with the names of failed
+members and the number of successes. Survey wraps boolean answers in
+the same three-field layout. Other summary layouts are unsupported.
 Failures contribute to completion without adding a result. For example,
 Ballots preserves a false vote, and Weights preserves a zero.
 The original `CallOutput` name retains its exact schema. The child

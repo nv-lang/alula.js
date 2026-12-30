@@ -10,7 +10,7 @@ executables and the [verification commands](README.md#verification).
 | `start(phase, event)` | Constructs the typed Kanban input. It never reads a tree or checks its version. |
 | `load(tree)` | Checks the tree and its format for typed Kanban. Its result has no `describe()`. |
 | `loadDecision(tree)` | Checks a named enum decision and exposes `describe()` and `explain()`. |
-| `await loadNested({parent,child})` | Checks a restricted 0.38 single or group call against a typed child (str, int, bool or a flat record), including bindings, actions and joins. Single-call parents return str, int or bool. Groups return a count or a homogeneous scalar list. One checkpoint covers all instances, queues and clock. |
+| `await loadNested({parent,child})` | Checks a restricted 0.38 single or group call against a typed child (str, int, bool or a flat record), including bindings, actions and joins. Single-call parents return str, int, bool or the child record. Groups return a count, homogeneous list or three-field summary. One checkpoint covers all instances, queues and clock. |
 | `loadPausable(tree)` | Validates the expanded Pause 0.38 library for a single worker. The host owns authentication, clocks and external delivery. |
 | `loadGate(tree)` | Checks one interruptible agent turn, enhanced signals and return through `@previous`. The host authorizes senders and delivers cancellations. |
 | `loadLenses(tree)` | Checks one 0.38 set appeal with to_send, typed string replies and ordered completion. The host delivers requests. |

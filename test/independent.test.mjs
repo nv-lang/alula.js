@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -296,5 +296,69 @@ test('Group delivery and replay reject invalid inputs without dropping queued wo
     const resumed=f.restore(m.checkpoint())
     resumed.step(delivery)
     assert.equal(resumed.step({do:'pump'}).parent.data.votes.length,1)
+  }
+})
+
+test('Composite result order, complete records, empty summaries and restart agree with CLI',{skip:!cli},async()=>{
+  for(const name of compositeNames) {
+    const suite=compositeCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,name==='Certificate'?22:27)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    cases[0].steps.at(-1).expect.outcome='answer:[]'
+    nativeNested(cli,suite,[cases[0]],/outcome:/)
+    cases.at(-1).steps[2].expect.queue=[]
+    nativeNested(cli,suite,[cases.at(-1)],/queue:/)
+  }
+})
+
+test('Composite constructors, member types and completion counters are checked at load',async()=>{
+  for(const change of [
+    p=>p.ends.result='Finding',
+    p=>p.ends.rows[0].answer.value.type='Other',
+    p=>p.ends.rows[0].answer.value.fields.received.args[0].name='absent',
+    p=>p.ends.rows[0].answer.value.fields.entries.name='absent',
+    p=>delete p.ends.rows[0].answer.value.fields.failures,
+    p=>p.ends.rows[0].answer.value.fields.extra={op:'lit',value:1},
+    p=>p.types.records[1].fields[1].name='entries',
+    p=>p.types.records[1].fields[0].type='[]str',
+    p=>p.types.records[1].name='Finding',
+    p=>p.states[4].reads.pop(),
+    p=>p.states[2].rows[0].actions[1].value.name='party',
+    p=>p.states[2].rows[0].actions[1].value={op:'field',name:'detail',of:{op:'name',name:'vote'}}
+  ]) {
+    const {pair}=compositeCases('Archive')
+    change(pair.parent)
+    await assert.rejects(loadNested(pair),TypeError)
+  }
+  for(const name of ['Certificate','Dossiers']) {
+    const {pair}=compositeCases(name)
+    pair.parent.ends.rows[0].answer.value={op:'name',name:'other'}
+    await assert.rejects(loadNested(pair),TypeError)
+  }
+})
+
+test('Composite replay checks nested fields and isolates returned views',async()=>{
+  for(const name of compositeNames) {
+    const suite=compositeCases(name)
+    const f=await loadNested(suite.pair)
+    const m=f.create()
+    const commands=suite.cases[0].steps.map(({expect,also,...command})=>command)
+    for(const step of commands.slice(0,3)) m.step(step)
+    const cp=m.checkpoint()
+    const other=await loadNested(compositeCases(name==='Archive'?'Dossiers':'Archive').pair)
+    assert.throws(()=>other.restore(cp),TypeError)
+    const resumed=f.restore(JSON.parse(JSON.stringify(cp)))
+    for(const step of commands.slice(3)) resumed.step(step)
+    const saved=resumed.checkpoint()
+    const data=saved.view.parent.data
+    if(name==='Certificate') data.reply.$some.fields.points++
+    else if(name==='Survey') data.votes.reverse()
+    else data.votes[0].fields.points++
+    assert.throws(()=>f.restore(saved),TypeError)
+    assert.deepEqual(f.restore(resumed.checkpoint()).snapshot(),resumed.snapshot())
+    const end=suite.cases[0].steps.find(s=>s.expect?.outcome)
+    assert.equal(resumed.snapshot().parent.outcome,end.expect.outcome)
   }
 })

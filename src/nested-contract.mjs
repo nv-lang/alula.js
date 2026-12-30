@@ -254,7 +254,8 @@ function single(t,child,{output,increment}) {
   const base=required(proof)
   const value=t.ends.rows[0].answer.value
   const result=t.ends.result
-  if(result==='str'&&value.fn==='concat') {
+  if(output.fields&&result===output.name) same(value,base,'whole child record')
+  else if(result==='str'&&value.fn==='concat') {
     const [left,right]=tuple(value.args,2)
     projection(output,base,left,'str')
     projection(output,base,right.args[0],'int')
@@ -272,8 +273,11 @@ function group(t,child,{output,increment}) {
   const name=id(input.name)
   same(input,{name,type:'[]str'},'group input')
   const record=id(t.types.records[0].name)
-  check(![output.name,'PauseReason','FailCode'].includes(record),'group record')
-  same(t.types.records,[{name:record,fields:[{name:'name',type:'str'},{name:'attempt',type:'int>=0'}]},...(output.fields?[output]:[])],'member schema')
+  const reserved=[output.name,'PauseReason','FailCode','State','int','bool','str',legacy.name]
+  check(!reserved.includes(record),'group record')
+  const summary=t.ends.rows[0].answer.value.op==='record'?t.types.records[1]:null
+  if(summary) check(!reserved.includes(summary.name)&&summary.name!==record,'summary name')
+  same(t.types.records,[{name:record,fields:[{name:'name',type:'str'},{name:'attempt',type:'int>=0'}]},...(summary?[summary]:[]),...(output.fields?[output]:[])],'member schema')
   const [,,map,answered,lost]=tuple(t.data.slice(4),5)
   const [,key,value]=tuple(map.initial.expr.args,3)
   const lambda=(expr,body)=>{
@@ -283,7 +287,8 @@ function group(t,child,{output,increment}) {
   const dict=call('dict',field(ref('input'),name),lambda(key,x=>x),
     lambda(value,x=>({op:'record',type:record,fields:{name:x,attempt:lit(0)}})))
   const yes=answered.name,no=lost.name
-  check(['[]str','[]bool','[]int'].includes(answered.type),'collection type')
+  const whole=!!output.fields&&answered.type==='[]'+output.name
+  check(whole||['[]str','[]bool','[]int'].includes(answered.type),'collection type')
   const itemType=answered.type.slice(2)
   same(t.data.slice(4),[from(input),init('to_send','[]str',empty),init(map.name,'{str: '+record+'}',dict),
     init(yes,answered.type,empty),init(no,'[]str',empty)],'group data')
@@ -318,9 +323,9 @@ function group(t,child,{output,increment}) {
   const byParty=collected.op==='name'&&collected.name==='party'
   response(ok,1,join.name,'answer',()=>({do:'push',target:yes,value:collected}),x=>{
     let textValue
-    if(byParty) {
-      check(itemType==='str'&&output.fields,'member list')
-      same(collected,ref('party'),'party binding')
+    if(byParty||whole) {
+      check(output.fields&&(!byParty||itemType==='str'),'member list')
+      same(collected,byParty?ref('party'):x,'collection binding')
       textValue=ok.actions.find(a=>a.do==='journal').params[1].value
       projection(output,x,textValue,'str')
     } else {
@@ -331,6 +336,17 @@ function group(t,child,{output,increment}) {
   })
   response(loss,2,join.name,'failure',push(no),x=>logs('lost','code',call('text',x)))
   fork(join,[name,yes,no],binary('>=',binary('+',length(yes),length(no)),length(name)))
+  if(summary) {
+    const type=id(summary.name)
+    const [items,missing,total]=tuple(summary.fields,3).map(f=>f.name)
+    unique([items,missing,total])
+    same(summary,{name:type,fields:[{name:items,type:answered.type},{name:missing,type:'[]str'},
+      {name:total,type:'int'}]},'summary schema')
+    same(done,{name:done.name,kind:'end',reads:[yes,no]},'summary reads')
+    const fields={[items]:ref(yes),[missing]:ref(no),[total]:length(yes)}
+    ends(t,done,type,{op:'record',type,fields},[[error.name,1,lit(true)]])
+    return
+  }
   same(done,{name:done.name,kind:'end',reads:[yes]},'group answer reads')
   const count=t.ends.result==='int'
   ends(t,done,count?'int':answered.type,count?length(yes):ref(yes),[[error.name,1,lit(true)]])

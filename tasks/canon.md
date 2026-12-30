@@ -276,3 +276,10 @@ Base 2fc1012ea977c98e0c6eececfec58c7276ed75c3. Both queue reads stable.
 - [x] Validate typed member results, collection writes and completion order.
 - [x] Compile independent programs and compare CLI observations, restart
   both queues, test type drift, browser replay and installed upgrades.
+
+## Composite results
+Base 8c1faa01ecfedd20a7b72af2e70ea8ae9b081330. Both queue reads stable.
+
+- [x] Return complete child records and collect records in completion order.
+- [x] Compare independent programs with CLI on restart, refusal, duplicate
+  delivery, type mismatch and rollback across installed packages.

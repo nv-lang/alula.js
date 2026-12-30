@@ -1,4 +1,4 @@
-import {panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -95,6 +95,13 @@ try {
   for(const suite of recordCases()) {
     const valid=checkNested(suite,await nestedTrace(suite,loadNested))
     nativeNested(cli,suite,[...suite.malformed,...valid])
+  }
+  report.composites=[]
+  for(const name of compositeNames) {
+    const suite=compositeCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    nativeNested(cli,suite,checkNested(suite,runs))
+    report.composites.push({name,histories:runs.length,steps:runs.flat().length})
   }
   report.panels=[]
   for(const name of panelNames) {

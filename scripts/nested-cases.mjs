@@ -305,3 +305,41 @@ export function panelCases(name) {
     done([name==='Weights'?0:name==='Minutes'?'':false]),pump)
   return {pair:{parent,child},cases}
 }
+
+export const compositeNames=['Certificate','Dossiers','Survey','Archive']
+export function compositeCases(name) {
+  const tree=n=>JSON.parse(readFileSync(join(root,'../independent',n+'.alula.json')))
+  const parent=tree(name),child=tree(parent.parties[0].nested)
+  const single=name==='Certificate',survey=name==='Survey'
+  const start=members=>({do:'feed',event:{kind:'start',request:'root-1',input:single?{prompt:'inspect'}:{panel:members}}})
+  const reply=(id,input)=>({do:'feed',on:id+'-1',event:{kind:'answer',input,request:'editor-1'}})
+  const pump={do:'pump'},restart={do:'restart'}
+  const cases=[]
+  function add(label,...steps) {
+    cases.push({kind:'test',machine:name,name:name+' '+label,start_at:1000,steps:steps.map(s=>structuredClone(s))})
+  }
+  const finding=(detail,points=single?3:5)=>({$record:'Finding',fields:{detail,points,ready:detail==='clear'}})
+  function done(entries,missing=[]) {
+    const result=single?entries[0]:survey?{$record:'Summary',fields:{
+      answers:entries.map(x=>x.fields.ready),missing,total:entries.length}}:
+      name==='Archive'?{$record:'Portfolio',fields:{entries,failures:missing,received:entries.length}}:entries
+    return {do:'pump',expect:{outcome:'answer:'+JSON.stringify(result)}}
+  }
+  const id=single?'writer':'a'
+  const failure={do:'feed',on:id+'-1',event:{kind:'failure',request:'editor-1',code:'ModelRefused'}}
+  const refused=single?{do:'pump',expect:{outcome:'refusal:NoResult'}}:done([],['a'])
+  if(single) {
+    add('pending',start(),reply(id,'hold'),restart,{do:'dispatch'},done([finding('hold')]),pump)
+  } else {
+    add('pending',start(['a','b','c']),reply('b','hold'),
+      {...restart,expect:{queue:['send a-1','send b-1','in answer']}},pump,pump,
+      failure,reply('c','clear'),done([finding('hold'),finding('clear')],['a']),restart,pump)
+    add('empty',{...start([]),expect:done([]).expect})
+  }
+  add('failed',start(['a']),failure,restart,refused,pump)
+  add('deadline',start(['a']),{do:'advance',on:id+'-1',ms:350},{do:'pump',on:id+'-1'},restart,refused)
+  const input=survey?'false':'{"$record":"Finding","fields":{"ready":false,"points":0,"detail":""}}'
+  const delivery={do:'deliver',event:{kind:'answer',request:id+'-1',input}}
+  add('duplicate',start(['a']),delivery,restart,delivery,done([finding('',0)]),pump)
+  return {pair:{parent,child},cases}
+}

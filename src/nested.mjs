@@ -25,7 +25,7 @@ function observe(m) {
   return {state:m.state,data:m.data,open:m.data.open_requests.slice(),sent:m.sent,cancelled:m.cancelled,
     journal:m.journal,queue:queue.concat(m.inbox.map(e=>'in '+e.kind)),
     outcome:!result?'none':result.kind==='failure'?'refusal:'+result.code:
-      'answer:'+(string(result.input)?result.input:JSON.stringify(result.input))}
+      'answer:'+(string(result.input)?result.input:canonical(result.input))}
 }
 // JSON.parse alone loses duplicate names and rounds fractional tokens.
 // Scan the two object levels of a flat record before converting numbers.
@@ -168,9 +168,6 @@ function runtime(pair,startAt,limit,roots={parent:null}) {
     check(end,'end condition')
     const a=end.answer
     const result=a.kind==='answer'?evaluate(a.value,m.data):null
-    if(result?.$record) {
-      result.fields=Object.fromEntries(t.types.records[0].fields.map(f=>f.name).sort().map(k=>[k,result.fields[k]]))
-    }
     m.result=a.kind==='answer'?{kind:'answer',input:result,request:m.data.call_request_id}:
       {kind:'failure',code:a.code.name,request:m.data.call_request_id}
     if(t===child) roots.parent.inbox.push(m.result)
