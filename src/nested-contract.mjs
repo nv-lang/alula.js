@@ -336,6 +336,15 @@ function summaryReads(schema,value,collections,t) {
   const maxItems=collection=>collection.limit??arrayLimit
   const intItem=collection=>collection.element??interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
   const union=(a,b)=>interval(a.min<b.min?a.min:b.min,a.max>b.max?a.max:b.max)
+  const rowItem=collection=>collection.element??{type:collection.type.slice(2)}
+  // Joining adds outer lengths. Each inner row still comes from just one side.
+  function listUnion(a,b) {
+    const sizes=union(interval(minItems(a),maxItems(a)),interval(minItems(b),maxItems(b)))
+    const result={type:a.type,minimum:sizes.min,limit:sizes.max}
+    if(a.type==='[]int') result.element=union(intItem(a),intItem(b))
+    if(rows(a.type)) result.element=listUnion(rowItem(a),rowItem(b))
+    return result
+  }
   const comparableList=type=>sequence(type)||(type.startsWith('[]')&&optionalScalar(type.slice(2)))
   function emptyLiteral(x) {
     if(x.op!=='list') return false
@@ -425,9 +434,10 @@ function summaryReads(schema,value,collections,t) {
           const next=visit(item)
           check(next.type===type,'mixed list')
           if(type==='int') element=union(element,next)
+          if(scalarList(type)) element=listUnion(element,next)
         }
         const literal={type:'[]'+type,minimum:BigInt(items.length),limit:BigInt(items.length)}
-        if(type==='int') literal.element=element
+        if(type==='int'||scalarList(type)) literal.element=element
         return literal
       }
       case 'let': {
@@ -491,7 +501,7 @@ function summaryReads(schema,value,collections,t) {
             check(seed.type==='bool'||seed.type==='int','fold seed')
           }
           check(!reserved.has(name)&&!locals.has(name),'callback shadow')
-          if(name!=='_') locals.set(name,item==='int'?intItem(collection):{type:item})
+          if(name!=='_') locals.set(name,item==='int'?intItem(collection):overRows?rowItem(collection):{type:item})
           callback={row:overRows&&name!=='_'?name:null}
           let result
           try {
@@ -530,7 +540,7 @@ function summaryReads(schema,value,collections,t) {
             const rowTransform=overRows&&fn.body.op==='call'&&['map','filter'].includes(fn.body.fn)
             check(scalar.includes(result.type)||optionalScalar(result.type)||(rowTransform&&scalarList(result.type)),'mapping result')
             const mapped={type:'[]'+result.type,minimum:minItems(collection),limit:maxItems(collection)}
-            if(result.type==='int') mapped.element=result
+            if(result.type==='int'||rowTransform) mapped.element=result
             return mapped
           }
           check(result.type==='bool','list predicate')
@@ -583,10 +593,7 @@ function summaryReads(schema,value,collections,t) {
         check(yes.type===no.type,'conditional branches')
         if(yes.type==='int') return union(yes,no)
         if(!yes.type.startsWith('[]')) return {type:yes.type}
-        const sizes=union(interval(minItems(yes),maxItems(yes)),interval(minItems(no),maxItems(no)))
-        const branch={type:yes.type,minimum:sizes.min,limit:sizes.max}
-        if(yes.type==='[]int') branch.element=union(intItem(yes),intItem(no))
-        return branch
+        return listUnion(yes,no)
       }
       case 'neg': {
         keys(x,'op operand')
@@ -639,9 +646,7 @@ function summaryReads(schema,value,collections,t) {
           const limit=maxItems(a)+maxItems(right)
           const minimum=minItems(a)+minItems(right)
           check(minimum<=arrayLimit,'list size')
-          const joined={type:a.type,minimum,limit:limit>arrayLimit?arrayLimit:limit}
-          if(a.type==='[]int') joined.element=union(intItem(a),intItem(right))
-          return joined
+          return {...listUnion(a,right),minimum,limit:limit>arrayLimit?arrayLimit:limit}
         }
         const b=x.op==='and'||x.op==='or'
           ?infer(x.right,guarded(guards,x.left,x.op==='and')):visit(x.right)

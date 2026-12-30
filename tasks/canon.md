@@ -477,3 +477,9 @@ Base 5fc19c5c65123644593e6db0db6a719a4f528b40. Both queue reads stable.
 
 - [x] Track lower and upper sizes through literal lists, map, filter, addition and conditional branches.
 - [x] Validate bounded count, division and fold with native programs, unsafe controls, replay, browsers and rollback.
+
+## Group summaries — bounds inside rows
+Base de09d3fd6246409ed93740ad05036b466387b9f8. Both queue reads stable.
+
+- [x] Track inner sizes and integer ranges across row literals, branches, joins and nested callbacks.
+- [x] Check empty inner filters, division, overflow, replay, native programs, browsers and installed rollback.

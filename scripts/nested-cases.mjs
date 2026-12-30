@@ -1792,3 +1792,54 @@ export const listBoundInvalid=()=>{
     ])
   ]
 }
+
+export const rowBoundNames=['RowRatios','RowSums','RowProducts','RowBranches']
+export function rowBoundCases(name){
+  return countCases(name,(ok,lost)=>{
+    const [type,fields]={
+      RowRatios:['RatiosReport',{missed:lost,ratios:[Math.trunc(60/(ok+1)),30]}],
+      RowSums:['SumsReport',{missed:lost,sums:[ok-1,9]}],
+      RowProducts:['ProductsReport',{products:[lost,lost],received:ok}],
+      RowBranches:['ChoicesReport',{missed:lost,ratios:ok?[12,6]:[4]}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export const rowBoundInvalid=()=>{
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  const filter=source=>({op:'call',fn:'filter',args:[source,{op:'lambda',params:['k'],body:lit(false)}]})
+  const max=Number.MAX_SAFE_INTEGER
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=rowBoundCases(name)
+    change(pair.parent.ends.rows[0].answer.value.fields[key])
+    return pair
+  })
+  return [
+    ...mutate('RowRatios','ratios',[
+      x=>x.args[0].items[0]=ref('votes'),
+      x=>x.args[0].items[1]=ref('votes'),
+      x=>x.args[0].items[1]=filter(x.args[0].items[1]),
+      x=>x.args[0].items[1].items[0]=lit(1)
+    ]),
+    ...mutate('RowSums','sums',[
+      x=>x.args[0].items[0].items.push(lit(max)),
+      x=>x.args[0].items[1].items.push(lit(-max)),
+      x=>x.args[1].body.args[1]=lit(max),
+      x=>x.args[0].items[1].items[0]=lit(false)
+    ]),
+    ...mutate('RowProducts','products',[
+      x=>x.args[0].right.items[0].items[0]=lit(true),
+      x=>x.args[1].body.right=lit(max),
+      x=>x.args[1].body.right=lit(-max),
+      x=>{x.args[0].right.items[0].items.push(lit('a'),lit('a'));x.args[1].body.right=lit(Math.floor(max/2))}
+    ]),
+    ...mutate('RowBranches','ratios',[
+      x=>x.body.args[0].args[1].body=filter(ref('r')),
+      x=>x.value.else.items[0].items[0]=lit(max),
+      x=>x.value.then.items[1].items[0]=lit(max),
+      x=>x.value.else.items[0]=filter(x.value.else.items[0])
+    ])
+  ]
+}
