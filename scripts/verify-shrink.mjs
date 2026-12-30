@@ -4,7 +4,6 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
-import {isDeepStrictEqual} from 'node:util'
 import {installedSDK} from './installed-sdk.mjs'
 import {reduceTrace} from './shrink-trace.mjs'
 
@@ -169,6 +168,9 @@ try {
   }
   assert.equal(report.traces.length, trees.length * 3)
   assert.ok(report.otherFailures > 0, 'No probe offered a different failure')
+  assert.deepEqual(await reduceTrace([1],()=>true),[])
+  const nonMonotonic = list=>['abc','ab','b'].includes(list.join(''))
+  assert.deepEqual(await reduceTrace(['a','b','c'],nonMonotonic),['b'])
   report.ok = true
 } catch (error) {
   report.error = error.stack
