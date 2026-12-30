@@ -493,3 +493,11 @@ exercise 5000 and 250 ms deadlines, both arrival orders, retry, repeated
 pump and JSON restore. They do not increase the official example count.
 The 22 inbox histories add 15/16/17 boundaries, immediate feed races and two pumps across restart on both programs. The 4096-entry history boundary is an SDK resource limit. This profile
 does not model concurrent requests, real-time scheduling or a general inbox.
+
+### Variants staged effects
+
+Twenty additional histories in `scripts/variant-cases.mjs` exercise
+accept and dispatch on both programs. CLI observations cover restored
+queues, cancellation, stale input and repeated dispatch. These tests
+measure local queue semantics only. External receipts, persistence and
+duplicate prevention across independent writers belong to the host.

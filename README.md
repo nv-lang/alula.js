@@ -174,16 +174,36 @@ throws TypeError. Each pump takes up to 16 responses in arrival order,
 then checks silence even if the inbox still contains responses. When a
 request closes, queued responses for it become stale and still count
 towards the next batch of 16. Immediate feed bypasses the inbox. A stale immediate response
-clears the journal of the last step without consuming history.
+clears the journal of the last step. It consumes no history unless feed also drains queued effects.
 An invalid answer closes its matching request without incrementing the
 counter. A stale response leaves the active request unchanged.
 
-Store checkpoints privately. Untimed checkpoints retain alula/variants/1.
+Use `accept(event)` to commit one step while leaving sends and cancellations
+queued. `dispatch()` drains those local effects, preserving the inbox.
+`feed(event)` accepts and drains in one call. A pump drains pending effects
+before processing the inbox and checking deadlines.
+
+```js
+const staged = factory.create()
+staged.accept({kind:'start'}).queue // ['send agent-1']
+const recovered = factory.restore(staged.checkpoint())
+recovered.dispatch().sent // ['agent-1']
+recovered.dispatch().sent // still ['agent-1']
+```
+
+Restore removes queued sends for requests already closed and retains
+pending cancellations. The SDK simulates these changes in memory.
+No network call or durable delivery is performed. Two copies of a
+pre-dispatch checkpoint can both report a send. The host must persist
+dispatch progress and deduplicate effects across crashes and writers.
+
+Store checkpoints privately. Untimed feed-only checkpoints retain alula/variants/1.
 Clock operations and single deliveries use alula/variants/2. Once two
 responses coexist, replay requires alula/variants/3 even after draining.
+Separate acceptance requires alula/variants/4, including after dispatch.
 Keep a pre-upgrade checkpoint for rollback. The limit is
 4096 recorded operations including start, positive advances, accepted
-deliveries and effective pumps. Reserve space to finish the request.
+deliveries, separate acceptance, nonempty dispatches and effective pumps. Reserve space to finish the request.
 Once full, further operations throw without mutation. Restore replays that history locally and verifies the recorded view
 against it. The journal after restore is empty. Sent IDs are cumulative
 observations, never instructions to repeat delivery. The profile uses safe

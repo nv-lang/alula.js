@@ -4,6 +4,7 @@ import {FAIL_CASES, FAIL_VALUES} from './chat-engine.mjs'
 const profile = 'alula/variants/1'
 const clockProfile = 'alula/variants/2'
 const inboxProfile = 'alula/variants/3'
+const dispatchProfile = 'alula/variants/4'
 const quantum = 16
 const own = Object.hasOwn
 function one(items) {
@@ -234,19 +235,33 @@ function select(plan,event) {
 function instance(plan,startAt,point) {
   check(Number.isSafeInteger(startAt) && startAt >= 0,'start time')
   const history = [], sent = [], cancelled = []
-  const inbox = []
+  const inbox = [], outgoing = [], recoveries = []
+  let attempts = 0, split = false
   let now = startAt, timed = false, multiple = false
   let state = plan.start, data = {[plan.count]:0,[plan.result]:''}, pending = null, journal = []
   function snapshot() {
     return {state,data:{...data},outcome:plan.ends.get(state)?.(data) ?? 'none',
       journal:dataOnlyCopy(journal),open:pending ? [pending.id] : [],sent:[...sent],
-      cancelled:[...cancelled],queue:inbox.map(event=>'in '+event.name)}
+      cancelled:[...cancelled],queue:[...outgoing.map(item=>item.op+' '+item.id),...inbox.map(event=>'in '+event.name)]}
   }
   function request(next) {
     const deadline = now + plan.silence
     check(Number.isSafeInteger(deadline),'deadline')
-    return {id:plan.party+'-'+(sent.length+1),deadline,
+    return {id:plan.party+'-'+(attempts+1),deadline,
       input:Object.fromEntries([...plan.inputs].map(([key,get])=>[key,get(next)]))}
+  }
+  function enqueue(next) {
+    attempts++
+    outgoing.push({op:'send',id:next.id})
+  }
+  // These are simulated receipts. No external service is contacted.
+  function flush() {
+    const cancellations = new Set(outgoing.filter(item=>item.op === 'cancel').map(item=>item.id))
+    for (const {op,id} of outgoing) {
+      if (op === 'cancel') cancelled.push(id)
+      else if (!cancellations.has(id)) sent.push(id)
+    }
+    outgoing.length = 0
   }
   function validate(event) {
     const kind = event?.kind
@@ -270,20 +285,44 @@ function instance(plan,startAt,point) {
       ctx.journal.push({code:'event_malformed',params:{name:event.name}})
     }
     const next = row?.to === '@same' ? request(ctx.data) : null
-    if (kind === 'timeout') cancelled.push(pending.id)
-    if (next) sent.push(next.id)
+    if (kind === 'timeout') outgoing.push({op:'cancel',id:pending.id})
+    if (next) enqueue(next)
     else if (row) state = row.to
     pending = next
     data = ctx.data
     journal = ctx.journal
   }
-  function apply(event,allowClock) {
-    check(history.length < 4096,'history limit')
+  function receive(event) {
     if (!history.length) {
       exact(event,['kind'],'start')
       check(event.kind === 'start','start')
       pending = request(data)
-      sent.push(pending.id)
+      enqueue(pending)
+    } else {
+      validate(event)
+      if (event.request !== pending?.id) {
+        journal = []
+        return false
+      }
+      consume(event)
+    }
+    return true
+  }
+  function apply(event,allowClock) {
+    check(history.length < 4096,'history limit')
+    if (allowClock && event?.kind === 'accept') {
+      exact(event,['kind','event'],'accept')
+      if (!receive(event.event)) return
+      split = true
+    } else if (allowClock && event?.kind === 'dispatch') {
+      exact(event,['kind'],'dispatch')
+      check(history.length > 0,'start required')
+      journal = []
+      if (!outgoing.length) return
+      flush()
+    } else if (!history.length) {
+      receive(event)
+      flush()
     } else if (allowClock && event?.kind === 'advance') {
       exact(event,['kind','ms'],'advance')
       check(Number.isSafeInteger(event.ms) && event.ms >= 0 &&
@@ -307,24 +346,26 @@ function instance(plan,startAt,point) {
       // Keep the batch intact until all fallible actions have succeeded.
       const batch = inbox.slice(0,quantum)
       const reply = batch.find(item=>item.request === pending?.id)
-      if (reply) consume(reply)
-      else if (pending && pending.deadline <= now)
-        consume({kind:'timeout',name:'timeout',request:pending.id})
-      else {
+      if (reply) {
+        // A delivered reply cannot be a timeout, so it cannot cancel
+        // earlier sends. Stage its actions before publishing receipts.
+        consume(reply)
+        flush()
+      } else {
+        const due = pending && pending.deadline <= now
         journal = []
-        if (!batch.length) return
+        if (!batch.length && !outgoing.length && !due) return
+        flush()
+        if (due) {
+          consume({kind:'timeout',name:'timeout',request:pending.id})
+          flush()
+        }
       }
       inbox.splice(0,batch.length)
       timed = true
     } else {
-      validate(event)
-      if (event.request !== pending?.id) {
-        // Old snapshots can contain stale replies. Replay drops them,
-        // preventing a stream of duplicates from filling durable history.
-        journal = []
-        return
-      }
-      consume(event)
+      if (!receive(event) && !outgoing.length) return
+      flush()
     }
     history.push(event)
   }
@@ -335,30 +376,50 @@ function instance(plan,startAt,point) {
   }
   // The replay log may require a multi-entry inbox even after it drains.
   function version() {
+    if (split) return dispatchProfile
     return multiple ? inboxProfile : timed ? clockProfile : profile
   }
   function durable() {
     const {journal:omitted,...view} = snapshot()
     return {...view,pending:dataOnlyCopy(pending),...(timed ? {now,inbox:dataOnlyCopy(multiple ? inbox : inbox[0] ?? null)} : {})}
   }
+  // The native restart reconstructs sends only for open requests.
+  // Remember pruning boundaries for later replay without spending a
+  // history slot or restoring an obsolete send on a subsequent dispatch.
+  function recover() {
+    const keep = outgoing.filter(item=>item.op === 'cancel' || item.id === pending?.id)
+    if (keep.length === outgoing.length) return false
+    outgoing.splice(0,outgoing.length,...keep)
+    recoveries.push(history.length)
+    return true
+  }
   // Rebuild private request state without sending anything. The saved view
   // catches inconsistent edits. Authenticity remains a host responsibility.
   if (point) {
     const events = list(point.history,'history')
     check(events.length <= 4096,'history limit')
-    for (const event of events) apply(event,point.profile !== profile)
+    const marks = point.profile === dispatchProfile ? list(point.recoveries,'recoveries') : []
+    for (const event of events) {
+      apply(event,point.profile !== profile)
+      if (marks[recoveries.length] === history.length) check(recover(),'invalid recovery')
+    }
+    check(marks.length === recoveries.length,'recovery boundaries')
     check(version() === point.profile,'checkpoint profile')
     journal = []
     check(canonical(point.view) === canonical(durable()),'checkpoint view')
+    recover()
   }
   return Object.freeze({
     snapshot,
     pending:()=>dataOnlyCopy(pending),
+    accept:value => step({kind:'accept',event:dataOnlyCopy(value)},true),
+    dispatch:() => step({kind:'dispatch'},true),
     feed:value => step(dataOnlyCopy(value),false),
     advance:ms => step({kind:'advance',ms},true),
     deliver:value => step({kind:'deliver',event:dataOnlyCopy(value)},true),
     pump:() => step({kind:'pump'},true),
-    checkpoint:()=>({profile:version(),tree:plan.identity,startAt,history:dataOnlyCopy(history),view:durable()})
+    checkpoint:()=>({profile:version(),tree:plan.identity,startAt,history:dataOnlyCopy(history),view:durable(),
+      ...(split ? {recoveries:[...recoveries]} : {})})
   })
 }
 
@@ -372,8 +433,9 @@ export function loadVariants(tree) {
     },
     restore(value) {
       const point = dataOnlyCopy(value)
-      exact(point,['profile','tree','startAt','history','view'],'checkpoint')
-      check([profile,clockProfile,inboxProfile].includes(point.profile) && point.tree === plan.identity,'checkpoint identity')
+      exact(point,['profile','tree','startAt','history','view',
+        ...(point?.profile === dispatchProfile ? ['recoveries'] : [])],'checkpoint')
+      check([profile,clockProfile,inboxProfile,dispatchProfile].includes(point.profile) && point.tree === plan.identity,'checkpoint identity')
       return instance(plan,point.startAt,point)
     }
   })

@@ -74,6 +74,15 @@ test('Variants full traces replay on native CLI with negative controls',{skip:!c
       scenario.steps.forEach((step,j)=>step.expect=traces[i][j][0])
       compare(scenario)
     })
+    if(suite.kind==='dispatch') {
+      const wrong=structuredClone(suite.cases.find(s=>s.name==='start then dispatch'))
+      wrong.steps.at(-1).expect.sent.push('agent-1')
+      compare(wrong,/sent:/)
+      const cancelled=structuredClone(suite.cases.find(s=>s.name==='cancel before send'))
+      cancelled.steps.at(-1).expect.cancelled=[]
+      compare(cancelled,/cancelled:/)
+      continue
+    }
     if(suite.kind==='inbox') {
       const wrong=structuredClone(suite.cases.find(s=>s.name==='deadline at position 17'))
       wrong.steps.find(s=>s.do==='pump').expect.queue=[]
@@ -210,4 +219,54 @@ test('Variants rejects a failed batch atomically and consumes replies in arrival
   const saved=run.checkpoint()
   assert.throws(()=>run.pump(),/deadline/)
   assert.deepEqual(run.checkpoint(),saved)
+})
+
+test('Variants restore prunes only obsolete sends and preserves the request sequence',()=>{
+  const {tree,cases}=alternateVariants()
+  const factory=loadVariants(tree)
+  const [start,again]=cases[0].steps
+  const run=factory.create()
+  assert.throws(()=>run.dispatch(),TypeError)
+  run.accept(start.event)
+  assert.deepEqual(run.accept(again.event).queue,['send agent-1','send agent-2'])
+  const saved=run.checkpoint()
+  assert.deepEqual(run.dispatch().sent,['agent-1','agent-2'])
+  const recovered=factory.restore(saved)
+  assert.deepEqual(recovered.snapshot().queue,['send agent-2'])
+  const pruned=recovered.checkpoint()
+  assert.deepEqual(pruned.recoveries,[2])
+  assert.deepEqual(factory.restore(pruned).checkpoint(),pruned)
+  assert.deepEqual(recovered.dispatch().sent,['agent-2'])
+  const after=recovered.checkpoint()
+  assert.deepEqual(factory.restore(after).dispatch().sent,['agent-2'])
+  recovered.accept({...again.event,request:'agent-2'})
+  assert.equal(recovered.pending().id,'agent-3')
+  for(const change of [p=>p.recoveries.pop(),p=>p.recoveries.push(2),
+    p=>p.view.sent.push('agent-2'),p=>p.profile='alula/variants/3']) {
+    const bad=structuredClone(after)
+    change(bad)
+    assert.throws(()=>factory.restore(bad),TypeError)
+  }
+})
+
+test('Variants dispatch drains local effects once across restart and preserves pending work on errors',()=>{
+  const factory=loadVariants(variantCases().tree)
+  const live=factory.create()
+  live.accept({kind:'start'})
+  const saved=live.checkpoint()
+  assert.throws(()=>live.accept({kind:'dispatch'}),TypeError)
+  assert.deepEqual(live.checkpoint(),saved)
+  const cancel={kind:'timeout',name:'timeout',request:'agent-1'}
+  assert.deepEqual(live.accept(cancel).queue,['send agent-1','cancel agent-1'])
+  const back=factory.restore(live.checkpoint())
+  assert.deepEqual(back.snapshot().queue,['cancel agent-1'])
+  for(const run of [live,back]) {
+    const result=run.dispatch()
+    assert.deepEqual(result.sent,[])
+    assert.deepEqual(result.cancelled,['agent-1'])
+    const held=run.checkpoint()
+    assert.deepEqual(run.dispatch(),result)
+    assert.deepEqual(run.checkpoint(),held)
+    assert.deepEqual(factory.restore(held).dispatch(),result)
+  }
 })

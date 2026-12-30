@@ -153,5 +153,15 @@ two stable queue reads after Continue / NextBatch.
 
 - [x] Verify 15/16/17 queued events, deadline ordering and two pumps.
 - [x] Exercise both feed/deliver races and restart on both native programs.
-- [ ] Select negative controls by suite kind, check old snapshots and
+- [x] Select negative controls by suite kind, check old snapshots and
   verify rollback, browsers, installation and the full release gate.
+
+## Variants accept and dispatch
+
+Base 1e783ecac01ddd089f23e9da08357344e865ee08. Merge receipt confirmed,
+Continue / NextBatch observed twice without repeating effects.
+
+- [x] Compare acceptance, queued sends and cancellations against CLI 0.38.
+- [x] Restart before and after dispatch, repeat dispatch and check stale
+  replies on both programs. Keep external delivery responsibility explicit.
+- [ ] Verify checkpoint migration, browser and release checks before review.

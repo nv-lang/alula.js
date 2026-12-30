@@ -100,5 +100,32 @@ export function inboxCases(alternate=false) {
 }
 
 export function variantSuites() {
-  return [variantCases(),alternateVariants(),deadlineCases(),deadlineCases(true),inboxCases(),inboxCases(true)]
+  return [variantCases(),alternateVariants(),deadlineCases(),deadlineCases(true),inboxCases(),inboxCases(true),dispatchCases(),dispatchCases(true)]
+}
+
+export function dispatchCases(alternate=false) {
+  const {tree}=alternate ? alternateVariants() : variantCases()
+  const accept=({event})=>({do:'accept',event})
+  const start=()=>accept(feed({kind:'start'}))
+  const send=()=>({do:'dispatch'})
+  const pump=()=>({do:'pump'})
+  const again=()=>accept(answer('agent-1',{case:alternate?'Again':'Retry',fields:{}}))
+  const done=id=>accept(answer('agent-'+id,{case:alternate?'Complete':'Done',fields:{text:'ok'}}))
+  const timeout=()=>accept(feed({kind:'timeout',name:'timeout',request:'agent-1'}))
+  const advance=()=>({do:'advance',ms:alternate ? 250 : 5000})
+  const cases=[]
+  function add(name,...steps) {
+    cases.push({kind:'test',machine:tree.machine,name,start_at:1000,steps:[start(),...steps]})
+  }
+  add('start then dispatch',restart(),send(),restart(),send(),send())
+  add('cancel sent',send(),timeout(),restart(),send(),restart(),send())
+  add('cancel before send',timeout(),restart(),send(),restart(),send())
+  add('retry and stale',send(),again(),again(),restart(),send(),restart(),send(),done(2),send())
+  add('closed before send',done(1),restart(),send(),restart(),send())
+  add('retry before send',again(),restart(),send(),restart(),send(),done(2))
+  add('due before send',advance(),restart(),pump(),restart(),pump())
+  add('queued reply', {do:'deliver',event:again().event},restart(),send(),restart(),pump(),send())
+  add('feed flush',feed(again().event),restart(),send(),advance(),pump(),restart(),send())
+  add('late feed flush',send(),again(),feed(again().event),restart(),send())
+  return {kind:'dispatch',variants:true,tree,cases}
 }
