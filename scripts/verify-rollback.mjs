@@ -1,3 +1,5 @@
+import {installedAdmission} from './installed-sdk.mjs'
+import {admissionCases,admissionTree} from './admission-cases.mjs'
 // Both directories are isolated offline consumers prepared by verify-release.
 import assert from 'node:assert/strict'
 import {readFileSync, realpathSync} from 'node:fs'
@@ -60,6 +62,24 @@ async function verify(previousDir, candidateDir) {
   const candidate = await consumer(candidateDir)
   assert.notEqual(previous.loadSession, candidate.loadSession)
   const report = {trees: {}, refused: 0}
+  const examples = admissionCases()
+  const oldRoot = realpathSync(previousDir)
+  const oldEntry = createRequire(join(oldRoot,'package.json')).resolve('alula')
+  assert.equal(realpathSync(oldEntry),join(oldRoot,'node_modules/alula/src/index.mjs'))
+  const {load} = await import(pathToFileURL(oldEntry))
+  function legacy() {
+    const run = load(admissionTree)
+    for (const {input,expect} of examples) {
+      if (expect.journal.length) assert.throws(()=>run(input),TypeError)
+      else assert.equal('answer:'+JSON.stringify(run(input)),expect.outcome)
+    }
+  }
+  legacy()
+  const {loadAdmission} = await installedAdmission(candidateDir)
+  const observe = loadAdmission(admissionTree)
+  for (const {input,expect} of examples) assert.deepEqual(observe(input),expect)
+  legacy()
+  report.admission = {cases:examples.length,legacyPasses:2}
   const factories = [previous, candidate].map(sdk => Object.fromEntries(
     Object.entries(trees).map(([v, tree]) => {
       assert.equal(tree.alula_version, v)

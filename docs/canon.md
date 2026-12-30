@@ -53,9 +53,10 @@ the original entry points. L has the following independent acceptance rules.
 
 Evidence is in `test/local.test.mjs`, `scripts/verify-local.mjs` and the three
 browser reports. On the 0.38 reference corpus the native CLI runs 113 tests.
-JS compares four Admission decisions and one SplitAdmission state trace.
-Missing capacity gives a JS exception and a native refusal with a journal
-entry. O compares eight Calc and Router traces including all expected fields.
+JS compares five Admission observations and one SplitAdmission state trace.
+The opt-in `alula/admission` entry handles missing capacity with a native
+refusal and ordered journal parameters. Both legacy loaders still throw.
+See `test/admission-result.test.mjs` for generated input errors. O compares eight Calc and Router traces including all expected fields.
 The chat profile checks 39 ChatSession traces against the pinned suite, including a parallel run restored through JSON between every step. The other 60 cases are recorded as unsupported. These counts apply
 to the example corpus only. The 71 generated tests independently exercise
 63 flag histories and eight combinations of typed Access inputs.

@@ -132,3 +132,10 @@ For example, Move compiled with 0.37 cannot resume a 0.38 checkpoint,
 even when both machines have the same revision and state names.
 A newer CLI still emitting 0.38 can be tested separately with the same
 suite. A new format needs its own fixtures and explicit loader support.
+
+### Admission start observations
+
+The separate `alula/admission` entry covers the five Choose scenarios
+in 0.38. The CLI also checks generated missing and mistyped fields before
+fork selection. Reordering the refusal parameters or changing the reason
+must break native replay. See `test/admission-result.test.mjs`.

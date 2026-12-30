@@ -95,7 +95,7 @@ independent decision and an observed Git update remain mandatory.
 
 - [x] Reproduce the 0.38 mismatch for missing and mistyped backlog and
   capacity. Both legacy APIs throw TypeError on the four inputs.
-- [ ] Add a separate structured profile for supported Admission input.
+- [x] Add a separate structured profile for supported Admission input.
   Compare state, outcome, open requests, sends and ordered journal fields
   against native execution. Preserve valid answers and legacy exceptions.
 - [ ] Cover the installed package, browsers, negative controls and rollback.

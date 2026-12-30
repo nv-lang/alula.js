@@ -9,6 +9,7 @@ Supported machine/2 versions by entry point
 | --- | --- |
 | Typed Kanban `load` and `start` | 0.34, 0.36, 0.37, 0.38 |
 | Named decisions `loadDecision` | 0.34, 0.35, 0.36, 0.37, 0.38 |
+| Admission start observations `loadAdmission` | 0.38, revision 1 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
 | Automatic operations `loadOperation` | 0.38 |
 | ChatSession `loadChat` | 0.38 |
@@ -133,6 +134,22 @@ npm run verify:package
 The package check compares two offline builds and tests the installed
 archive through its public exports. Missing executables and skipped
 tests fail the package check.
+
+### Admission start observations
+
+```js
+import {loadAdmission} from 'alula/admission'
+const observe = loadAdmission(chooseTree)
+const observation = observe({backlog: {$variant:'Backlog', name:'Waiting'}})
+// Choose, refusal:NoResult, input_rejected with reason missing and field capacity
+```
+
+Only Admission revision 1 in format 0.38 with the Choose enum schema is
+supported here. Each call returns state, outcome, open, sent and journal.
+Missing or mistyped fields are reported in declaration order before any
+fork row runs. Pass typed variants with optional empty fields. Extra input
+keys, non-record inputs and values outside the SDK data boundary throw
+TypeError. The strict load and loadDecision APIs keep their exceptions.
 
 For the strict Admission checks, point each run at its matching native
 source tree. The default remains 0.36. The 0.37 and 0.38 corpora are from
