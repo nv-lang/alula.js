@@ -922,3 +922,7 @@ condition may also compare an enum input directly, for example
 a direct read. Only reads of data mirrors belong in the fork's reads list. The existing condition and terminal
 restrictions still apply. The result enum must be distinct from input types.
 The original `load` and `start` contract remains available for typed Kanban input.
+
+### Signed division in group summaries
+
+In the nested 0.38 profile, a filter such as `values.filter{|n| n != 0 }.map{|v| 61 / v }` can keep negative and positive integers together. The loader rejects a possible zero divisor or unsafe intermediate before dispatch. See [signed divisors](docs/canon.md#signed-divisors-in-group-summaries) for the limits.

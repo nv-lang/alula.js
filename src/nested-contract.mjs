@@ -269,23 +269,27 @@ function single(t,child,{output,increment}) {
 
 // Bound every intermediate before dispatch. Endpoints are exact BigInts,
 // but checkpoints and public results contain only safe JS integers.
-function interval(min,max=min) {
+function interval(min,max=min,excludeZero=false) {
   check(min>=BigInt(Number.MIN_SAFE_INTEGER)&&max<=BigInt(Number.MAX_SAFE_INTEGER),'summary overflow')
-  return {type:'int',min,max}
+  if(excludeZero && min===0n) min++
+  if(excludeZero && max===0n) max--
+  check(min<=max,'empty interval')
+  return {type:'int',min,max,nonzero:excludeZero||min>0n||max<0n}
 }
 function bounds(op,a,b) {
   if(op==='+') return interval(a.min+b.min,a.max+b.max)
   if(op==='-') return interval(a.min-b.max,a.max-b.min)
-  if(op==='/'||op==='%') check(b.min>0n||b.max<0n,'possible zero divisor')
+  if(op==='/'||op==='%') check(b.nonzero,'possible zero divisor')
   if(op==='%') {
     // The sign follows the dividend. Remainder extrema can be interior.
-    const cap=(b.max<0n?-b.min:b.max)-1n
+    const cap=(-b.min>b.max?-b.min:b.max)-1n
     const low=a.min>=0n?0n:a.min < -cap?-cap:a.min
     const high=a.max<=0n?0n:a.max>cap?cap:a.max
     return interval(low,high)
   }
-  // With a divisor of fixed sign, corner quotients bound truncation too.
-  const values=[a.min,a.max].flatMap(x=>[b.min,b.max].map(y=>op==='*'?x*y:x/y))
+  // Split around the excluded zero. Each sign has its own inner endpoint.
+  const ends=op==='/'&&b.min<0n&&b.max>0n?[b.min,-1n,1n,b.max]:[b.min,b.max]
+  const values=[a.min,a.max].flatMap(x=>ends.map(y=>op==='*'?x*y:x/y))
   return interval(values.reduce((x,y)=>x<y?x:y),values.reduce((x,y)=>x>y?x:y))
 }
 
@@ -335,7 +339,7 @@ function summaryReads(schema,value,collections,t) {
   const minItems=collection=>collection.minimum??0n
   const maxItems=collection=>collection.limit??arrayLimit
   const intItem=collection=>collection.element??interval(BigInt(Number.MIN_SAFE_INTEGER),BigInt(Number.MAX_SAFE_INTEGER))
-  const union=(a,b)=>interval(a.min<b.min?a.min:b.min,a.max>b.max?a.max:b.max)
+  const union=(a,b)=>interval(a.min<b.min?a.min:b.min,a.max>b.max?a.max:b.max,a.nonzero&&b.nonzero)
   const rowItem=collection=>collection.element??{type:collection.type.slice(2)}
   // Joining adds outer lengths. Each inner row still comes from just one side.
   function listUnion(a,b) {
@@ -405,7 +409,7 @@ function summaryReads(schema,value,collections,t) {
     return narrow(result,key,guards)??result
   }
   function narrow(result,key,guards) {
-    let {min,max}=result
+    let {min,max,nonzero}=result
     for(const {op,key:target,value} of guards) {
       if(target!==key||op==='present') continue
       if(op==='>'&&min<=value) min=value+1n
@@ -416,11 +420,13 @@ function summaryReads(schema,value,collections,t) {
         if(min>value||max<value) return null
         min=max=value
       }
+      if(op==='!='&&value===0n) nonzero=true
       if(op==='!='&&min===value) min++
       if(op==='!='&&max===value) max--
       if(min>max) return null
     }
-    return interval(min,max)
+    if(nonzero&&min===0n&&max===0n) return null
+    return interval(min,max,nonzero)
   }
   // Each predicate node is visited once. Conjunction refines the
   // previous range. Alternatives start from the same input and retain

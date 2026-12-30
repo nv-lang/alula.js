@@ -543,3 +543,11 @@ Base 8a95034d2b2597ade0d44d125bd2ef40dfce899c. Both queue reads stable.
 
 - [x] Join ranges from alternative predicates without carrying facts between siblings. Handle negation, conjunction and excluded endpoints.
 - [x] Compare independent machines with CLI and browsers, reject unsafe alternatives and verify upgrade and rollback.
+
+## Nonzero 0.38
+
+Base 2b1e1fb6c093e44cf745109a8b76119c10d7baf4. Both queue reads stable.
+
+- [x] Preserve zero exclusion across signed alternatives, search fallback and filter. Bound division and remainder separately.
+- [x] Reclassify the safe ±1 conditional against CLI and retain an unsafe branch with zero. Exercise overflow and loss of facts after arithmetic.
+- [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

@@ -525,7 +525,7 @@ export function conditionalInvalid() {
     branch(nonzero,div(votes),div(votes)),
     branch(lit(false),{op:'name',name:'unknown'}),
     branch(lit(true),lit(1),op('*',lit(Number.MAX_SAFE_INTEGER),lit(2))),
-    div(branch(nonzero,lit(-1),lit(1))),
+    div(branch(nonzero,lit(-1),lit(0))),
     op('+',branch(nonzero,div(votes)),div(votes)),
     {...branch(nonzero,lit(1)),extra:true},
     branch(op('!=',op('-',votes,absent),lit(0)),div(votes)),
@@ -2031,6 +2031,43 @@ export function choiceBoundInvalid(){
       x=>x.operand.right.right=lit(0),
       x=>x.operand.left.op='==',
       x=>x.operand.right.left.args[0].name='absent'
+    ])
+  ]
+}
+
+export const signedBoundNames=['SignedHit','SignedMap','SignedRem','SignedIf']
+export function signedBoundCases(name){
+  return countCases(name,(ok,lost)=>{
+    const d=ok-2
+    const [type,fields]={
+      SignedHit:['HitReport',{missed:lost,share:Math.trunc(61/(d||-3))}],
+      SignedMap:['MapReport',{received:ok,shares:[-5,d,3].filter(Boolean).map(n=>Math.trunc(61/n))}],
+      SignedRem:['RemReport',{missed:lost,shares:[-7,d,2].filter(Boolean).map(n=>-13%n)}],
+      SignedIf:['SignReport',{received:ok,share:d?Math.trunc(61/d):0}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function signedBoundInvalid(){
+  const mutate=(name,changes)=>changes.map(change=>{
+    const {pair}=signedBoundCases(name)
+    const {share,shares}=pair.parent.ends.rows[0].answer.value.fields
+    change(shares?.args[0].args[1].body??share.body?.cond??share.right.left.args[1].body,share??shares)
+    return pair
+  })
+  return [
+    ...mutate('SignedHit',[
+      x=>x.op='==', x=>x.right.value=1, x=>x.op='>=', (_,s)=>s.right.right.value=0
+    ]),
+    ...mutate('SignedMap',[
+      x=>x.left.op='<=', x=>x.right.op='>=', x=>x.left.right.value=1, x=>x.right.right.value=-1
+    ]),
+    ...mutate('SignedRem',[
+      x=>x.operand.op='!=', x=>x.operand.right.value=1, x=>x.operand.op='<', x=>x.operand.op='>'
+    ]),
+    ...mutate('SignedIf',[
+      x=>x.op='!=', x=>x.right.value=-1, x=>x.op='<', x=>x.op='>'
     ])
   ]
 }
