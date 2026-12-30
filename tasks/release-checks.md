@@ -121,3 +121,15 @@ limits. Submit the archive, bundle and logs for review before local merge.
 - Require eight diagnostic controls, seven exact compiler outputs and
   expected loader results before native behavior and generated cases.
   Retain failure reports independently of release success.
+
+## Application rollout and outage acceptance
+
+Base 9b3d9919b90ed873208d0da129f98a5c13eb41e4. Preserve SDK exports,
+supported formats and exact CLI pins. Exercise the accepted NovaUI
+497db13d4bf55339a32208f7799cbc856e31950e consumer in checkout and npm
+layouts. Verify a durable backlog over a sustained outage, restart,
+lost replies and eventual drain. Rehearse a staged upgrade in an isolated
+directory, automatically return to the last verified installation on
+failure and demonstrate that previous state and effects survive. Require
+deliberate faults, explicit coverage and independent release evidence.
+No production switching, publishing or automatic format admission.
