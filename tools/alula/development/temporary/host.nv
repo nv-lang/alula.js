@@ -1,0 +1,535 @@
+// Temporary Linux bridge for AlulaJsGoal revision 2. Build in an isolated
+// copy of Alula 0.38, not inside the SDK package or the live executor.
+// The nested engine owns all state transitions. Only receipts and signal
+// inputs cross the boundary to Git, BB and the SDK acceptance suite.
+module alula.goal
+import std.fs.{Fs, Path, read_text, try_exists, read}
+import std.os.{args, Command, Proc, env}
+import std.io
+import std.text
+import std.encoding.json.{Json, JsonValue, JsonObject, Object}
+import std.crypto.sha256.{Sha256}
+import alula.durable.{take, release, write_whole, on_disk}
+import alula.machine.{Registry}
+import alula.machine_run.{AlulaMachine, NestedRegistry, load_alula_machine, parse_test, drive_nested_test, check_registry, StepTrace}
+
+fn load(path str) Fs -> str {
+    match read_text(Path.posix(path)) {
+        Ok(v) => v
+        Err(_) => panic("read: ${path}")
+    }
+}
+
+fn machine(file str) Fs -> AlulaMachine {
+    match load_alula_machine(load("tools/alula/development/${file}.alula.json"), Registry.new()) {
+        Ok(v) => v
+        Err(e) => panic(e)
+    }
+}
+
+fn quote(s str) -> str => JsonValue.str(s).to_str()
+fn parse(s str) -> JsonValue {
+    match Json.parse(s) {
+        Ok(v) => v
+        Err(_) => panic("invalid JSON")
+    }
+}
+fn field(v JsonValue, k str) -> JsonValue => v.object().unwrap().get(k).unwrap()
+fn text(v JsonValue, k str) -> str => field(v, k).str().unwrap()
+fn number(v JsonValue, k str) -> int => field(v, k).int().unwrap()
+fn flag(v JsonValue, k str) -> bool => field(v, k).bool().unwrap()
+fn put(mut b JsonObject, k str, s str) -> () { ro _ = b.insert(k, JsonValue.str(s)) }
+fn get(b JsonObject, k str) -> str => b.get(k).unwrap().str().unwrap()
+fn ensure(ok bool, why str) -> () { if !ok { panic(why) } }
+
+fn run(program str, argv []str) Proc -> str {
+    mut cmd = Command.new(program)
+    for a in argv { cmd.arg(a) }
+    match cmd.output() {
+        Err(_) => panic("cannot start ${program}")
+        Ok(v) => {
+            if v.status.code != 0 { panic("${program} failed: ${v.stderr.to_str().unwrap()}") }
+            v.stdout.to_str().unwrap().trim()
+        }
+    }
+}
+
+fn save(dir str, b JsonObject) Fs -> () {
+    ensure(on_disk(write_whole("${dir}/batch.json", Object(b).to_str().bytes(), "goal")), "durable write failed")
+}
+
+const START = "{\"do\":\"feed\",\"event\":{\"kind\":\"start\"}}"
+const PUMP = "{\"do\":\"pump\"}"
+
+fn registry() Fs -> NestedRegistry {
+    mut reg = NestedRegistry.empty()
+    for f in ["canon-audit", "planning", "development", "verification", "acceptance", "release", "improvement"] {
+        ro name = text(parse(load("tools/alula/development/${f}.alula.json")), "machine")
+        reg = reg.add(name, machine(f))
+    }
+    reg
+}
+
+// Rebuild only the pure Alula world. No subprocess is replayed.
+fn trace(steps str) Fs -> StepTrace {
+    ro m = machine("alula-js-goal")
+    ro reg = registry()
+    ensure(check_registry(m, reg).len() == 0, "nested registry mismatch")
+    ro source = "{\"kind\":\"test\",\"machine\":\"AlulaJsGoal\",\"name\":\"batch\",\"start_at\":1000,\"steps\":[${steps}]}"
+    match parse_test(source) {
+        Err(e) => panic("${e.path}: ${e.message}")
+        Ok(sc) => {
+            ro rows = drive_nested_test(m, reg, sc)
+            rows[rows.len() - 1].parent
+        }
+    }
+}
+
+fn send(mut b JsonObject, name str, fields str) Fs -> () {
+    ro args_text = if fields == "" { "" } else { ",\"input\":{${fields}}" }
+    ro event = "{\"do\":\"feed\",\"event\":{\"kind\":\"signal\",\"name\":${quote(name)}${args_text}}}"
+    ro before = get(b, "steps")
+    mut steps = "${before},${event}"
+    mut count = 0
+    loop {
+        ro t = trace(steps)
+        if t.open.len() == 0 && t.queue.len() == 0 { break }
+        ensure(count < 16, "nested response did not settle")
+        steps = "${steps},${PUMP}"
+        count += 1
+    }
+    put(b, "steps", steps)
+}
+
+fn hash(s str) -> str => Sha256.hash_str(s.bytes())
+fn file_hash(file str) Fs -> str => Sha256.hash_str(read(Path.posix(file)).unwrap())
+fn doc(path str) Fs -> JsonValue => parse(load(path))
+fn datum(t StepTrace, k str) -> str => text(field(field(parse(t.encoded), "data"), "fields"), k)
+fn identity() Fs -> str {
+    mut hashes = []str.new()
+    for name in ["alula-js-goal", "canon-audit", "planning", "development", "verification", "acceptance", "release", "improvement"] {
+        hashes.push(file_hash("tools/alula/development/${name}.alula.json"))
+    }
+    hash(hashes.join(""))
+}
+
+fn clean(path str) Proc -> str {
+    ensure(run("git", ["-C",path,"rev-parse","--show-toplevel"]) == path, "expected absolute checkout root")
+    ensure(run("git", ["-C",path,"status","--porcelain"]) == "", "dirty checkout")
+    run("git", ["-C",path,"rev-parse","HEAD"])
+}
+
+fn report(dir str, sha str, pin str, cli str) Fs -> str {
+    ro r = doc("${dir}/release.json")
+    ro app = field(r,"application")
+    ro candidate = field(r,"candidate")
+    ro pkg = doc("${dir}/package.json")
+    ensure(text(pkg,"archive") == "alula-0.1.0-dev.0.tgz", "wrong archive name")
+    ro archive = file_hash("${dir}/alula-0.1.0-dev.0.tgz")
+    ensure(text(candidate,"commit") == sha, "wrong candidate")
+    ensure(text(candidate,"sha256") == archive && text(pkg,"sha256") == archive &&
+        text(doc("${dir}/current-installation"),"sha256") == archive, "wrong package")
+    ensure(text(field(field(r,"cli"),"ALULA_CLI_038"),"sha256") == file_hash(cli), "wrong CLI")
+    ro canon = doc("${dir}/canon.json")
+    ensure(text(canon,"commit") == pin && number(canon,"native") == 113 &&
+        field(canon,"changes").array().unwrap().len() == 0 &&
+        field(canon,"counts").to_str() == field(app,"canon").to_str(), "canon mismatch")
+    ro diff = doc("${dir}/diff.json")
+    ensure(flag(field(r,"upstream"),"ok") && text(r,"cases") == text(diff,"digest") &&
+        number(diff,"scenarios") >= 2400 && number(field(canon,"counts"),"chat-restart") == 39, "native parity")
+    ro tap = load("${dir}/source.tap")
+    ro n = number(r,"sourceTests")
+    ensure(n >= 207 && tap.contains("# pass ${n}\n") && number(pkg,"identicalBuilds") == 2 &&
+        number(pkg,"tests") == number(r,"installedTests") && number(pkg,"tests") >= 191 && number(pkg,"skipped") == 0, "package tests")
+    for k in ["fail","skipped","cancelled","todo"] { ensure(tap.contains("# ${k} 0\n"), "source tests") }
+    mut hashes = [archive, hash(tap), file_hash("${dir}/release.json"), file_hash("${dir}/package.json"), file_hash("${dir}/current-installation")]
+    for item in ["canon","diff","local","operations","browsers","chromium","firefox","webkit","novaui","race","delivery","endurance","rollback","restore","journal","backlog","fallback","performance"] {
+        ro bytes = load("${dir}/${item}.json")
+        ensure(flag(parse(bytes),"ok"), "failed ${item}")
+        hashes.push(hash(bytes))
+    }
+    for engine in ["chromium","firefox","webkit"] {
+        ro e = doc("${dir}/${engine}.json")
+        ro details = field(e,"checks")
+        ensure(text(e,"browser") == engine && flag(details,"operation") && number(details,"chat") == 75 &&
+            field(field(doc("${dir}/browsers.json"),"browsers"),engine).to_str() == e.to_str(), "browser parity")
+    }
+    ro ui = doc("${dir}/novaui.json")
+    ensure(text(ui,"commit") == text(app,"novaUI"), "wrong UI")
+    for layout in ["checkout","npm"] {
+        mut found = false
+        for row in field(ui,"layouts").array().unwrap() {
+            if text(row,"layout") == layout {
+                ensure(!found && number(row,"pass") == number(row,"tests") && number(row,"pass") >= 895 &&
+                    number(row,"skipped") == 0 && number(row,"fail") == 0, "UI failures")
+                found = true
+            }
+        }
+        ensure(found, "missing UI layout")
+    }
+    ro ops = doc("${dir}/operations.json")
+    ensure(text(ops,"js") == "replayed" && number(ops,"faults") == 3 && flag(ops,"wrongRefused") &&
+        flag(doc("${dir}/local.json"),"wrongStateRefused"), "negative controls")
+    ro controls = field(doc("${dir}/race.json"),"controls").array().unwrap()
+    ensure(controls.len() == 3, "missing controls")
+    for c in controls { ensure(flag(c,"detected"), "missed fault") }
+    ensure(flag(field(doc("${dir}/delivery.json"),"controls").array().unwrap()[0],"detected"), "delivery control")
+    ensure(field(app,"outageMs").num().unwrap() >= 60000.0 && number(app,"effects") > 0 &&
+        number(app,"effects") == number(doc("${dir}/backlog.json"),"count") && number(app,"rollbacks") >= 3, "recovery")
+    ro metrics = field(doc("${dir}/performance.json"),"metrics")
+    for k in ["load","decision","restore","heapSession"] {
+        ensure(field(field(field(metrics,k),"previous"),"samples").array().unwrap().len() > 0, "samples")
+    }
+    hash(hashes.join(""))
+}
+
+const OWNER = "thr_6pfj6qzw57"
+const PARENT = "thr_v2hq9nvjqb"
+const HOST = "host_jbik3nqr9g"
+const PROJECT = "proj_i6t8e8am7j"
+const PROVIDER = "acp-zcode-mikkovirtanen"
+const MODEL = "account:zai-individual-coding-plan\\GLM-5.4"
+const RELEASE = "release/ui-0.1.20-v2hq"
+
+fn bb(argv []str) Proc -> JsonValue {
+    mut cmd = argv.clone()
+    cmd.push("--json")
+    parse(run("bb",cmd))
+}
+
+fn context() Proc -> int {
+    ro s = bb(["status"])
+    ro t = field(s,"thread")
+    ensure(text(t,"id") == OWNER && text(t,"parentThreadId") == PARENT &&
+        text(field(s,"project"),"id") == PROJECT && text(field(t,"environment"),"hostId") == HOST, "wrong BB context")
+    mut active = 0
+    for ch in field(s,"childThreads").array().unwrap() {
+        if text(ch,"status") == "active" { active += 1 }
+    }
+    active
+}
+
+fn worker(id str, path str) Proc -> JsonValue {
+    ro details = bb(["thread","show",id])
+    ro t = field(details,"thread")
+    ro opts = field(details,"executionOptions")
+    ro work = field(details,"environment")
+    ensure(text(t,"id") == id && text(t,"parentThreadId") == OWNER && text(t,"projectId") == PROJECT &&
+        text(t,"providerId") == PROVIDER && text(opts,"model") == MODEL && text(opts,"reasoningLevel") == "low" &&
+        text(work,"hostId") == HOST && text(work,"path") == path, "worker mismatch")
+    t
+}
+
+fn answer(item JsonValue, seq int, sha str, proof str) -> bool {
+    ensure(number(item,"seq") == seq && text(item,"threadId") == OWNER &&
+        text(item,"type") == "client/turn/requested", "wrong BB event")
+    ro d = field(item,"data")
+    ensure(text(d,"source") == "tell" && text(d,"senderThreadId") == PARENT, "not the independent reviewer")
+    ro input = field(d,"input").array().unwrap()
+    ensure(input.len() == 1 && text(input[0],"type") == "text", "expected one decision")
+    ro msg = text(input[0],"text").trim()
+    ro header = "[bb message from thread:${PARENT}]\n\n"
+    ro body = msg.strip_prefix(header) ?? msg
+    if body == "ALULA_ACCEPT ${sha} ${proof}" { return true }
+    ensure(body == "ALULA_REJECT ${sha} ${proof}", "wrong decision, commit or report")
+    false
+}
+
+fn review(seq int, sha str, proof str) Proc -> bool {
+    ro _ = context()
+    ensure(seq > 0, "positive sequence required")
+    ro events = bb(["thread","log","--self","--after-seq","${seq - 1}","--limit","1"]).array().unwrap()
+    answer(events[0],seq,sha,proof)
+}
+
+fn sync_file(path str, content str) Fs -> () {
+    ensure(on_disk(write_whole(path, content.bytes(), "goal")), "durable write failed")
+}
+
+fn evidence(b JsonObject, t StepTrace, cli str) Fs -> str {
+    ro sha = datum(t,"candidate")
+    ro proof = report(get(b,"run"), sha, datum(t,"canon"),cli)
+    ensure(proof == datum(t,"evidence"), "evidence changed")
+    ensure(file_hash(get(b,"bundle")) == get(b,"bundle_sha"), "bundle changed")
+    proof
+}
+
+fn intent(dir str, mut b JsonObject, kind str) Fs -> () {
+    put(b,"pending",kind)
+    save(dir,b)
+}
+
+fn stage(t StepTrace, wanted str) -> () {
+    ensure(t.state == wanted, "operation unavailable in ${t.state}")
+}
+
+fn summary(b JsonObject) Fs Io -> () {
+    ro t = trace(get(b,"steps"))
+    println("state=${t.state} outcome=${t.outcome}")
+    println(t.encoded)
+    ro pending = get(b,"pending")
+    ro count = get(b,"count")
+    ro attempt = get(b,"attempt")
+    println("pending=${pending} workers=${count} attempt=${attempt}")
+}
+fn path_of(b JsonObject, i int) -> str => get(b,"path${i}")
+
+fn attached(dir str, mut b JsonObject, i int, id str) Fs Io Proc -> () {
+    ensure(id.starts_with("thr_"), "expected a thread id")
+    ro info = worker(id,path_of(b,i))
+    ensure(text(info,"title") == get(b,"title${i}") && field(info,"archivedAt").is_null(), "wrong thread")
+    put(b,"id${i}",id)
+    put(b,"count","${i}")
+    put(b,"pending","")
+    save(dir,b)
+    println(id)
+}
+
+fn workers(dir str, mut b JsonObject, op str, a []str, t StepTrace) Os Fs Io Proc -> () {
+    ro active = context()
+    ro n = get(b,"count").to_int().unwrap()
+    ro i = n + 1
+    ro base = datum(t,"base")
+    if op == "spawn" {
+        stage(t,"Implement")
+        ensure(n < 3 && active < 3 && a.len() == 7 && a[6] == "--slot-granted", "coordinator slot required")
+        ro path = a[3]
+        ro title = "Alula.js · ${a[4]}"
+        ensure(a[4].trim().byte_len() >= 8 && a[4].byte_len() <= 160 && !a[4].contains("\n"), "supply a concise task title")
+        ensure(path != get(b,"root") && clean(path) == base &&
+            run("git",["-C",path,"branch","--show-current"]) != RELEASE, "expected isolated checkout")
+        mut j = 1
+        while j <= n {
+            ensure(path != path_of(b,j) && title != get(b,"title${j}"), "duplicate worker")
+            j += 1
+        }
+        put(b,"title${i}",title)
+        put(b,"path${i}",path)
+        put(b,"job${i}",a[5])
+        intent(dir,b,"spawn")
+        ro prompt = "${a[5]}\nРаботай только в ${path}. Без вложенных потоков, слияния, публикации или очистки. Верни SHA и результаты."
+        ro created = bb(["thread","spawn","--project",PROJECT,"--parent-self","--machine",HOST,"--environment",path,
+            "--provider",PROVIDER,"--model",MODEL,"--reasoning-level","low","--title",title,"--prompt",prompt])
+        attached(dir,b,i,text(created,"id"))
+        return
+    }
+    if op == "attach" {
+        ensure(get(b,"pending") == "spawn", "no pending launch")
+        attached(dir,b,i,a[3])
+        return
+    }
+    mut j = 1
+    while j <= n {
+        ro id = get(b,"id${j}")
+        ro path = path_of(b,j)
+        ro info = worker(id,path)
+        ensure(text(info,"status") == "idle" && field(info,"failedTurn").is_null() &&
+            number(info,"activeBackgroundAgentCount") == 0 && number(info,"queuedMessageCount") == 0, "unfinished worker")
+        ro commit = clean(path)
+        ro out = text(bb(["thread","output",id]),"output")
+        ensure(out.trim() != "", "empty result")
+        if op == "collect" {
+            ro _ = run("git",["-C",path,"merge-base","--is-ancestor",base,commit])
+            put(b,"commit${j}",commit)
+            put(b,"output${j}",out)
+        } else {
+            ensure(get(b,"commit${j}") == commit && get(b,"output${j}") == out, "worker changed")
+            ro _ = run("git",["merge-base","--is-ancestor",commit,"HEAD"])
+            if op == "close" && field(info,"archivedAt").is_null() {
+                ensure(flag(bb(["thread","archive",id]),"ok"), "archive failed")
+            }
+        }
+        j += 1
+    }
+}
+
+fn rollout(dir str, mut b JsonObject, a []str, t StepTrace, cli str) Os Fs Io Proc -> () {
+    stage(t,"Verify")
+    ro sha = datum(t,"candidate")
+    ro base = datum(t,"base")
+    ensure(clean(get(b,"root")) == sha, "candidate changed")
+    if a[2] == "verify" {
+        ensure(file_hash(a[3]) == text(doc("scripts/release-baseline.json"),"sha256"), "wrong previous package")
+        ro num = get(b,"attempt").to_int().unwrap() + 1
+        ro folder = "${dir}/run-${num}"
+        put(b,"attempt","${num}")
+        put(b,"run",folder)
+        put(b,"bundle","${dir}/candidate-${num}.bundle")
+        intent(dir,b,"verify")
+        sync_file("${dir}/restart-${num}.log",run(cli,["test","tools/alula/development","-v"]))
+        sync_file("${dir}/goal-${num}.log",run("node",["tools/alula/development/check.mjs"]))
+        sync_file("${dir}/rollout-${num}.log",run("npm",["run","verify:rollout","--",a[3],folder]))
+        ro _ = run("git",["bundle","create",get(b,"bundle"),"HEAD","^${base}"])
+        put(b,"bundle_sha",file_hash(get(b,"bundle")))
+        intent(dir,b,"verified")
+    }
+    ensure(get(b,"pending") == "verified", "no confirmed rollout")
+    ro bundle = get(b,"bundle")
+    ro _ = run("git",["bundle","verify",bundle])
+    ensure(clean(get(b,"root")) == sha && get(b,"bundle_sha") == file_hash(bundle) &&
+        run("git",["bundle","list-heads",bundle]) == "${sha} HEAD", "bundle changed")
+    ro proof = report(get(b,"run"),sha,datum(t,"canon"),cli)
+    put(b,"submitted","")
+    send(b,"checks","\"sha\":${quote(sha)},\"native\":true,\"package_ok\":true,\"browsers\":true,\"ui\":true,\"mutations\":true,\"recovery\":true,\"performance\":true,\"report\":${quote(proof)}")
+}
+
+fn operate(dir str, mut b JsonObject, a []str, cli str) Os Fs Io Proc -> () {
+    ro op = a[2]
+    ro t = trace(get(b,"steps"))
+    ro pending = get(b,"pending")
+    ro root = get(b,"root")
+    ro sha = datum(t,"candidate")
+    if op == "status" {
+        if datum(t,"evidence") != "" && (t.state == "IndependentReview" || t.state == "Merge" || t.state == "Cleanup") {
+            ro _ = evidence(b,t,cli)
+        }
+        summary(b)
+        return
+    }
+    ensure(pending == "" || (pending == "spawn" && op == "attach") ||
+        ((pending == "verify" || pending == "verified") && op == "failed") ||
+        (pending == "verified" && op == "recover") || (pending == "submit" && op == "review") ||
+        ((pending == "submit" || pending == "spawn") && op == "absent"), "unresolved external effect")
+    if op == "plan" {
+        stage(t,"Audit")
+        ensure(a.len() == 5 && a[4].trim() != "", "plan BASE SCOPE")
+        ro base = a[3]
+        ensure(base.byte_len() == 40 && run("git",["rev-parse","--verify","--end-of-options",base]) == base, "full base SHA required")
+        ro _ = run("git",["merge-base","--is-ancestor",base,clean(root)])
+        ro upstream = parse(run("node",["scripts/verify-upstream.mjs"]))
+        ensure(flag(upstream,"ok") && text(upstream,"input") == "live", "tag mismatch")
+        put(b,"upstream",text(upstream,"sha256"))
+        ro pin = text(doc("scripts/canon-038.json"),"commit")
+        send(b,"plan","\"pin\":${quote(pin)},\"scope\":${quote(a[4])},\"baseline\":${quote(base)}")
+    } else if op == "spawn" || op == "collect" || op == "attach" {
+        stage(t,"Implement")
+        workers(dir,b,op,a,t)
+    } else if op == "absent" {
+        ensure((pending == "spawn" || pending == "submit") && a[3] == "--confirmed-not-delivered", "reconcile BB first")
+    } else if op == "build" {
+        stage(t,"Implement")
+        ro candidate = clean(root)
+        ensure(a[3] == candidate && a[4].trim() != "", "personal review and exact SHA required")
+        ro _ = run("git",["merge-base","--is-ancestor",datum(t,"base"),candidate])
+        if get(b,"count") != "0" { workers(dir,b,op,a,t) }
+        put(b,"review_note",a[4])
+        send(b,"build","\"sha\":${quote(candidate)},\"reviewed\":true")
+    } else if op == "verify" || op == "recover" {
+        rollout(dir,b,a,t,cli)
+    } else if op == "failed" {
+        stage(t,"Verify")
+        ensure((pending == "verify" || pending == "verified") && a[3].trim() != "", "record actual failure")
+        put(b,"failure",a[3])
+        send(b,"checks","\"sha\":${quote(sha)},\"native\":false,\"package_ok\":false,\"browsers\":false,\"ui\":false,\"mutations\":false,\"recovery\":false,\"performance\":false,\"report\":\"\"")
+    } else if op == "submit" {
+        stage(t,"IndependentReview")
+        ro _ = context()
+        ensure(get(b,"submitted") == "" && clean(root) == sha,"already submitted or changed")
+        ro proof = evidence(b,t,cli)
+        ro bundle = get(b,"bundle")
+        ro hash_id = get(b,"bundle_sha")
+        ro folder = get(b,"run")
+        ro msg = "AlulaJsGoal на приёмку. ${bundle} SHA256 ${hash_id}, отчёты ${folder}. Ответь отдельным сообщением ALULA_ACCEPT ${sha} ${proof} либо ALULA_REJECT ${sha} ${proof}"
+        intent(dir,b,"submit")
+        ro receipt = bb(["thread","tell",PARENT,msg])
+        ensure(receipt.is_object() && !receipt.object().unwrap().contains("error"), "no BB receipt")
+        put(b,"submitted",receipt.to_str())
+    } else if op == "review" {
+        stage(t,"IndependentReview")
+        ensure(clean(root) == sha, "checkout changed")
+        ro seq = a[3].to_int().unwrap()
+        ro approved = review(seq,sha,evidence(b,t,cli))
+        put(b,"seq",a[3])
+        send(b,"review","\"sha\":${quote(sha)},\"approved\":${approved},\"full_canon\":false,\"benchmark\":false")
+    } else if op == "merged" || op == "rollback" || op == "close" {
+        stage(t,if op == "close" { "Cleanup" } else { "Merge" })
+        ro release_root = a[3]
+        ensure(run("git",["-C",release_root,"branch","--show-current"]) == RELEASE,"wrong branch")
+        ro actual = clean(release_root)
+        ensure(review(get(b,"seq").to_int().unwrap(),sha,evidence(b,t,cli)), "approval required")
+        if op == "rollback" {
+            ensure(actual == datum(t,"base"),"base not restored")
+            send(b,"rollback","\"restored\":${quote(actual)},\"clean\":true")
+        } else {
+            ensure(actual == sha,"release not at candidate")
+            if op == "merged" {
+                put(b,"release",release_root)
+                send(b,"merged","\"sha\":${quote(actual)},\"clean\":true")
+            } else {
+                ensure(get(b,"release") == release_root,"release moved")
+                if get(b,"count") != "0" { workers(dir,b,op,a,t) }
+                send(b,"closed","")
+            }
+        }
+    } else { panic("unknown operation") }
+    put(b,"pending","")
+    save(dir,b)
+    summary(b)
+}
+
+fn session(dir str, a []str, cli str) Os Fs Io Proc -> () {
+    ro root = run("git",["rev-parse","--show-toplevel"])
+    ensure(run("pwd",["-P"]) == root,"run from Alula.js root")
+    ro path = "${dir}/batch.json"
+    ro present = try_exists(Path.posix(path)).unwrap()
+    mut b = JsonObject.new()
+    if present {
+        ensure(a[2] != "plan", "batch already exists")
+        b = doc(path).object().unwrap()
+        ensure(get(b,"root") == root && get(b,"trees") == identity() &&
+            get(b,"cli") == file_hash(cli), "restore original checkout, trees and CLI")
+    } else {
+        ensure(a[2] == "plan","missing batch")
+        put(b,"root",root)
+        put(b,"trees",identity())
+        put(b,"cli",file_hash(cli))
+        put(b,"steps",START)
+        put(b,"pending","")
+        put(b,"attempt","0")
+        put(b,"count","0")
+    }
+    operate(dir,b,a,cli)
+}
+
+fn main() Os Fs Io Proc -> () {
+    ro a = args()
+    ensure(a.len() >= 2,"goal BATCH COMMAND")
+    if a[1] == "worker-status" {
+        ro _ = context()
+        ro info = worker(a[2],a[3])
+        println(text(info,"title"))
+        println(text(info,"status"))
+        return
+    }
+    if a[1] == "bb-status" {
+        ro n = context()
+        println("BB ${OWNER} active=${n}")
+        return
+    }
+    ro cli = env("ALULA_CLI_038").unwrap()
+    ensure(run(cli,["version"]) == "alula 0.38.0 (Алула 0.38)", "expected CLI 0.38.0")
+    if a[1] == "inspect" {
+        println(report(a[2],a[3],text(doc("scripts/canon-038.json"),"commit"),cli))
+        return
+    }
+    ensure(a.len() >= 3 && a[1].starts_with("/"),"expected absolute batch directory")
+    ro dir = a[1]
+    ro workspace = run("git",["rev-parse","--show-toplevel"])
+    ensure(dir == run("realpath",["-e",dir]) && dir != workspace && !dir.starts_with("${workspace}/"), "batch must be external")
+    match take(dir, "host", "goal").unwrap() {
+        NotTaken(_, _) => panic("batch busy")
+        Taken(consume l) => {
+            if a[2] == "spawn" {
+                ro common = run("git",["rev-parse","--path-format=absolute","--git-common-dir"])
+                match take(common,"goal-spawn","goal").unwrap() {
+                    NotTaken(_, _) => panic("spawn in progress")
+                    Taken(consume gate) => {
+                        session(dir,a,cli)
+                        release(gate).unwrap()
+                    }
+                }
+            } else { session(dir,a,cli) }
+            release(l).unwrap()
+        }
+    }
+}

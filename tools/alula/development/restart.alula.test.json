@@ -1,0 +1,12 @@
+{
+  "kind": "test", "machine": "AlulaJsGoal", "name": "resume two calls before consuming their answers", "start_at": 1000,
+  "steps": [
+    {"do":"feed","event":{"kind":"start"},"expect":{"state":"Audit"}},
+    {"do":"feed","event":{"kind":"signal","name":"plan","input":{"pin":"0261e48","scope":"Calc","baseline":"9f4ba71"}},"expect":{"state":"CallCanonAudit","open":["canonaudit-1"]}},
+    {"do":"restart","expect":{"state":"CallCanonAudit","open":["canonaudit-1"]}},
+    {"do":"pump","expect":{"state":"CallPlan","open":["planning-1"],"data":{"decision":"Ready"}}},
+    {"do":"restart","expect":{"state":"CallPlan","open":["planning-1"]}},
+    {"do":"pump","expect":{"state":"Implement","open":[],"data":{"decision":"Ready","canonaudit_attempt":1,"planning_attempt":1}}},
+    {"do":"pump","expect":{"state":"Implement","open":[],"queue":[],"data":{"canonaudit_attempt":1,"planning_attempt":1}}}
+  ]
+}
