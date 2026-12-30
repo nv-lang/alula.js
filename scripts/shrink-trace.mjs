@@ -13,8 +13,10 @@ export async function reduceTrace(commands, reproduces) {
   let kept = commands.slice()
   if (!await keeps(kept)) throw new Error('Trace does not reproduce')
   // Remove blocks, halving their size until single commands. After a removal the
-  // next block slides into the same place. The last pass tries every single
-  // command and removes nothing, which is the proof of 1-minimality.
+  // next block slides into the same place. A single removal starts over, because
+  // a predicate need not be monotonic: a deleted command can free an earlier one.
+  // The last pass tries every single command and removes nothing, which is the
+  // proof of 1-minimality. The trace is never emptied.
   for (let size = Math.max(1, kept.length >> 1); ; size >>= 1) {
     let start = 0
     while (start < kept.length) {
@@ -23,6 +25,7 @@ export async function reduceTrace(commands, reproduces) {
         const candidate = kept.slice(0, start).concat(kept.slice(end))
         if (await keeps(candidate)) {
           kept = candidate
+          if (size === 1 && start > 0) start = 0
           continue
         }
       }

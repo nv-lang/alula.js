@@ -164,7 +164,10 @@ try {
       assert.throws(() => audit(padded, subject, target), /not needed/)
       await assert.rejects(reduceTrace(commands.filter(c => c.do !== 'restart'), async () => false), /does not reproduce/)
       await assert.rejects(reduceTrace(commands, async () => 'yes'), /must return a boolean/)
-      controls.rejected = 4
+      // A tail command goes, and a deleted command frees an earlier one.
+      assert.deepEqual(await reduceTrace(['a', 'b', 'c'], c => c.includes('b')), ['b'])
+      assert.deepEqual(await reduceTrace(['a', 'b', 'c', 'd'], c => c.includes('d') && (!c.includes('c') || c.includes('a') && c.includes('b'))), ['d'])
+      controls.tailAndNonMonotonic = 2
     }
   }
   assert.equal(report.traces.length, trees.length * 3)
