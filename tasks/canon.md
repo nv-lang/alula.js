@@ -60,3 +60,27 @@ execution, including previously unspecified fields. Repeat with 36 extra
 histories. Pump drains at most 16 arrivals before evaluating silence. Test
 cancellation between acceptance and dispatch and a custom 17 ms timer.
 Keep one different refusal and the 60 remaining cases visible.
+
+## AlulaJsGoal on the standard executor
+
+Base 8da5807671369eecf29365be5dcda1809ed4a9d9. Keep the eight revision 2
+machines and the public 0.38 SDK gates unchanged. Use the separate executor
+8321253381f58742042aca0e404ba7c9960d8d20 for orchestration.
+
+- [x] Exercise the six input waits, refusal of direct approval, independent
+  review tied to the snapshot and ordered reports, observed Git fast-forward,
+  refusal after report mutation and replay without repeated admission.
+- [x] Lose a child settlement with missing, foreign and torn snapshots.
+  Require four byte-stable passes, retained capacity and exactly one
+  admission per call after recovery.
+- [ ] Run a real batch through release validation, a parent decision from
+  BB, observed merge and cleanup. Keep the old adapter for prior journals.
+  Archive workers only after acceptance and integration.
+- [ ] Next SDK batch: reproduce the remaining NoResult mismatch against
+  the native 0.38 runner. Track the 60 unsupported scenarios independently.
+  Require a versioned upstream diff, explicit refusal cases and rollback
+  evidence before admitting any new format.
+
+The [operator procedure](../tools/alula/development/standard/README.md)
+distinguishes test doubles from live evidence. A successful batch alone
+does not establish complete parity or a performance advantage.

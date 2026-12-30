@@ -1,0 +1,7 @@
+leaf_Acceptance = "acceptance.alula.md"
+leaf_CanonAudit = "canon-audit.alula.md"
+leaf_Development = "development.alula.md"
+leaf_Improvement = "improvement.alula.md"
+leaf_Planning = "planning.alula.md"
+leaf_Release = "release.alula.md"
+leaf_Verification = "verification.alula.md"

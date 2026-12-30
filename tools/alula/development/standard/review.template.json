@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "owner": "OWNER_THREAD",
+  "reviewer": "PARENT_THREAD",
+  "after": null,
+  "state": "IndependentReview",
+  "signal": "review",
+  "instance": "ABSOLUTE_INSTANCE",
+  "source": {
+    "project": "PROJECT",
+    "host": "HOST",
+    "server": "SERVER",
+    "sha256": "LAUNCHER_SHA256"
+  },
+  "reports": [
+    "alula-0.1.0-dev.0.tgz",
+    "source.tap",
+    "release.json",
+    "package.json",
+    "current-installation",
+    "canon.json",
+    "diff.json",
+    "local.json",
+    "operations.json",
+    "browsers.json",
+    "chromium.json",
+    "firefox.json",
+    "webkit.json",
+    "novaui.json",
+    "race.json",
+    "delivery.json",
+    "endurance.json",
+    "rollback.json",
+    "restore.json",
+    "journal.json",
+    "backlog.json",
+    "fallback.json",
+    "performance.json"
+  ],
+  "candidate": "candidate",
+  "reported": "reported",
+  "evidence": "evidence",
+  "required": {
+    "decision": "Ready",
+    "approved": false
+  },
+  "output": {
+    "approved": "decision",
+    "sha": "candidate",
+    "full_canon": false,
+    "benchmark": false
+  },
+  "merge": {
+    "state": "Merge",
+    "signal": "merged",
+    "base": "base",
+    "root": "ABSOLUTE_RELEASE",
+    "branch": "release/ui-0.1.20-v2hq",
+    "git_sha256": "GIT_SHA256"
+  }
+}
