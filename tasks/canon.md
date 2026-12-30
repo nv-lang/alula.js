@@ -269,3 +269,10 @@ Base 1ad378ccf14305a6af511b15c8766ae9fdbb4351. Both queue reads stable.
 - [x] Check raw integer tokens and duplicate decoded keys before JSON
   conversion for Finding and CallOutput. Require atomic SDK rejection,
   replay rejection, native malformed-event controls and browser coverage.
+
+## Group result contracts
+Base 2fc1012ea977c98e0c6eececfec58c7276ed75c3. Both queue reads stable.
+
+- [x] Validate typed member results, collection writes and completion order.
+- [x] Compile independent programs and compare CLI observations, restart
+  both queues, test type drift, browser replay and installed upgrades.

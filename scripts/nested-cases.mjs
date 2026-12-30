@@ -274,3 +274,34 @@ export async function recordChecks(suites,loader) {
   }
   return report
 }
+
+export const panelNames=['Ballots','Weights','Minutes','Findings']
+export function panelCases(name) {
+  const tree=n=>JSON.parse(readFileSync(join(root,'../independent',n+'.alula.json')))
+  const parent=tree(name),child=tree(parent.parties[0].nested)
+  const start=panel=>({do:'feed',event:{kind:'start',request:'root-1',input:{panel}}})
+  const reply=(id,input)=>({do:'feed',on:id+'-1',event:{kind:'answer',input,request:'editor-1'}})
+  const pump={do:'pump'},restart={do:'restart'}
+  const cases=[]
+  function add(label,...steps) {
+    cases.push({kind:'test',machine:name,name:name+' '+label,start_at:1000,steps:steps.map(s=>structuredClone(s))})
+  }
+  const done=(votes,absent=[])=>({do:'pump',expect:{state:'Report',data:{votes,absent},outcome:'answer:'+JSON.stringify(votes)}})
+  const values=name==='Weights'?[6,6,6]:name==='Minutes'?['hold','clear','']:[false,true,false]
+  add('empty',{...start([]),expect:{outcome:'answer:[]'}})
+  add('mixed queues',start(['a','b','c']),reply('b','hold'),
+    {...restart,expect:{queue:['send a-1','send b-1','in answer']}},
+    {...pump,expect:{data:{votes:values.slice(0,1)},queue:['in answer']}},pump,
+    reply('a','clear'),reply('c',''),done(values),restart,pump)
+  add('deadline',start(['a','b','c']),{do:'advance',on:'b-1',ms:350},
+    {do:'restart',on:'b-1'},{do:'pump',on:'b-1'},restart,pump,pump,
+    reply('c',''),reply('a','clear'),done([values[2],values[1]],['b']))
+  add('refusal',start(['a']),{do:'feed',on:'a-1',event:{kind:'failure',request:'editor-1',code:'ModelRefused'}},
+    done([],['a']))
+  const input={Weights:'0',Minutes:'',Ballots:'false',Findings:'{"$record":"Finding","fields":{"detail":"hold","ready":false,"points":0}}'}[name]
+  const twice={do:'deliver',event:{kind:'answer',request:'a-1',input}}
+  add('duplicate',start(['a']),twice,restart,twice,done([name==='Weights'?0:name==='Minutes'?'':false]),pump)
+  add('delivery',start(['a']),{do:'deliver',event:{kind:'answer',request:'a-1',input}},restart,
+    done([name==='Weights'?0:name==='Minutes'?'':false]),pump)
+  return {pair:{parent,child},cases}
+}

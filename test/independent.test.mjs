@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -232,5 +232,69 @@ test('Native malformed-event journal and valid record deliveries preserve numeri
     const wrong=structuredClone(suite.malformed[0])
     wrong.steps[2].expect.outcome='answer:0'
     nativeNested(cli,suite,[wrong],/outcome:/)
+  }
+})
+
+test('Typed groups preserve completion order and both queues across every restart',{skip:!cli},async()=>{
+  for(const name of panelNames) {
+    const suite=panelCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,35)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    cases[1].steps[2].expect.queue.pop()
+    nativeNested(cli,suite,[cases[1]],/queue:/)
+    cases.at(-1).steps[3].expect.outcome='answer:[]'
+    nativeNested(cli,suite,[cases.at(-1)],/outcome:/)
+  }
+})
+
+test('Typed group imports, writes, response projections and list types must agree',async()=>{
+  for(const name of panelNames) {
+    for(const mutate of [
+      t=>t.parties[0].result='unknown',
+      t=>t.parties[0].callee_types=['Other'],
+      t=>t.data[7].type='[]unknown',
+      t=>t.states[2].rows[0].actions[1].target='absent',
+      t=>t.states[2].rows[0].actions[1].value={op:'name',name:'other'},
+      t=>t.states[2].rows[0].actions[0].params[1].value={op:'lit',value:'fake'},
+      t=>t.ends.result=t.ends.result==='[]str'?'[]int':'[]str',
+      t=>t.states[2].rows[1].actions[0].value={op:'name',name:'problem'}
+    ]) {
+      const {pair}=panelCases(name)
+      mutate(pair.parent)
+      await assert.rejects(loadNested(pair),TypeError)
+    }
+  }
+  const legacy=groupCases('batch')
+  legacy.pair.parent.states[2].rows[0].actions[0].value.extra=true
+  await assert.rejects(loadNested(legacy.pair),TypeError)
+  const {pair}=panelCases('Findings')
+  pair.parent.states[2].rows[0].actions[1].value.name='detail'
+  await assert.rejects(loadNested(pair),TypeError)
+})
+
+test('Group delivery and replay reject invalid inputs without dropping queued work',async()=>{
+  for(const name of panelNames) {
+    const suite=panelCases(name)
+    const f=await loadNested(suite.pair)
+    const m=f.create()
+    const [start,delivery]=suite.cases.at(-1).steps
+    m.step(start)
+    const saved=m.checkpoint()
+    const bad=structuredClone(delivery)
+    bad.event.input={Weights:'1.0000000000000001',Minutes:0,Ballots:'0',
+      Findings:delivery.event.input.replace('"points":0','"points":-1e-400')}[name]
+    assert.throws(()=>m.step(bad),TypeError)
+    assert.deepEqual(m.checkpoint(),saved)
+    m.step(delivery)
+    const queued=m.checkpoint()
+    const other=await loadNested(panelCases(name==='Findings'?'Ballots':'Findings').pair)
+    assert.throws(()=>other.restore(queued),TypeError)
+    queued.history[1]=bad
+    assert.throws(()=>f.restore(queued),TypeError)
+    const resumed=f.restore(m.checkpoint())
+    resumed.step(delivery)
+    assert.equal(resumed.step({do:'pump'}).parent.data.votes.length,1)
   }
 })

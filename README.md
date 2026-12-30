@@ -170,9 +170,13 @@ as `answer:false`. A refusal has its own `refusal:CODE` outcome. Group
 calls support a bounded queue with a list or count result. The child
 interface and supported control flow remain restricted to this profile.
 
-Single calls accept a child result declared as `str`, `bool`, `int` or one
-flat record with `str`, `bool` and `int>=0` fields. Group calls require a
-record. The original `CallOutput` name retains its exact schema. The child
+Single and group calls accept a child result declared as `str`, `bool`, `int` or one
+flat record with `str`, `bool` and `int>=0` fields. Groups collect
+one scalar value per successful response in completion order. They can
+also collect a selected record field or, for fan and Batch, member names.
+Failures contribute to completion without adding a result. For example,
+Ballots preserves a false vote, and Weights preserves a zero.
+The original `CallOutput` name retains its exact schema. The child
 can return the agent text, compare it with a string literal, or produce a
 nonnegative safe integer from a literal or count plus a constant. For
 example, Inspect returns a Finding with ready, points and detail. Permit

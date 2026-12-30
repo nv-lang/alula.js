@@ -271,10 +271,9 @@ function group(t,child,{output,increment}) {
   const [input]=tuple(t.input.fields,1)
   const name=id(input.name)
   same(input,{name,type:'[]str'},'group input')
-  check(output.fields,'group record result')
   const record=id(t.types.records[0].name)
   check(![output.name,'PauseReason','FailCode'].includes(record),'group record')
-  same(t.types.records,[{name:record,fields:[{name:'name',type:'str'},{name:'attempt',type:'int>=0'}]},output],'member schema')
+  same(t.types.records,[{name:record,fields:[{name:'name',type:'str'},{name:'attempt',type:'int>=0'}]},...(output.fields?[output]:[])],'member schema')
   const [,,map,answered,lost]=tuple(t.data.slice(4),5)
   const [,key,value]=tuple(map.initial.expr.args,3)
   const lambda=(expr,body)=>{
@@ -284,8 +283,10 @@ function group(t,child,{output,increment}) {
   const dict=call('dict',field(ref('input'),name),lambda(key,x=>x),
     lambda(value,x=>({op:'record',type:record,fields:{name:x,attempt:lit(0)}})))
   const yes=answered.name,no=lost.name
+  check(['[]str','[]bool','[]int'].includes(answered.type),'collection type')
+  const itemType=answered.type.slice(2)
   same(t.data.slice(4),[from(input),init('to_send','[]str',empty),init(map.name,'{str: '+record+'}',dict),
-    init(yes,'[]str',empty),init(no,'[]str',empty)],'group data')
+    init(yes,answered.type,empty),init(no,'[]str',empty)],'group data')
   check(party.counter===map.name+'[*].attempt','attempt field')
   const [limit]=tuple(t.params??t.constants,1)
   keys(limit,t.params?'name type default project_key':'name type value')
@@ -313,16 +314,26 @@ function group(t,child,{output,increment}) {
     const params=[['party',ref('party')],[key,value]]
     return {['job_'+suffix]:params,['lens_'+suffix]:params}
   }
-  response(ok,1,join.name,'answer',push(yes),x=>{
-    const expr=ok.actions.find(a=>a.do==='journal').params[1].value
-    projection(output,x,expr,'str')
-    return logs('answered','answer',expr)
+  const collected=ok.actions.find(a=>a.do==='push').value
+  const byParty=collected.op==='name'&&collected.name==='party'
+  response(ok,1,join.name,'answer',()=>({do:'push',target:yes,value:collected}),x=>{
+    let textValue
+    if(byParty) {
+      check(itemType==='str'&&output.fields,'member list')
+      same(collected,ref('party'),'party binding')
+      textValue=ok.actions.find(a=>a.do==='journal').params[1].value
+      projection(output,x,textValue,'str')
+    } else {
+      projection(output,x,collected,itemType)
+      textValue=itemType==='str'?collected:call('text',collected)
+    }
+    return logs('answered','answer',textValue)
   })
   response(loss,2,join.name,'failure',push(no),x=>logs('lost','code',call('text',x)))
   fork(join,[name,yes,no],binary('>=',binary('+',length(yes),length(no)),length(name)))
   same(done,{name:done.name,kind:'end',reads:[yes]},'group answer reads')
   const count=t.ends.result==='int'
-  ends(t,done,count?'int':'[]str',count?length(yes):ref(yes),[[error.name,1,lit(true)]])
+  ends(t,done,count?'int':answered.type,count?length(yes):ref(yes),[[error.name,1,lit(true)]])
 }
 
 export function validate(pair) {
