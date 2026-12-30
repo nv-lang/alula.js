@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {basename, join, resolve} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 import {installedSDK} from './installed-sdk.mjs'
 
 const fixture = name => new URL(name.startsWith('move/') ? '../fixtures/' + name : '../test/native-session/fixtures/' + name, import.meta.url)
@@ -71,21 +72,77 @@ function scenario(t, seed, id) {
 function play(t, test) {
   let run = t.factory.create()
   const direct = t.factory.create()
+  let stage
   for (const [i,step] of test.steps.entries()) {
-    if (step.do==='restart') {
-      const point = JSON.parse(JSON.stringify(run.checkpoint()))
-      run = t.factory.resume(point)
-      assert.deepEqual(run.checkpoint(),point)
-    } else if (step.event.kind==='signal') {
-      const {name,input} = step.event
-      const from = run.snapshot().state
-      const row = t.machine.rows[from]?.[name]?.[0] ?? null
-      const result = run.transition(name,input)
-      assert.deepEqual([result.from,result.row,result.status],[from,row,row?'applied':'ignored'])
-      assert.deepEqual(result.snapshot,direct.feed(name,input))
+    const command = step.event?.name ?? step.event?.kind ?? step.do
+    try {
+      if (step.do==='restart') {
+        stage = 'checkpoint'
+        const point = JSON.parse(JSON.stringify(run.checkpoint()))
+        stage = 'resume'
+        run = t.factory.resume(point)
+        assert.deepEqual(run.checkpoint(),point)
+      } else if (step.event.kind==='signal') {
+        const {name,input} = step.event
+        stage = 'transition'
+        const from = run.snapshot().state
+        const row = t.machine.rows[from]?.[name]?.[0] ?? null
+        const result = run.transition(name,input)
+        assert.deepEqual([result.from,result.row,result.status],[from,row,row?'applied':'ignored'])
+        stage = 'feed'
+        assert.deepEqual(result.snapshot,direct.feed(name,input))
+      }
+      stage = 'snapshot'
+      assert.deepEqual(expect(run.snapshot()),step.expect)
+    } catch (error) {
+      // Preserve the actual mismatch, not just a generic assertion failure.
+      const detail = error.code==='ERR_ASSERTION' ?
+        {actual:error.actual,expected:error.expected} : {message:error.message}
+      throw Object.assign(error,{step:i+1,signature:{side:'js',stage,command,type:error.name,...detail}})
     }
-    assert.deepEqual(expect(run.snapshot()),step.expect,'step '+(i+1))
   }
+}
+
+// Keep the mandatory start and rebuild every expectation from the model.
+// A removed assignment must not make a stale expected value look like a bug.
+function rebuild(t, test, commands) {
+  let model = fresh(t)
+  const steps = [test.steps[0]]
+  for (const {event} of commands) {
+    if (event) model = advance(t,model,event.name,event.input)
+    steps.push(event ? {do:'feed',event,expect:expect(model)} : {do:'restart',expect:expect(model)})
+  }
+  return {...test,steps}
+}
+
+async function minimize(t, test, original, observe) {
+  const {reduceTrace} = await import('./shrink-trace.mjs')
+  const commands = test.steps.slice(1)
+  let attempts = 0
+  const same = candidate => {
+    attempts++
+    return isDeepStrictEqual(observe(rebuild(t,test,candidate)),original)
+  }
+  if (!same(commands)) return {reproduced:false}
+  const reduced = await reduceTrace(commands,same)
+  assert.ok(same(reduced),'Reduced discrepancy changed')
+  for (let i=0; i<reduced.length; i++)
+    assert.ok(!same(reduced.toSpliced(i,1)),'A remaining command is unnecessary')
+  return {reproduced:true,tree:t.id,signature:original,attempts,originalCommands:commands.length,
+    remainingCommands:reduced.length,oneMinimal:true,scenario:rebuild(t,test,reduced)}
+}
+
+function nativeSignature(cli, dir, t, test) {
+  const file = join(dir,'replay.alula.test.json')
+  writeFileSync(file,JSON.stringify(test))
+  const tree = join(dir,t.id,t.machine.file+'.alula.json')
+  const r = spawnSync(cli,['run',tree,file],{encoding:'utf8',timeout:5000})
+  if (r.error) throw r.error
+  if (r.status===0 && r.stdout.trim()==='ok') return null
+  const match = /^  - step (\d+) \(([^)]+)\): (.+)$/m.exec(r.stdout)
+  assert.ok(r.status===1 && match && !r.stderr,'Native discrepancy could not be isolated')
+  const step = test.steps[Number(match[1])-1]
+  return {side:'native',stage:match[2],command:step.event?.name ?? step.event?.kind ?? step.do,detail:match[3]}
 }
 
 function native(cli, dir, files, negative=false) {
@@ -104,7 +161,7 @@ function native(cli, dir, files, negative=false) {
       : lines.length===files.length)
   if (!good) {
     const file = (failed && !negative) ? basename(failed.slice(5)) : files.find(f=>!names.includes(f))
-    throw Object.assign(new Error('Native batch mismatch: '+summary+' '+(r.stderr||lines.join('\n')).slice(0,320)),{file})
+    throw Object.assign(new Error('Native batch mismatch: '+summary+' '+(r.stderr||lines.join('\n')).slice(0,320)),{file,failed:!!failed})
   }
 }
 
@@ -148,7 +205,19 @@ try {
         assert.deepEqual(run.snapshot(),fresh(t))
         report.refused++
       } else {
-        play(t,test)
+        try { play(t,test) }
+        catch (error) {
+          if (error.signature) {
+            report.replay.step = error.step
+            try {
+              report.reduction = await minimize(t,test,error.signature,candidate=>{
+                try { play(t,candidate); return null }
+                catch (failure) { return failure.signature }
+              })
+            } catch (failure) { report.reductionError = failure.message }
+          }
+          throw error
+        }
         report.trees[t.id]++
         paths.add(test.steps.map(s=>s.event?.name ?? s.do).join('/'))
         const key = createHash('sha256').update(JSON.stringify(test.steps)).digest('hex')
@@ -168,6 +237,16 @@ try {
     try { native(cli,dir,files,negative) }
     catch (error) {
       report.replay = {seed,id:error.file ? parseInt(error.file,10) : null,first,last}
+      const {id} = report.replay
+      if (!negative && error.failed && files.includes(id+'.alula.test.json')) {
+        const t = trees[(id-1)%trees.length]
+        const test = scenario(t,seed,id)
+        const observe = candidate => nativeSignature(cli,dir,t,candidate)
+        try {
+          const signature = observe(test)
+          report.reduction = signature ? await minimize(t,test,signature,observe) : {reproduced:false}
+        } catch (failure) { report.reductionError = failure.message }
+      }
       throw error
     }
     rmSync(dir,{recursive:true,force:true})

@@ -125,6 +125,11 @@ try {
   assert.ok(endurance.transitions >= 2000000)
   assert.equal(endurance.leakControl.detected, true)
   assert.equal(endurance.interruption.duplicateWriteDetected, true)
+  assert.equal(check('reduction', 'scripts/check-reduction.mjs', app, env.ALULA_CLI_038).ok,true)
+  for (const stage of ['shrink','overlap','race']) {
+    const result = check(stage, 'scripts/verify-' + stage + '.mjs', priorApp, app)
+    assert.equal(result.ok, true, stage)
+  }
   const rollback = check('rollback', 'scripts/verify-rollback.mjs', priorApp, app)
   assert.equal(rollback.ok, true)
   env.ALULA_PACKAGE_ROOT = join(app, 'node_modules/alula')
