@@ -72,7 +72,7 @@ try {
       name+' is '+tree.kind+' '+tree.alula_version)
     checked(isDeepStrictEqual(tree,JSON.parse(retained)),'tree_differs',name+' differs from '+ref)
     checked(generated.equals(retained),'bytes_differ',name+' differs in bytes from '+ref)
-    return {name,source:src,retained:ref,bytes:generated.length,sha256:sha256(generated),retainedSha256:sha256(retained),tree}
+    return {name,source:src,retained:ref,bytes:generated.length,sha256:sha256(generated),tree}
   }
   const ref='test/native-session/fixtures/'+format.replace('.','')+'/'
   const corpus=[
@@ -85,7 +85,7 @@ try {
     {name:'flags',src:'test/admission/fixtures-038/flags.alula.md',ref:'test/admission/fixtures-038/flags.json'}
   ].map(item => compile(item.name,item.src,item.ref))
   const byName=Object.fromEntries(corpus.map(item => [item.name,item]))
-  report.trees=corpus.map(({tree,...item}) => item)
+  report.trees=corpus.map(({tree,retained,...item}) => item)
 
   // Every loader rejects an unknown format and an unsupported construct.
   const loaders=[load,loadDecision,loadSession]
