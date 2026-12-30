@@ -2,9 +2,7 @@
 // journal is the ledger of committed host writes; the completed checkpoint
 // is written only after the ledger line is durable.
 import {closeSync, openSync, readFileSync, writeFileSync, writeSync, fsyncSync} from 'node:fs'
-import {createRequire} from 'node:module'
-import {join} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {installedSDK} from './installed-sdk.mjs'
 
 const say = value => process.stdout.write(JSON.stringify(value) + '\n')
 // Wait for the parent. It either ends stdin or kills this process.
@@ -25,8 +23,7 @@ function commit(answer) {
 }
 
 try {
-  const require = createRequire(join(dir, 'package.json'))
-  const {loadSession} = await import(pathToFileURL(require.resolve('alula/session')).href)
+  const {loadSession} = await installedSDK(dir)
   const factory = loadSession(JSON.parse(readFileSync(treeFile, 'utf8')))
   if (step === 'open') {
     const run = factory.create()
