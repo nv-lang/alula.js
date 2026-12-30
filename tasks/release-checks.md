@@ -70,3 +70,21 @@ results on disposable copies. The measured heap fails if the last three
 samples' median exceeds the first three by more than the larger of 4 MiB
 and 5% of the starting median, or if the fitted slope exceeds 16 KiB per
 100,800 transitions. Exclude three warmup series and the leak control.
+
+## Failure reduction and overlapping deployments
+
+Base `98746343795676d82d527c22bc370cdd85c32a68`. Keep format 0.39 closed.
+Use isolated installed packages and real processes. No runtime API changes.
+
+1. Reduce a generated failing trace automatically, preserving the same
+   discrepancy. Recompute expectations after deletions and verify that
+   removing any remaining single command loses that discrepancy.
+2. Keep two installed SDKs running together. Exchange pending and completed
+   Move and Note checkpoints in both directions. Verify stale and foreign
+   records, host write counts and continued use after rollback.
+3. Race independent writers from the same revision. Terminate before commit
+   and after commit before acknowledgment. Reopen storage, verify state and
+   committed effects, then retry. Prove the checks detect a broken guard.
+
+Record inputs, evidence and limitations. Independently review and rerun
+against the release archive before local integration and worker cleanup.
