@@ -225,6 +225,20 @@ try {
           if(end.snapshot.answer.name!=='Review'||end.path.length!==3) throw Error('fork chain')
           return {restart:result.snapshot.answer.name,foreignRefused:refused,path:end.path}
         },{flags,access:read('test/local/access.alula.json')})
+        browser.checks.operation=await tab.evaluate(async ({calc,router})=>{
+          const {loadOperation}=await import('alula/operation')
+          const factory=loadOperation(calc)
+          for(const start of [0,5]) {
+            const step=factory.create().feed({kind:'start',input:{start,label:'browser'}})
+            if(step.data.count!==(start||4) || step.data.log.length!==(start?0:1)) throw Error('operation')
+          }
+          const error=factory.create({params:{'calc.step':1n<<62n}}).feed({kind:'start',input:{start:0,label:''}})
+          if(error.journal[1]?.params.reason!=='overflow') throw Error('overflow')
+          const mode={$variant:'Mode',name:'A'}
+          const step=loadOperation(router).create().feed({kind:'start',input:{mode,size:500}})
+          if(step.state!=='Errored'||step.journal.length!==3) throw Error('router')
+          return true
+        },{calc:read('test/operations/calc.alula.json'),router:read('test/router/router.alula.json')})
         progress(name+': session restore')
         browser.checks.session=await tab.evaluate(runs.resume,{trees:sessions,contracts:sessionContracts,versions})
         browser.ok=Object.keys(browser.checks.kanban).length===10 &&

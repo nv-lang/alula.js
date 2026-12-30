@@ -33,3 +33,9 @@ defaults, checked integers, collections, pure functions, immediate rows,
 ordered actions, journals and explicit refusal paths. Compare native
 results, errors and data. Preserve existing profile boundaries and
 track remaining primitives, services and interactions separately.
+
+Acceptance includes Router, exhaustive enum forks and error journals,
+101 generated Calc inputs, three native fault traces and a wrong answer.
+The reference corpus still has 99 unsupported cases and one different
+refusal. Follow up with records and nested data, then child machines,
+timers and the event protocol. Keep each boundary independently tested.

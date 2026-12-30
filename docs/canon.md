@@ -1,8 +1,8 @@
 # Canonical coverage matrix: Alula.js against the 0.38 specification
 
 This page maps the Russian normative documents of release 0.38 to what the
-original three profiles accept, restrict and refuse. The new local profile
-is listed separately below. A section is listed as covered when a loader accepts
+original three profiles accept, restrict and refuse. The local and operation profiles
+are listed separately below. A section is listed as covered when a loader accepts
 the construct and a test exercises it. Nothing here is a completeness claim
 for the language.
 
@@ -14,6 +14,25 @@ Reference documents (tag `v0.38.0`, commit `0261e48`):
 | SPEC-7-12 | `spec/alula-spec-7-12.md`, sections 7–12 |
 | EVENTS | `spec/alula-event-protocol.md` |
 | CODEC | `spec/alula-value-codec.md` |
+
+## Automatic operation profile O
+
+`alula/operation` is an independent loader for explicit 0.38 machines with
+no parties. Evidence comes from `test/operation.test.mjs`, the installed
+`scripts/verify-operations.mjs` and the reference corpus in `verify-canon`.
+
+| Reference | Supported subset | Limits |
+|---|---|---|
+| SPEC §§1–2 | Required scalar input, invariants, strings and literal sets, booleans, fieldless enums, signed integers with optional lower bound | Empty initial lists and string-key dictionaries of simple scalars only, no records or general codec |
+| §3 | Typed comparisons, short-circuit logic, checked integer arithmetic and event.at | No general paths or decimal arithmetic |
+| §§4–5 | Immediate operations, ordered forks with else or exhaustive enum cases, entry bindings, sequential assignment, push, dictionary write, journal, machine_error | Exact read sets, no external calls or waiting states, chain limit 1000 |
+| §4.7 | Unconditional scalar answer, NoResult with optional transition note and machine data | Only journal and outcome exposed, no refusal text API |
+| SPEC-7-12 §§8,12 | Literal constants and parameter defaults, pure scalar functions, text on strings and integers, concat and collection length | No nested user function definitions or calls between functions. Each concat result limited to 1048576 UTF-16 units by SDK |
+| EVENTS, CODEC | Start and ignored pre-start signal, detached step values | No wire protocol, durable storage or general host |
+
+The installed comparison adds 101 independent Calc inputs, three modified
+machines for division by zero, overflow and chain rollback, and a wrong
+answer rejected on both sides. These are separate from the reference counts.
 
 ## Local profile L, added separately in 0.38 coverage work
 
@@ -36,7 +55,8 @@ Evidence is in `test/local.test.mjs`, `scripts/verify-local.mjs` and the three
 browser reports. On the 0.38 reference corpus the native CLI runs 113 tests.
 JS compares four Admission decisions and one SplitAdmission state trace.
 Missing capacity gives a JS exception and a native refusal with a journal
-entry. The other 107 cases are recorded as unsupported. These counts apply
+entry. O compares eight Calc and Router traces including all expected fields.
+The other 99 cases are recorded as unsupported. These counts apply
 to the example corpus only. The 71 generated tests independently exercise
 63 flag histories and eight combinations of typed Access inputs.
 

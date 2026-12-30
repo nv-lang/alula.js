@@ -10,6 +10,7 @@ Supported machine/2 versions by entry point
 | Typed Kanban `load` and `start` | 0.34, 0.36, 0.37, 0.38 |
 | Named decisions `loadDecision` | 0.34, 0.35, 0.36, 0.37, 0.38 |
 | Local signals `loadSession` | 0.34, 0.36, 0.37, 0.38 |
+| Automatic operations `loadOperation` | 0.38 |
 | Stateful local tables `loadLocal` | 0.38 |
 
 These are restricted profiles. Unsupported constructs fail at load time.
@@ -24,10 +25,37 @@ The root entry point exports `loadDecision`, `load` and `start`. Keep the
 last two for the typed Kanban profile. For a local install, run `npm pack`
 then install the resulting archive in the consumer. No publication is needed.
 For native browser modules, serve the contents of `src/` together and
-import the relative modules `./index.mjs`, `./session.mjs`, `./local.mjs` and `./contract.mjs` as needed.
+import the relative modules `./index.mjs`, `./session.mjs`, `./local.mjs`, `./operation.mjs` and `./contract.mjs` as needed.
 
 See the [SDK convention](CONVENTION.md) for format changes and rollback.
 For component lifecycle and writes, see [NovaUI integration](#novaui-integration).
+
+## Automatic operations
+
+Use the compiled 0.38 Calc example from `test/operations/calc.alula.json`.
+
+```js
+import {loadOperation} from 'alula/operation'
+
+const calc = loadOperation(calcTree)
+const run = calc.create({startAt: 1000, params: {'calc.step': 2}})
+const step = run.feed({kind: 'start', input: {start: 0, label: 'abc'}})
+// step.outcome === 'answer:4', step.data.table.k === 4
+// step.journal lists started, stepped and reached_limit in order.
+```
+
+Each instance runs once. Project overrides use declared keys. Time defaults
+to zero. A named signal before start is ignored and journaled. A later feed
+after termination returns an empty journal. `snapshot()` copies the latest
+step. Journal entries are data for the host. There is no effect dispatch,
+checkpoint, `describe()` or contract API for this profile.
+
+Pass safe integer Numbers or signed 64-bit BigInts. Results outside the safe
+range stay BigInts in data and decimal text in outcomes. Use a lossless parser
+and serializer for those values. Ordinary JSON.parse can lose precision.
+Unsupported trees and unsafe JS values throw TypeError. Invalid start fields
+and machine faults instead produce `refusal:NoResult` with a journal.
+See [profile O](docs/canon.md) for limits.
 
 ## Stateful local tables
 

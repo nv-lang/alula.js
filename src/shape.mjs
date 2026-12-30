@@ -39,12 +39,21 @@ export const MAX_DATA_SHARE = 1048576
 // cycles and non-JSON values are rejected with a TypeError naming the path.
 // Shared subtrees are allowed, copied once and charged to the sharing budget.
 export function dataOnlyCopy(value) {
+  return copyValues(value,false)
+}
+
+// Only the operation API can carry a signed integer outside the safe Number range.
+export function operationCopy(value) {
+  return copyValues(value,true)
+}
+
+function copyValues(value,allowInteger) {
   // node -> null while being copied (a cycle), then {copy, weight, height}
   const copies = new Map()
   let extra = 0
   function copy(node, path, depth) {
     if (node === null || typeof node !== 'object') {
-      requireShape(node === null || typeof node === 'boolean' || typeof node === 'string' ||
+      requireShape((allowInteger && typeof node === 'bigint') || node === null || typeof node === 'boolean' || typeof node === 'string' ||
         (typeof node === 'number' && Number.isSafeInteger(node)), 'data value at ' + path)
       return {copy: node, weight: 1 + (typeof node === 'string' ? node.length : 0), height: 0}
     }

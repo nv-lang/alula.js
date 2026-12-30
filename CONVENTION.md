@@ -12,6 +12,7 @@ executables and the [verification commands](README.md#verification).
 | `loadDecision(tree)` | Checks a named enum decision and exposes `describe()` and `explain()`. |
 | `loadSession(tree)` | Checks a local string session and returns a factory for `create()` and `resume()`. |
 | `loadLocal(tree)` | Checks compiled 0.38 local data, signal bindings, ordered automatic forks and answers. |
+| `loadOperation(tree)` | Checks 0.38 automatic operations and forks. One start per instance, no checkpoint or contract. |
 | `assertContract(loaded, expected)` | Checks a trusted `alula/decision/1` decision, `alula/session/1` or `alula/local/1` factory against the host's requirements. |
 
 Only the original three loaders allow a machine/2 tree to omit `alula_version` for legacy compatibility.

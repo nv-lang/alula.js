@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {copyFileSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
-import {createRequire} from 'node:module'
+import {copyFileSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {installedOperation} from './installed-sdk.mjs'
 import {tmpdir} from 'node:os'
-import {dirname,join,sep} from 'node:path'
+import {dirname,join,isAbsolute} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 
 // SHA-256 of the pinned files.
@@ -27,6 +27,8 @@ const stepsOf=start=>start<3?1:0
 export function replay(loadOperation,tree,scenario) {
   let last=null
   const run=loadOperation(tree).create({startAt:scenario.start_at})
+  assert.equal(tree.machine,scenario.machine)
+  assert.ok(scenario.steps.length)
   for(const step of scenario.steps) {
     assert.equal(step.do,'feed','unsupported step '+step.do)
     const expected=step.expect
@@ -43,92 +45,103 @@ export function replay(loadOperation,tree,scenario) {
   return last
 }
 
-const report={ok:false,official:0,generated:0,wrongRefused:false}
-const dir=mkdtempSync(join(tmpdir(),'Alula operations ')),fault=mkdtempSync(join(tmpdir(),'Alula operations wrong '))
-try {
-  const [app,cli,...rest]=process.argv.slice(2)
-  assert.equal(rest.length,0,'usage: verify-operations.mjs ABS_APP ABS_CLI')
-  const here=join(dirname(fileURLToPath(import.meta.url)),'..','test','operations')
-  const bytes={}
-  for(const [name,digest] of Object.entries(pins)) {
-    bytes[name]=readFileSync(join(here,name))
-    assert.equal(createHash('sha256').update(bytes[name]).digest('hex'),digest,'changed copy '+name)
-  }
-  const tree=JSON.parse(bytes['calc.alula.json'])
-  const scenarios=official.map(name=>JSON.parse(bytes[name+'.alula.test.json']))
-  assert.deepEqual(scenarios.map(s=>s.steps.length),[2,1,1,1])
-
-  // start 0..100 by an independent formula: LIMIT is 3, a step adds twice STEP.
-  const label='gen'
-  const generated=[]
-  for(let start=0;start<=100;start++) {
-    const n=stepsOf(start)
-    const count=start+n*4
-    const counts=Array.from({length:n},(_,i)=>start+(i+1)*4)
-    generated.push({kind:'test',machine:'Calc',name:'generated start '+start,start_at:1000,steps:[{do:'feed',
-      event:{kind:'start',input:{start,label}},
-      expect:{state:'Finish',outcome:'answer:'+count,
-        journal:[{code:'started',params:{label}},
-          ...counts.map(c=>({code:'stepped',params:{count:String(c)}})),
-          {code:'reached_limit',params:{count:String(count)}}],
-        data:{count,label,began:1000,log:counts.map(()=>'up'),table:n?{k:count}:{},stop:'done'}}}]})
-  }
-  assert.equal(generated[0].steps[0].expect.outcome,'answer:4')
-  assert.deepEqual(generated[0].steps[0].expect.data.log,['up'])
-  assert.equal(generated[2].steps[0].expect.outcome,'answer:6')
-  assert.equal(generated[3].steps[0].expect.outcome,'answer:3')
-  assert.deepEqual(generated[100].steps[0].expect.data.log,[])
-  // A deliberately wrong expectation must be refused.
-  const wrong=structuredClone(scenarios[1])
-  wrong.steps[0].expect.outcome='answer:5'
-  const files={}
-  generated.forEach((s,i)=>{files['gen-'+String(i).padStart(3,'0')+'.alula.test.json']=s})
-  for(const [name,value] of Object.entries(files)) writeFileSync(join(dir,name),JSON.stringify(value))
-  writeFileSync(join(dir,'calc.alula.json'),bytes['calc.alula.json'])
-  writeFileSync(join(dir,'journal.md'),bytes['journal.md'])
-  const names=Object.keys(files).sort()
-  writeFileSync(join(fault,'wrong.alula.test.json'),JSON.stringify(wrong))
-  copyFileSync(join(dir,'calc.alula.json'),join(fault,'calc.alula.json'))
-  copyFileSync(join(dir,'journal.md'),join(fault,'journal.md'))
-
-  const native=(args,status=0)=>{
-    const run=spawnSync(cli,args,{encoding:'utf8',timeout:120000})
-    if(run.error) throw run.error
-    assert.equal(run.status,status,run.stdout+run.stderr)
-    return run.stdout.trim()
-  }
-  assert.equal(native(['version']),'alula 0.38.0 (Алула 0.38)')
-  const machine=join(here,'calc.alula.json'),journal=join(here,'journal.md')
-  for(const name of official) {
-    assert.equal(native(['run',machine,join(here,name+'.alula.test.json'),'--journal',journal]),'ok')
-    report.official++
-  }
-  const lines=native(['test',dir,'-v']).split(/\r?\n/)
-  assert.equal(lines.pop(),'101 of 101 tests passed')
-  assert.deepEqual(lines.sort(),names.map(n=>'ok '+join(dir,n)).sort())
-  report.generated=generated.length
-  report.wrongRefused=true
-
-  // The JavaScript profile is optional until the package ships it.
-  report.js='absent'
-  const root=realpathSync(app)
-  let entry
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) await verify()
+async function verify() {
+  const report={ok:false,official:0,generated:0,wrongRefused:false}
+  const dir=mkdtempSync(join(tmpdir(),'Alula operations ')),fault=mkdtempSync(join(tmpdir(),'Alula operations wrong '))
   try {
-    entry=realpathSync(createRequire(join(root,'package.json')).resolve('alula/operation'))
-  } catch {entry=null}
-  if(entry) {
-    assert.ok(entry.startsWith(join(root,'node_modules','alula')+sep),'alula/operation resolved outside the installed SDK')
-    const {loadOperation}=await import(pathToFileURL(entry).href)
-    const replayAll=()=>{
-      for(const scenario of scenarios) replay(loadOperation,tree,scenario)
-      for(const scenario of generated) replay(loadOperation,tree,scenario)
+    const [app,cli,...rest]=process.argv.slice(2)
+    assert.ok(isAbsolute(app)&&isAbsolute(cli))
+    assert.equal(rest.length,0,'usage: verify-operations.mjs ABS_APP ABS_CLI')
+    const here=join(dirname(fileURLToPath(import.meta.url)),'..','test','operations')
+    const bytes={}
+    for(const [name,digest] of Object.entries(pins)) {
+      bytes[name]=readFileSync(join(here,name))
+      assert.equal(createHash('sha256').update(bytes[name]).digest('hex'),digest,'changed copy '+name)
     }
-    report.js='present'
-    replayAll()
-    assert.throws(()=>replay(loadOperation,tree,wrong))
+    const tree=JSON.parse(bytes['calc.alula.json'])
+    const scenarios=official.map(name=>JSON.parse(bytes[name+'.alula.test.json']))
+    assert.deepEqual(scenarios.map(s=>s.steps.length),[2,1,1,1])
+
+    // start 0..100 by an independent formula: LIMIT is 3, a step adds twice STEP.
+    const label='gen'
+    const generated=[]
+    for(let start=0;start<=100;start++) {
+      const n=stepsOf(start)
+      const count=start+n*4
+      const counts=Array.from({length:n},(_,i)=>start+(i+1)*4)
+      generated.push({kind:'test',machine:'Calc',name:'generated start '+start,start_at:1000,steps:[{do:'feed',
+        event:{kind:'start',input:{start,label}},
+        expect:{state:'Finish',outcome:'answer:'+count,
+          journal:[{code:'started',params:{label}},
+            ...counts.map(c=>({code:'stepped',params:{count:String(c)}})),
+            {code:'reached_limit',params:{count:String(count)}}],
+          data:{count,label,began:1000,log:counts.map(()=>'up'),table:n?{k:count}:{},stop:'done'}}}]})
+    }
+    assert.equal(generated[0].steps[0].expect.outcome,'answer:4')
+    assert.deepEqual(generated[0].steps[0].expect.data.log,['up'])
+    assert.equal(generated[2].steps[0].expect.outcome,'answer:6')
+    assert.equal(generated[3].steps[0].expect.outcome,'answer:3')
+    assert.deepEqual(generated[100].steps[0].expect.data.log,[])
+    // A deliberately wrong expectation must be refused.
+    const wrong=structuredClone(scenarios[1])
+    wrong.steps[0].expect.outcome='answer:5'
+    const files={}
+    generated.forEach((s,i)=>{files['gen-'+String(i).padStart(3,'0')+'.alula.test.json']=s})
+    for(const [name,value] of Object.entries(files)) writeFileSync(join(dir,name),JSON.stringify(value))
+    writeFileSync(join(dir,'calc.alula.json'),bytes['calc.alula.json'])
+    writeFileSync(join(dir,'journal.md'),bytes['journal.md'])
+    const names=Object.keys(files).sort()
+    writeFileSync(join(fault,'wrong.alula.test.json'),JSON.stringify(wrong))
+    copyFileSync(join(dir,'calc.alula.json'),join(fault,'calc.alula.json'))
+    copyFileSync(join(dir,'journal.md'),join(fault,'journal.md'))
+
+    const native=(args,status=0)=>{
+      const run=spawnSync(cli,args,{encoding:'utf8',timeout:120000})
+      if(run.error) throw run.error
+      assert.equal(run.status,status,run.stdout+run.stderr)
+      return (run.stdout+run.stderr).trim()
+    }
+    assert.match(native(['version']),/^alula \S+ \(Алула 0\.38\)$/)
+    const machine=join(here,'calc.alula.json'),journal=join(here,'journal.md')
+    for(const name of official) {
+      assert.equal(native(['run',machine,join(here,name+'.alula.test.json'),'--journal',journal]),'ok')
+      report.official++
+    }
+    const lines=native(['test',dir,'-v']).split(/\r?\n/)
+    assert.equal(lines.pop(),'101 of 101 tests passed')
+    assert.deepEqual(lines.sort(),names.map(n=>'ok '+join(dir,n)).sort())
+    report.generated=generated.length
+    assert.match(native(['run',machine,join(fault,'wrong.alula.test.json'),'--journal',journal],1),
+      /outcome: expected answer:5, got answer:4/)
+    report.wrongRefused=true
+
+    const {loadOperation}=await installedOperation(app)
+    for(const scenario of [...scenarios,...generated]) replay(loadOperation,tree,scenario)
+    assert.throws(()=>replay(loadOperation,tree,wrong),{code:'ERR_ASSERTION',actual:'answer:4',expected:'answer:5'})
+    report.faults=0
+    for(const [op,rhs,reason] of [['/',0,'division_by_zero'],['*',2**52,'overflow'],['*',0,'chain_too_long']]) {
+      const changed=structuredClone(tree), scenario=structuredClone(scenarios[1])
+      Object.assign(changed.definitions[0].body,{op,right:{op:'lit',value:rhs}})
+      if(reason==='overflow') changed.params[0].default.value=4096
+      const defect=reason==='chain_too_long'
+      scenario.steps[0].expect={
+        state:defect?'Start':'Errored',outcome:'refusal:NoResult',
+        journal:defect?[{code:'machine_defect',params:{kind:reason,message:'more than 1000 transitions in one step'}}]:
+          [{code:'started',params:{label:'abc'}},{code:'machine_error',params:{reason}},
+            {code:'machine_data',params:{data:'count=0; label=abc; began=1000; log=[]; table={}; stop='}}],
+        data:{began:defect?0:1000,stop:'',log:[],table:{}}
+      }
+      const model=join(fault,'calc.alula.json'), example=join(fault,'fault.alula.test.json')
+      writeFileSync(model,JSON.stringify(changed))
+      writeFileSync(example,JSON.stringify(scenario))
+      assert.equal(native(['run',model,example,'--journal',journal]),'ok')
+      replay(loadOperation,changed,scenario)
+      report.faults++
+    }
     report.js='replayed'
-  }
-  report.ok=true
-} catch(error) {report.error=error.stack;process.exitCode=1}
-for(const path of [dir,fault]) rmSync(path,{recursive:true,force:true})
-console.log(JSON.stringify(report))
+    report.ok=true
+  } catch(error) {report.error=error.stack;process.exitCode=1}
+  for(const path of [dir,fault]) rmSync(path,{recursive:true,force:true})
+  console.log(JSON.stringify(report))
+}

@@ -7,6 +7,7 @@
     ".": "./src/index.mjs",
     "./session": "./src/session.mjs",
     "./local": "./src/local.mjs",
+    "./operation": "./src/operation.mjs",
     "./contract": "./src/contract.mjs"
   },
   "scripts": {

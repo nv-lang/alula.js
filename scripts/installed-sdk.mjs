@@ -30,3 +30,10 @@ export async function installedLocal(directory) {
   assert.equal(file,join(root,'node_modules/alula/src/local.mjs'))
   return import(pathToFileURL(file))
 }
+
+export async function installedOperation(directory) {
+  const root = realpathSync(directory)
+  const file = realpathSync(createRequire(join(root,'package.json')).resolve('alula/operation'))
+  assert.equal(file,join(root,'node_modules/alula/src/operation.mjs'))
+  return import(pathToFileURL(file))
+}
