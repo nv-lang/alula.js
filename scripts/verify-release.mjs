@@ -32,6 +32,10 @@ function run(cwd, command, args, options = {}) {
   const {log, ...settings} = options
   const result = spawnSync(command, args, {cwd, env, timeout: 240000, maxBuffer: 16 * 1024 ** 2, ...settings})
   if (log && result.stdout) writeFileSync(join(output, log), result.stdout)
+  if (result.status===1 && ['diff.json','candidate-diff.json'].includes(log) && result.stdout?.length) {
+    const {reduction} = JSON.parse(result.stdout)
+    if (reduction?.oneMinimal) save(log.replace('.json','.minimal.alula.test.json'),reduction.scenario)
+  }
   if (log === 'browsers.json' && result.stdout?.length) {
     const {browsers} = JSON.parse(result.stdout)
     for (const name of ['chromium', 'firefox', 'webkit'])

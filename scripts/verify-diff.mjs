@@ -132,6 +132,14 @@ async function minimize(t, test, original, observe) {
     remainingCommands:reduced.length,oneMinimal:true,scenario:rebuild(t,test,reduced)}
 }
 
+function difference(text,test) {
+  // A diagnostic may contain line breaks from the original signal.
+  const match = /(?:^|\n)  - step (\d+) \(([^)]+)\): ([\s\S]+?)(?=\r?\n  - step |\r?\n?$)/.exec(text)
+  if (!match) return null
+  const step = test.steps[Number(match[1])-1]
+  return {side:'native',stage:match[2],command:step.event?.name ?? step.event?.kind ?? step.do,detail:match[3]}
+}
+
 function nativeSignature(cli, dir, t, test) {
   const file = join(dir,'replay.alula.test.json')
   writeFileSync(file,JSON.stringify(test))
@@ -139,10 +147,9 @@ function nativeSignature(cli, dir, t, test) {
   const r = spawnSync(cli,['run',tree,file],{encoding:'utf8',timeout:5000})
   if (r.error) throw r.error
   if (r.status===0 && r.stdout.trim()==='ok') return null
-  const match = /^  - step (\d+) \(([^)]+)\): (.+)$/m.exec(r.stdout)
-  assert.ok(r.status===1 && match && !r.stderr,'Native discrepancy could not be isolated')
-  const step = test.steps[Number(match[1])-1]
-  return {side:'native',stage:match[2],command:step.event?.name ?? step.event?.kind ?? step.do,detail:match[3]}
+  const signature = difference(r.stdout,test)
+  assert.ok(r.status===1 && signature && !r.stderr,'Native discrepancy could not be isolated')
+  return signature
 }
 
 function native(cli, dir, files, negative=false) {
@@ -161,7 +168,14 @@ function native(cli, dir, files, negative=false) {
       : lines.length===files.length)
   if (!good) {
     const file = (failed && !negative) ? basename(failed.slice(5)) : files.find(f=>!names.includes(f))
-    throw Object.assign(new Error('Native batch mismatch: '+summary+' '+(r.stderr||lines.join('\n')).slice(0,320)),{file,failed:!!failed})
+    const details = []
+    if (failed) {
+      for (const line of lines.slice(lines.indexOf(failed)+1)) {
+        if (/^(ok|FAIL) /.test(line)) break
+        details.push(line)
+      }
+    }
+    throw Object.assign(new Error('Native batch mismatch: '+summary+' '+(r.stderr||lines.join('\n')).slice(0,320)),{file,details:details.join('\n')})
   }
 }
 
@@ -238,12 +252,12 @@ try {
     catch (error) {
       report.replay = {seed,id:error.file ? parseInt(error.file,10) : null,first,last}
       const {id} = report.replay
-      if (!negative && error.failed && files.includes(id+'.alula.test.json')) {
+      if (!negative && error.details && files.includes(id+'.alula.test.json')) {
         const t = trees[(id-1)%trees.length]
         const test = scenario(t,seed,id)
         const observe = candidate => nativeSignature(cli,dir,t,candidate)
         try {
-          const signature = observe(test)
+          const signature = difference(error.details,test)
           report.reduction = signature ? await minimize(t,test,signature,observe) : {reproduced:false}
         } catch (failure) { report.reductionError = failure.message }
       }
