@@ -441,3 +441,9 @@ Base d75d5bc51ee7b95903be367453c2885bf899780a. Both queue reads stable.
 
 - [x] Validate each require against its own presence proof for two optional scalar layers.
 - [x] Check absence at both levels, false, zero, unsafe extraction, native results, replay, browsers and rollback.
+
+## Group summaries — intermediate optional map results
+Base 560a44ee4100becc83e9e64472311f74dacea0fc. Both queue reads stable.
+
+- [x] Infer a single optional scalar layer from typed map bodies before map, filter, count and first_where.
+- [x] Check row-local searches, guarded extraction, absent matches, native programs, replay, browsers and rollback.

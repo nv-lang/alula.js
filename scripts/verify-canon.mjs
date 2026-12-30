@@ -1,4 +1,4 @@
-import {dashboardControl,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,optionalInvalid,presenceInvalid,layerInvalid,coalesceInvalid,equalityInvalid,sequenceInvalid,rowInvalid,rowOpInvalid,rowSearchInvalid,rowFoldInvalid,rowCompareInvalid,emptyListInvalid,optionalItemInvalid,optionalOpInvalid,optionalReduceInvalid,layerGuardInvalid,layerGuardCases,layerGuardNames,optionalReduceCases,optionalReduceNames,optionalOpCases,optionalOpNames,optionalItemCases,optionalItemNames,emptyListCases,emptyListNames,rowCompareCases,rowCompareNames,rowFoldCases,rowFoldNames,rowSearchCases,rowSearchNames,rowOpCases,rowOpNames,rowCases,rowNames,sequenceCases,sequenceNames,equalityCases,equalityNames,coalesceCases,coalesceNames,layerCases,layerNames,presenceCases,presenceNames,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
+import {dashboardControl,arithmeticInvalid,arithmeticRefusals,conditionalInvalid,blockInvalid,boundInvalid,listInvalid,foldInvalid,searchInvalid,optionalInvalid,presenceInvalid,layerInvalid,coalesceInvalid,equalityInvalid,sequenceInvalid,rowInvalid,rowOpInvalid,rowSearchInvalid,rowFoldInvalid,rowCompareInvalid,emptyListInvalid,optionalItemInvalid,optionalOpInvalid,optionalReduceInvalid,layerGuardInvalid,optionalMapInvalid,optionalMapCases,optionalMapNames,layerGuardCases,layerGuardNames,optionalReduceCases,optionalReduceNames,optionalOpCases,optionalOpNames,optionalItemCases,optionalItemNames,emptyListCases,emptyListNames,rowCompareCases,rowCompareNames,rowFoldCases,rowFoldNames,rowSearchCases,rowSearchNames,rowOpCases,rowOpNames,rowCases,rowNames,sequenceCases,sequenceNames,equalityCases,equalityNames,coalesceCases,coalesceNames,layerCases,layerNames,presenceCases,presenceNames,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,recordCases,recordChecks,childCases,childNames,resultCases,independentCases,groupCases,nestedCases,nestedTrace,checkNested,nativeNested} from './nested-cases.mjs'
 import {extraCases} from './chat-extra.mjs'
 import {chatTrace,checkChat} from './chat-trace.mjs'
 import {replay} from './verify-operations.mjs'
@@ -101,6 +101,15 @@ try {
   assert.equal(report.arithmeticRefused,18)
   report.conditionalRefused=await arithmeticRefusals(conditionalInvalid(),loadNested)
   assert.equal(report.conditionalRefused,16)
+  report.optionalMapRefused=await arithmeticRefusals(optionalMapInvalid(),loadNested)
+  assert.equal(report.optionalMapRefused,16)
+  report.optionalMap=[]
+  for(const name of optionalMapNames) {
+    const suite=optionalMapCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    nativeNested(cli,suite,checkNested(suite,runs))
+    report.optionalMap.push({name,histories:runs.length,steps:runs.flat().length})
+  }
   report.layerGuardRefused=await arithmeticRefusals(layerGuardInvalid(),loadNested)
   assert.equal(report.layerGuardRefused,16)
   report.layerGuard=[]

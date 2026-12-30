@@ -1498,3 +1498,53 @@ export function layerGuardInvalid(){
     ])
   ]
 }
+
+export const optionalMapNames=['MapHeads','MapNames','MapScores','MapGap']
+export function optionalMapCases(name){
+  return countCases(name,(ok,lost,answers,missing)=>{
+    const [type,fields]={
+      MapHeads:['HeadReport',{heads:[answers[0]??true,false],missed:lost}],
+      MapNames:['MappedNames',{kept:missing.filter(s=>s!=='a').map(s=>({$some:s})),received:ok}],
+      MapScores:['MappedScores',{missed:lost,passed:answers.filter(Boolean).length}],
+      MapGap:['MappedGap',{gap:answers.includes(true)?null:{$some:null},missed:lost}]
+    }[name]
+    return 'answer:'+JSON.stringify({$record:type,fields})
+  },true)
+}
+
+export function optionalMapInvalid(){
+  const lit=value=>({op:'lit',value})
+  const ref=name=>({op:'name',name})
+  const mutate=(name,key,changes)=>changes.map(change=>{
+    const {pair}=optionalMapCases(name)
+    const call=pair.parent.ends.rows[0].answer.value.fields[key]
+    change(call.args[0].args[1],call.args[1])
+    return pair
+  })
+  return [
+    ...mutate('MapHeads','heads',[
+      fn=>fn.body.args[0]=ref('votes'),
+      fn=>fn.body.args[1].params=['r'],
+      fn=>fn.body.args[1].body=lit(0),
+      fn=>fn.body={op:'some',operand:fn.body},
+      (_,fn)=>fn.body.right=lit(0),
+      (_,fn)=>fn.body={op:'call',fn:'require',args:[ref('x')]}
+    ]),
+    ...mutate('MapNames','kept',[
+      fn=>fn.body=lit(null),
+      fn=>fn.body=ref('s'),
+      (_,fn)=>fn.body.right=lit('a'),
+      (_,fn)=>fn.body=ref('x')
+    ]),
+    ...mutate('MapScores','passed',[
+      fn=>fn.body.operand.else=lit(false),
+      (_,fn)=>fn.body.op='or',
+      (_,fn)=>fn.body=fn.body.right,
+      (_,fn)=>fn.body.left.args=[{op:'some',operand:lit(1)}]
+    ]),
+    ...mutate('MapGap','gap',[
+      fn=>fn.body.args[0]=ref('absent'),
+      (_,fn)=>fn.body.right=lit(false)
+    ])
+  ]
+}

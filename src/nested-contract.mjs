@@ -516,7 +516,7 @@ function summaryReads(schema,value,collections,t) {
           }
           if(x.fn==='map') {
             const rowTransform=overRows&&fn.body.op==='call'&&['map','filter'].includes(fn.body.fn)
-            check(scalar.includes(result.type)||(rowTransform&&scalarList(result.type)),'mapping result')
+            check(scalar.includes(result.type)||optionalScalar(result.type)||(rowTransform&&scalarList(result.type)),'mapping result')
             return {type:'[]'+result.type}
           }
           check(result.type==='bool','list predicate')
