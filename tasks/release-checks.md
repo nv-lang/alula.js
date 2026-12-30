@@ -108,3 +108,16 @@ pins and supported formats. Use isolated installed SDKs and local fixtures.
 
 Record reproducible failure inputs, independent fault controls and explicit
 limits. Submit the archive, bundle and logs for review before local merge.
+
+## Local acceptance criteria for this batch
+
+- Compare every installed file with the archive for its role, including
+  when package version strings match.
+- Require both directions of HTTP retry, one stored operation and four
+  writes in the receiver with its guard disabled.
+- Require 16 journal cases across retained session versions and four
+  prefix repairs on 0.38. Keep originals intact. Require six refusals per
+  case and byte equality of each repaired journal.
+- Require eight diagnostic controls, seven exact compiler outputs and
+  expected loader results before native behavior and generated cases.
+  Retain failure reports independently of release success.

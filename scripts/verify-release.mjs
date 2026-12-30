@@ -121,6 +121,8 @@ try {
     assert.equal(result.ok, true, stage)
     checks[stage] = result
   }
+  assert.equal(checks.restore.scenarios.length,4)
+  assert.ok(checks.restore.scenarios.every(s=>s.refusals===6 && s.identical))
   assert.equal(checks.journal.scenarios.length,16)
   assert.ok(checks.journal.scenarios.every(s=>s.refused===6 && s.unsafeReadDetected))
   assert.equal(checks.shrink.traces.length,12)

@@ -194,7 +194,7 @@ installation retries the saved operation. The receiver must return the
 original answer and reject different content under that ID. Disabling
 deduplication must produce extra records in the receiver database.
 
-`restore.json` exercises recovery of Move and Note from a verified backup
+`journal.json` exercises recovery of Move and Note from a verified backup
 and a journal. The host needs independent evidence of the last committed
 revision. A valid older checkpoint alone cannot establish that the tail
 is complete. Recovery must preserve the damaged input, check the tree
@@ -203,6 +203,10 @@ changing a pending value from `order-123` to `order-124` still gives a valid
 string. Both values pass the session shape check. A host should compare
 against a separately protected digest or replay committed inputs before
 trusting the saved value.
+
+`restore.json` rebuilds a damaged 0.38 journal prefix in a separate file.
+The full chain must match the pinned head and replay must reproduce every
+checkpoint after the backup. A torn or missing tail blocks recovery.
 
 These are release tests of example hosts. The SDK provides neither a
 delivery service nor durable storage. The checks cover local process
