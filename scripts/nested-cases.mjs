@@ -2131,3 +2131,30 @@ export function repeatedInvalid(){
     return pair
   }))
 }
+
+export const offsetNames=['ShiftDelta','ShiftReverse','ShiftSum','ShiftChain']
+export function offsetCases(name){
+  return countCases(name,(ok,lost)=>{
+    const share={ShiftDelta:36,ShiftReverse:-36,ShiftSum:24,ShiftChain:-18}[name]
+    const shares=[-4,ok-2,4].filter(n=>n>=-4&&n<=4).map(()=>share)
+    return 'answer:'+JSON.stringify({$record:name.slice(5)+'Totals',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function offsetInvalid(){
+  const lit=value=>({op:'lit',value})
+  return offsetNames.flatMap(name=>[0,1,2,3].map(index=>{
+    const {pair}=offsetCases(name)
+    const d=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    const literal=d.right.left.op==='lit'?d.right.left:d.right.right
+    if(index===0) literal.value={ShiftDelta:3,ShiftReverse:5,ShiftSum:2,ShiftChain:-2}[name]
+    if(index===1) literal.value=Number.MAX_SAFE_INTEGER
+    if(index===2) literal.value=false
+    if(index===3) {
+      const zero={op:'-',left:{op:'name',name:'v'},right:{op:'name',name:'v'}}
+      d.left={op:'/',left:lit(1),right:zero}
+      d.right=structuredClone(d.left)
+    }
+    return pair
+  }))
+}

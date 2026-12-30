@@ -548,4 +548,10 @@ Each expression retains at most eight intervals. Above this limit the loader fil
 
 SameDelta, SameSquare, SameUnit and SameResidue cover 44 histories and 252 steps. The loader compares canonical expression trees in the same scope after validating each integer operand. Equal trees imply a zero difference and a nonnegative square. Self-division yields one and self-remainder yields zero only after every segment excludes zero. Squaring 94,906,265 and its negative is safe. Increasing either magnitude by one exceeds the safe integer range.
 
-Different trees with equal ranges still use independent bounds. Algebraic equivalence between distinct expressions is outside this check.
+Different trees with equal ranges still use independent bounds. The Offset extension below handles a limited class of equivalent expressions.
+
+### Literal shifts in group summaries
+
+ShiftDelta, ShiftReverse, ShiftSum and ShiftChain cover 44 histories and 252 steps. After validating both integer subtrees, the loader follows additions and subtractions with an integer literal on either side. It records the sign and total offset with BigInt. The remaining expressions must match canonically within the same scope. Opposite terms cancel in sums and like terms cancel in differences. Equal signs and offsets allow the repeated operand checks for products, division and remainder.
+
+Each intermediate must fit the safe integer range even when the final answer is small. This proof does not rearrange products or infer relationships between unrelated names.

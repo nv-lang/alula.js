@@ -310,6 +310,23 @@ function repeatedBounds(op,operand) {
     return interval(low,left>right?left:right)
   }))
 }
+// Decompose only integer shifts. The residual expression is opaque and
+// must match in the same scope. BigInt offsets are proof data only.
+function shifted(node) {
+  let sign=1n,offset=0n
+  while(node.op==='+'||node.op==='-') {
+    const {op,left,right}=node
+    if(right.op==='lit') {
+      offset+=sign*(op==='+'?1n:-1n)*BigInt(right.value)
+      node=left
+    } else if(left.op==='lit') {
+      offset+=sign*BigInt(left.value)
+      if(op==='-') sign=-sign
+      node=right
+    } else break
+  }
+  return {base:canonical(node),sign,offset}
+}
 function segmentBounds(op,a,b) {
   if(op==='+') return interval(a.min+b.min,a.max+b.max)
   if(op==='-') return interval(a.min-b.max,a.max-b.min)
@@ -738,8 +755,14 @@ function summaryReads(schema,value,collections,t) {
         }
         check(a.type==='int','integer operands')
         if(['>=','>','<=','<'].includes(x.op)) return {type:'bool'}
-        if(['-','*','/','%'].includes(x.op)&&canonical(x.left)===canonical(x.right))
-          return repeatedBounds(x.op,a)
+        // Both children have already passed type, overflow and divisor checks.
+        const left=shifted(x.left),right=shifted(x.right)
+        if(left.base===right.base) {
+          if(x.op==='-'&&left.sign===right.sign) return interval(left.offset-right.offset)
+          if(x.op==='+'&&left.sign!==right.sign) return interval(left.offset+right.offset)
+          if(['*','/','%'].includes(x.op)&&left.sign===right.sign&&left.offset===right.offset)
+            return repeatedBounds(x.op,a)
+        }
         return bounds(x.op,a,b)
       }
       default: check(false,'summary expression')

@@ -566,4 +566,12 @@ Base f1e3594b5cd9d818ae2c448cd597978cbdd760c1. Both queue reads stable.
 
 - [x] Infer differences, squares, quotients and remainders for identical operands after validating both inputs.
 - [x] Check both square limits, zero, unsafe intermediates, changed operands, native replay and checkpoint identity.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Offset 0.38
+
+Base b09dc34e91c40b1e8c20c6fabf355a46ab2deeea. Both queue reads stable.
+
+- [x] Compare integer expressions with a common base and signed literal shifts after checking both intermediates.
+- [x] Exercise reversed subtraction, multi-step shifts, independent bases, zero and overflow, CLI replay and changed checkpoint identity.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

@@ -930,3 +930,5 @@ In the nested 0.38 profile, a filter such as `values.filter{|n| n != 0 }.map{|v|
 The same profile can check shifted divisors. For example, `values.filter{|n| n != 2 }.map{|v| 71 / (v - 2) }` excludes the root before division. See [interval limits](docs/canon.md#interior-gaps-in-group-summaries).
 
 For [repeated integer operands](docs/canon.md#repeated-operands-in-group-summaries), the loader can prove that `v * v + 1` is positive when the intermediate values are safe. Expressions such as `v / v` still require proof that `v` cannot be zero.
+
+The nested loader also recognizes [literal shifts](docs/canon.md#literal-shifts-in-group-summaries). For example, `(v + 3) - (1 + v)` is always two once both additions have passed overflow checks.
