@@ -133,7 +133,7 @@ try {
     'native_count',lines.at(-1))
   checked(isDeepStrictEqual(lines.slice(0,-1).map(l=>basename(l.slice(3))).sort(),names.sort()),
     'native_names',lines.slice(0,-1).join(' '))
-  report.native={tests:expected,summary:lines.at(-1)}
+  report.native={tests:expected,files:names,summary:lines.at(-1)}
   const {pairs}=JSON.parse(read('test/data/kanban-matrix.json'))
   const ends={Todo:'Queue',InProgress:'Work',Done:'Finish',Deny:'Reject'}
   let decisions=0
