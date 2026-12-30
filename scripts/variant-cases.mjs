@@ -186,5 +186,17 @@ export function timerEffects(alternate=false) {
   chain.push({...restart(),expect:{sent:Array.from({length:8},(_,i)=>'agent-'+(i+1)),
     open:[],cancelled:[],queue:[],outcome:'answer:final'}})
   cases.push({kind:'test',machine:tree.machine,name:'receipt window',start_at:1000,steps:chain})
+  const skips=[{do:'accept',event:{kind:'start'}}]
+  for(let n=1;n<=7;n++) {
+    skips.push(restart())
+    if(n>=3 && n<=6) skips.push(send())
+    const event=n===7?{kind:'timeout',name:'timeout',request:'agent-7'}:{...again,request:'agent-'+n}
+    const next=n===7?'cancel agent-7':'send agent-'+(n+1)
+    const queue=n<=2||n===7?['send agent-'+n,next]:[next]
+    skips.push({do:'accept',event,expect:{queue}},{...restart(),expect:{queue:[next]}})
+  }
+  skips.push(send(),restart(),{...send(),expect:{sent:['agent-3','agent-4','agent-5','agent-6'],
+    cancelled:['agent-7'],queue:[],open:[],outcome:'refusal:NoResult'}})
+  cases.push({kind:'test',machine:tree.machine,name:'retire unsent',start_at:1000,steps:skips})
   return {kind:'timerEffects',variants:true,tree,cases}
 }

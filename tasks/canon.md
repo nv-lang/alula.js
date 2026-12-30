@@ -513,3 +513,9 @@ Base 9cc8b8067f3ecd552c72b7ece6af93bd871352e0. Both queue reads stable.
 
 - [x] Keep a contiguous receiver sequence and three recent answers per provisioned instance. Reject gaps and retired sends.
 - [x] Compare retry chains with CLI, restart across pruning commits, race delayed and live writers, and demonstrate failures without the sequence fence or gap check.
+
+## §3 — explicit decisions for unsent requests
+Base f2c700819a68d0633f15aca010d96932b81fbf6f. Both queue reads stable.
+
+- [x] Replay supersession and cancellation before dispatch on two programs. Never infer a skip from a missing number.
+- [x] Race a send against retirement, test both commit orders, crash around retirement, stale replay and invalid evidence.

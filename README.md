@@ -453,6 +453,10 @@ For a trusted, gap-free sequence, a receiver can instead keep the last
 committed number and a short window of answers. Reject older requests
 whose answers are gone. Never reset that number under a reused identity.
 The SDK does not enforce this receiver policy.
+If a request was superseded before dispatch, a host can explicitly record
+the unused number after verifying the transition and the restored queue.
+A gap alone gives no authority to skip a send. If the receiver already
+committed it, reconcile the conflict before proceeding.
 
 At the deadline, `advance` only moves the logical clock. A matching reply
 already in the batch processed by `pump` wins. Pumping first with an empty

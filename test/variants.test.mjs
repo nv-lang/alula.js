@@ -76,6 +76,8 @@ test('Variants full traces replay on native CLI with negative controls',{skip:!c
     })
     if(suite.kind==='timerEffects') {
       for(const [name,field,value] of [
+        ['retire unsent','sent',['agent-1','agent-3','agent-4','agent-5','agent-6']],
+        ['retire unsent','cancelled',[]],
         ['queued wins 0','outcome','answer:second'],
         ['pump first -1','cancelled',['agent-1']],
         ['retry pump 0','cancelled',['agent-1']],

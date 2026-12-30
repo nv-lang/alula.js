@@ -23,12 +23,14 @@ for(const alternate of [false,true]) {
           assert.deepEqual(run.snapshot(),expected,scenario.name+' step '+j)
         }
         run=factories[(start+j+1)%2].restore(JSON.parse(JSON.stringify(run.checkpoint())))
-        assert.deepEqual(run.snapshot(),{...expected,journal:[]},scenario.name+' '+j)
+        // Recovery can prune an obsolete send before the next command.
+        const queue=expected.queue.filter(entry=>!entry.startsWith('send ')||expected.open.includes(entry.slice(5)))
+        assert.deepEqual(run.snapshot(),{...expected,queue,journal:[]},scenario.name+' '+j)
         steps++
       }
       histories++
     }
   }
 }
-assert.deepEqual([histories,steps],[60,992])
+assert.deepEqual([histories,steps],[64,1108])
 console.log(JSON.stringify({ok:true,histories,steps}))
