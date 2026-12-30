@@ -66,7 +66,7 @@ try {
         // Nothing later may pass an action whose reply is unknown.
         break
       }
-      if (response.status !== 200 || body.answer !== payload.answer) {
+      if (response.status !== 200 || body.answer !== payload.answer || body.id !== row.id || body.n !== row.n) {
         transaction(() => db.prepare("UPDATE outbox SET status = 'conflict' WHERE n = ?").run(row.n))
         outcomes.push({n: row.n, status: 'conflict', http: response.status, answer: body.answer})
         exitCode = 2

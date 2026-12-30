@@ -100,6 +100,8 @@ async function flow(dir, name, dedup, outageMs) {
     const url = await broken.url()
     // The reply is lost after the receiver committed the first action.
     const lost = await workerFor('old', {mode: 'drain', url})
+    assert.equal(lost.code,3)
+    assert.equal(broken.messages.at(-1)?.stage,'committed')
     await broken.exited
     assert.deepEqual([lost.code, lost.outcomes], [3, [{n: 0, status: 'unacked', error: 'UND_ERR_SOCKET'}]])
     assert.equal(broken.exit.signal, 'SIGKILL')
@@ -108,23 +110,20 @@ async function flow(dir, name, dedup, outageMs) {
     // seeds the second half meanwhile and both retry every `step`.
     await workerFor('new', {mode: 'seed', start: half, end: count})
     // The clock starts after seeding, so the measured outage is conservative.
-    const start = Date.now()
-    const attempts = []
-    for (let wait = 0; ; wait += step) {
-      await delay(Math.max(0, start + wait - Date.now()))
-      const side = attempts.length % 2 ? 'old' : 'new'
-      const at = Date.now() - start
-      const down = await workerFor(side, {mode: 'drain', url})
-      attempts.push({at, ms: Date.now() - start - at, side, code: down.code, ...down.outcomes[0]})
-      // The last retry lands on the end of the outage and fails as well.
-      if (Date.now() - start >= outageMs) break
+    const start=performance.now()
+    const attempts=[]
+    for (;;) {
+      const side=attempts.length%2 ? 'old' : 'new'
+      const at=performance.now()-start
+      const down=await workerFor(side,{mode:'drain',url})
+      assert.equal(down.code,3)
+      assert.deepEqual(down.outcomes,[{n:0,status:'unacked',error:'ECONNREFUSED'}])
+      attempts.push({at,side,...down.outcomes[0]})
+      if(at>=outageMs) break
+      await delay(Math.min(step,Math.ceil(outageMs-at)))
     }
-    const outage = {ms: Date.now() - start, attempts}
-    assert.ok(outage.ms >= outageMs, 'outage shorter than requested')
-    for (const [i, attempt] of attempts.entries()) {
-      assert.deepEqual([attempt.code, attempt.status, attempt.error], [3, 'unacked', 'ECONNREFUSED'])
-      assert.ok(i === 0 || attempt.at - attempts[i - 1].at >= step - 50, 'retries closer than ' + step)
-    }
+    const outage={ms:performance.now()-start,attempts}
+    assert.ok(outage.ms>=outageMs)
     // One effect and every record survived the outage unchanged.
     assert.deepEqual([effects(receiverDb), stored(senderDb)],
       [[[1, 0, id(0), card(0)]], [...Array.from({length: half}, (_, n) => [n, n ? 'ready' : 'unacked', 0]),
@@ -136,6 +135,7 @@ async function flow(dir, name, dedup, outageMs) {
     const idle = await workerFor('old', {mode: 'drain', url: again})
     assert.deepEqual([idle.code, idle.outcomes], [0, []])
     assert.deepEqual(retry.outcomes.slice(0, 2), [{n: 0, status: dedup === 'on' ? 'duplicate' : 'delivered'}, {n: 1, status: 'delivered'}])
+    assert.equal(retry.code,0)
     assert.equal(retry.outcomes.length, count)
     return {lost, outage, retry: {code: retry.code, version: retry.version, first: retry.outcomes[0]}, idle: idle.outcomes.length,
       ...verify(receiverDb, senderDb)}
@@ -159,6 +159,31 @@ async function control(dir) {
   return {name: 'no-dedup', detected: true, effects: found.length, expected: count}
 }
 
+// A successful HTTP status with a mismatched receipt cannot advance the cursor.
+async function wrongAnswer(dir,fault) {
+  const senderDb=join(dir,fault+'-outbox.sqlite')
+  const receiverDb=join(dir,fault+'-effects.sqlite')
+  const bad=receiver(receiverDb,{dedup:fault})
+  try {
+    await worker(apps.old,senderDb,{mode:'seed',start:0,end:2,name:'old'})
+    const url=await bad.url()
+    const result=await worker(apps.new,senderDb,{mode:'drain',name:'new',url})
+    assert.equal(result.code,2)
+    assert.deepEqual(result.outcomes,[{n:0,status:'conflict',http:200,answer:fault==='wrong-id'?card(0):'wrong'}])
+    assert.deepEqual(stored(senderDb),[[0,'conflict',0],[1,'ready',0]])
+    assert.deepEqual(effects(receiverDb),[[1,0,id(0),card(0)]])
+  } finally {await bad.stop()}
+  const good=receiver(receiverDb)
+  try {
+    const result=await worker(apps.old,senderDb,{mode:'drain',name:'old',url:await good.url()})
+    assert.equal(result.code,0)
+    assert.deepEqual(result.outcomes,[{n:0,status:'duplicate'},{n:1,status:'delivered'}])
+    assert.deepEqual(stored(senderDb),[[0,'delivered',1],[1,'delivered',1]])
+    assert.deepEqual(effects(receiverDb),[[1,0,id(0),card(0)],[2,1,id(1),card(1)]])
+  } finally {await good.stop()}
+  return {name:fault,detected:true,effects:2}
+}
+
 let apps, dir
 try {
   apps = Object.fromEntries(['old', 'new'].map((name, i) => [name, realpathSync(process.argv[2 + i])]))
@@ -170,7 +195,7 @@ try {
   dir = mkdtempSync(join(tmpdir(), 'alula-backlog-'))
   // Sequential: a failed flow stops here with its processes already closed.
   const backlog = await flow(dir, 'backlog', 'on', outageMs)
-  const controls = [await control(dir)]
+  const controls = [await control(dir),await wrongAnswer(dir,'wrong-answer'),await wrongAnswer(dir,'wrong-id')]
   console.log(JSON.stringify({ok: true, node: process.version, tree: 'test/native-session/fixtures/038/move.json', installations,
     count, retryStepMs: step, outageMs, backlog, controls}))
 } catch (error) {

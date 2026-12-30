@@ -183,7 +183,8 @@ try {
     assert.ok(queue.backlog.outage.ms>=60000)
     assert.ok(queue.backlog.outage.attempts.length>=10)
     assert.equal(queue.controls[0].effects,queue.count+1)
-    assert.equal(queue.controls[0].detected,true)
+    assert.deepEqual(queue.controls.map(c=>c.name),['no-dedup','wrong-answer','wrong-id'])
+    assert.ok(queue.controls.every(c=>c.detected))
     application={novaUI:ui.commit, archive:ui.digest, tests:ui.layouts,
       rollbacks:fallback.attempts.length, outageMs:queue.backlog.outage.ms, effects:queue.backlog.effects}
     checkInstallation(app,candidate)

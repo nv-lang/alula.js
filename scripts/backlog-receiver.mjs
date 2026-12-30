@@ -20,14 +20,15 @@ const server = createServer(async (request, response) => {
   let text = ''
   for await (const chunk of request) text += chunk
   const action = JSON.parse(text)
-  const found = arg.dedup === 'off' ? undefined : db.prepare('SELECT answer FROM effects WHERE id = ?').get(action.id)
-  if (found) return reply(found.answer === action.answer ? 200 : 409, {duplicate: true, answer: found.answer})
+  const found = arg.dedup === 'off' ? undefined : db.prepare('SELECT n, answer FROM effects WHERE id = ?').get(action.id)
+  if (found) return reply(found.n === action.n && found.answer === action.answer ? 200 : 409, {id:action.id,n:found.n,duplicate: true, answer: found.answer})
   // Requests arrive one at a time, so the stored count is the next position.
   if (arg.dedup !== 'off' && db.prepare('SELECT COUNT(*) AS count FROM effects').get().count !== action.n) return reply(422, {gap: true})
   const saved = db.prepare('INSERT INTO effects(n, id, answer) VALUES (?, ?, ?)').run(action.n, action.id, action.answer)
   // With crash the reply never leaves: the parent kills the process.
   if (arg.crash) return process.send({stage: 'committed', n: action.n, seq: Number(saved.lastInsertRowid)})
-  reply(200, {duplicate: false, answer: action.answer})
+  reply(200, {id:arg.dedup==='wrong-id'?'foreign':action.id,n:action.n,duplicate:false,
+    answer:arg.dedup==='wrong-answer'?'wrong':action.answer})
 })
 
 server.listen(0, '127.0.0.1', () => process.send({stage: 'ready', port: server.address().port, pid: process.pid}))
