@@ -347,10 +347,10 @@ function baseRange({scale,offset},{min,max}) {
 // A real integer zero would give residue zero for every modulus. Enumerate
 // all assignments, sharing a slot only for identical pure subexpressions.
 // Division, remainder and calls are opaque: truncation is not modular.
-function excludesZero(node,locals) {
+function excludesZero(node,inferred) {
   let budget=32
   const slots=new Map()
-  let domain
+  const domains=[]
   function compile(x) {
     if(--budget<0) return null
     if(x.op==='lit') {
@@ -372,7 +372,7 @@ function excludesZero(node,locals) {
     const key=canonical(x)
     if(!slots.has(key)) {
       slots.set(key,slots.size)
-      if(x.op==='name') domain=locals.get(x.name)
+      domains.push(inferred.get(x))
     }
     if(slots.size>2) return null
     return slots.get(key)===0?a=>a:(_,b)=>b
@@ -384,7 +384,29 @@ function excludesZero(node,locals) {
       if(evaluate(a,b,m)===0n) continue moduli
     return true
   }
-  return slots.size===1&&noIntegerRoot(node,domain)
+  if(slots.size===1&&noIntegerRoot(node,domains[0])) return true
+  return finiteNonzero(domains,evaluate)
+}
+
+// The inferred sets overapproximate actual values. Check their entire
+// Cartesian product, even when the two inputs might be correlated.
+// The same compiled expression can be used without loss: every validated
+// intermediate lies strictly between -2^53 and 2^53.
+function finiteNonzero(domains,evaluate) {
+  let size=1n
+  for(const domain of domains) {
+    if(domain?.type!=='int') return false
+    size*=parts(domain).reduce((n,r)=>n+r.max-r.min+1n,0n)
+    if(size>256n) return false
+  }
+  function* values(domain) {
+    if(!domain) { yield 0n; return }
+    for(const {min,max} of parts(domain))
+      for(let v=min;v<=max;v++) yield v
+  }
+  for(const a of values(domains[0])) for(const b of values(domains[1]))
+    if(evaluate(a,b,1n<<53n)===0n) return false
+  return true
 }
 
 // Called only after the residue walk verified one shared opaque integer
@@ -408,8 +430,7 @@ function noIntegerRoot(node,domain) {
   const poly=coefficients(node)
   if(!poly) return false
   const [c,b,a]=poly
-  // Only a named local carries a validated domain. Opaque expressions
-  // retain the conservative assumption that every integer is possible.
+  // An unknown domain must include every integer.
   function excluded(n,d) {
     if(n%d!==0n) return true
     const root=n/d
@@ -429,12 +450,12 @@ function noIntegerRoot(node,domain) {
 }
 // Every value of scale*v + offset has the same residue modulo |scale|.
 // A nonzero residue leaves a gap around zero regardless of the dividend.
-function divisorRange(range,{scale,offset},node,locals) {
+function divisorRange(range,{scale,offset},node,inferred) {
   const step=scale<0n?-scale:scale
   let positive=step>1n?((offset%step)+step)%step:0n
   let negative=positive-step
   if(positive===0n) {
-    if(!parts(range).some(x=>x.min<=0n&&x.max>=0n)||!excludesZero(node,locals)) return range
+    if(!parts(range).some(x=>x.min<=0n&&x.max>=0n)||!excludesZero(node,inferred)) return range
     positive=1n
     negative=-1n
   }
@@ -673,11 +694,13 @@ function summaryReads(schema,value,collections,t) {
       'optional field value')
     return {type:expected}
   }
+  const inferred=new WeakMap()
   function infer(x,guards=[]) {
     const result=inspect(x,guards)
-    if(result.type!=='int'||!guards.length) return result
-    const key=canonical(x)
-    return narrow(result,key,guards)??result
+    if(result.type!=='int') return result
+    const domain=guards.length?narrow(result,canonical(x),guards)??result:result
+    inferred.set(x,domain)
+    return domain
   }
   function narrow(result,key,guards) {
     let current=result
@@ -978,7 +1001,7 @@ function summaryReads(schema,value,collections,t) {
         // Both children have already passed type, overflow and divisor checks.
         const left=affine(x.left),right=affine(x.right)
         const division=x.op==='/'||x.op==='%'
-        const divisor=division?divisorRange(b,right,x.right,locals):b
+        const divisor=division?divisorRange(b,right,x.right,inferred):b
         const equalRange=division&&parts(divisor).every(x=>x.min>0n||x.max<0n)?divisor:a
         if(left.base===right.base) {
           if(x.op==='-'&&left.scale===right.scale) return interval(left.offset-right.offset)

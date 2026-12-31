@@ -950,3 +950,5 @@ For some [nonlinear divisors](docs/canon.md#nonlinear-integer-divisors), the loa
 The loader also checks [integer roots of quadratic divisors](docs/canon.md#integer-roots-of-quadratic-divisors). For example, `v * (2 * v + 3) - 12` has discriminant 105, so it cannot be zero for an integer `v`.
 
 For a filtered integer list the loader can also use [the inferred input intervals](docs/canon.md#restricted-domains-of-polynomial-divisors). On −4…4, the only integral root of `v * (2 * v + 3) - 35` is −5. Extending the input to include −5 makes that divisor unsafe.
+
+For [small integer domains](docs/canon.md#finite-divisor-domains), division and remainder also support expressions such as `v * v * v - 29` on −4…4. The loader can check up to 256 combinations of two bounded inputs. Earlier overflow and zero checks still apply to every intermediate.

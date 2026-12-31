@@ -2366,3 +2366,26 @@ export function domainInvalid(){
     return pair
   }))
 }
+
+export const finiteNames=['FinitePlus','FiniteMinus','FiniteNeg','FiniteReverse']
+export function finiteCases(name){
+  const i=finiteNames.indexOf(name)
+  return countCases(name,(ok,lost)=>{
+    const shares=[-4,-3,-2,-1,0,1,2,3,4,ok-2].filter(n=>n>=-4&&n<=4).map(n=>{
+      const v=BigInt(n),r=BigInt(ok%3)
+      const d=[v**3n-29n,v**4n-21n,13n-v*v-r,22n-v**3n-r][i]
+      return Number(i===0||i===3?(v+17n)/d:(v+17n)%d)
+    })
+    return 'answer:'+JSON.stringify({$record:name.slice(6)+'Finite',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function finiteInvalid(){
+  return finiteNames.flatMap((name,i)=>[0,1,2,4].map(v=>{
+    const {pair}=finiteCases(name)
+    const divisor=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    const literal=i>=2?divisor.left:divisor.right
+    literal.value=v**[3,4,2,3][i]+(i>=2?v%3:0)
+    return pair
+  }))
+}

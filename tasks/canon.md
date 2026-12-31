@@ -646,4 +646,12 @@ Base 07f53a6417db00f4c09867940562fcc676533b17. Two stable queue reads after merg
 
 - [x] Reproduce four conservative refusals and compare independent programs with CLI across restarts.
 - [x] Check filtered gaps, exterior roots and reachable roots against direct enumeration.
-- [ ] Independent acceptance of installed archives, browsers, CLI and rollback.
+- [x] Independent acceptance of installed archives, browsers, CLI and rollback.
+
+## Finite 0.38
+
+Base 747c076647734171d26c8c901078e4870655896e. Two stable queue reads after merge.
+
+- [x] Reproduce conservative refusals for cubic, quartic and two-input divisors.
+- [x] Check direct enumeration, correlated subexpressions, reachable zeros and the 256-combination budget.
+- [ ] Independent acceptance of CLI traces, package, browsers and adjacent rollback.

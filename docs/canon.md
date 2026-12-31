@@ -607,3 +607,9 @@ If residue enumeration is inconclusive, a single integer input can be checked as
 ### Restricted domains of polynomial divisors
 
 DomainPlus and DomainMinus use roots just beyond −4…4. DomainNeg and DomainReverse exclude an interior root with a filter. The four programs exercise division and remainder in 44 histories and 252 steps. The test grid compares 336 polynomial variants with direct enumeration, including repeated roots and both endpoints. A single reachable root blocks loading even if the other root lies outside the domain. Narrowing uses the local binding at the operation, without inferring constraints for arbitrary calls.
+
+### Finite divisor domains
+
+FinitePlus and FiniteMinus check cubes and fourth powers. FiniteNeg and FiniteReverse combine a power with the remainder of an independent collection length. The four programs cover 44 histories and 252 steps. The test grid compares 244 constants against direct enumeration.
+
+When earlier proofs are inconclusive, the loader checks at most 256 combinations over at most two distinct integer expressions within the 32-node arithmetic walk. It uses validated interval unions, including gaps, and treats different expressions as independent. Identical pure expressions share a value. The existing modular evaluator uses modulus 2^53 here because prior checks bound every intermediate strictly inside that magnitude. A zero in the overapproximation, missing bounds or an oversized product prevents this proof. A safe program can still be refused. No enumeration occurs during dispatch.
