@@ -16,7 +16,7 @@ for (const key of ['ALULA_CLI','ALULA_CLI_035','ALULA_CLI_036','ALULA_CLI_037','
   assert.ok(env[key],key+' is required for package verification')
   env[key]=realpathSync(resolve(env[key]))
 }
-const installedTests=483
+const installedTests=489
 const space=mkdtempSync(join(tmpdir(),'alula installed '))
 const app=join(space,'consumer')
 function node(cwd,args,timeout=120000) {
@@ -55,7 +55,7 @@ try {
       assert.throws(()=>import.meta.resolve(name),{code:'ERR_PACKAGE_PATH_NOT_EXPORTED'})
   `])
   cpSync(join(root,'fixtures'),join(app,'fixtures'),{recursive:true})
-  for (const helper of ['local-vectors.mjs','local-integers.mjs','nested-cases.mjs','pausable-cases.mjs','gate-cases.mjs','lenses-cases.mjs','verdict-cases.mjs','keeper-cases.mjs','retry-cases.mjs','variant-cases.mjs','echo-cases.mjs','chat-trace.mjs','admission-cases.mjs','admission-interface.mjs','kanban-profile.mjs'])
+  for (const helper of ['local-callbacks.mjs','local-vectors.mjs','local-integers.mjs','nested-cases.mjs','pausable-cases.mjs','gate-cases.mjs','lenses-cases.mjs','verdict-cases.mjs','keeper-cases.mjs','retry-cases.mjs','variant-cases.mjs','echo-cases.mjs','chat-trace.mjs','admission-cases.mjs','admission-interface.mjs','kanban-profile.mjs'])
     cpSync(join(root,'scripts',helper),join(app,'scripts',helper))
   // The data-only unit suite imports private shape helpers. All public
   // suites must run from the isolated installation, including legacy tests.

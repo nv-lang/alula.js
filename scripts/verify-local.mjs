@@ -1,3 +1,4 @@
+import {callbackCases} from './local-callbacks.mjs'
 import {vectorCases,replayVectors} from './local-vectors.mjs'
 // Three independent checks: source compilation, native scenario runner and
 // the installed JS package, each compared with explicit expected results.
@@ -111,17 +112,15 @@ try {
   writeFileSync(bad,JSON.stringify(fault))
   native(['run',join(dir,'ledger.alula.json'),bad],1)
   report.wrongIntegerRefused=true
-  const integerFiles=expected
-  {
-    const trees={},cases=vectorCases(),expected=[]
-    for(const key of ['scores','labels','switches']){
+  function checkLists(keys,cases,previous) {
+    const trees={},expected=[]
+    for(const key of keys){
       const file=join(dir,key+'.alula.json')
       native(['compile',resolve('test/local/'+key+'.alula.md'),'-o',file,'--force'])
       assert.deepEqual(readFileSync(file),readFileSync('test/local/'+key+'.alula.json'))
       trees[key]=JSON.parse(readFileSync(file))
     }
-    report.vectors=await replayVectors({trees,cases},loadLocal)
-    for(const name of integerFiles) rmSync(name.slice(3))
+    for(const name of previous) rmSync(name.slice(3))
     for(const [i,{key,steps}] of cases.entries()){
       // The native runner takes the sole field directly. loadLocal uses named fields.
       for(const {event} of steps) if(event?.input) event.input=event.input.values
@@ -136,9 +135,15 @@ try {
     const fault=JSON.parse(readFileSync(bad))
     fault.steps.at(-1).expect.outcome='answer:[999]'
     writeFileSync(bad,JSON.stringify(fault))
-    native(['run',join(dir,'scores.alula.json'),bad],1)
-    report.wrongVectorRefused=true
+    native(['run',join(dir,keys[0]+'.alula.json'),bad],1)
+    return {trees,expected}
   }
+  const vectors=checkLists(['scores','labels','switches'],vectorCases(),expected)
+  report.vectors=await replayVectors({trees:vectors.trees,cases:vectorCases()},loadLocal)
+  report.wrongVectorRefused=true
+  const callbacks=checkLists(['totals','tokens','poll'],callbackCases(),vectors.expected)
+  report.callbacks=await replayVectors({trees:callbacks.trees,cases:callbackCases()},loadLocal)
+  report.wrongCallbackRefused=true
   report.ok=true
 } catch(error) {report.error=error.stack;process.exitCode=1}
 finally {rmSync(dir,{recursive:true,force:true})}

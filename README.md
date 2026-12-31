@@ -136,6 +136,10 @@ when both packages have the same development version.
 For example, Scores appends `run.transition('add', {values:[4,7]})` to its
 list and branches on the length at finish. The SDK limits each list to
 65,536 elements. A rejected update leaves the last checkpoint intact.
+Local machines also support map, filter, count, any, all and left fold on these lists.
+For example, Totals folds [1,2] from 7 with s*2+v to get 32. Reversing the input gives 33.
+See [callback limits](docs/canon.md#local-list-callbacks).
+
 
 ## Verification
 

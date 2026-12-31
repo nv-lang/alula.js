@@ -33,6 +33,53 @@ export function values(types) {
     return types.has(type) ? {$variant:type,name:value} : value
   }
 
+  const callback = Symbol('callback')
+  function collection(fn,args,scope,reads) {
+    check(!scope.has(callback),'nested callback')
+    const fold = fn === 'fold'
+    check(args.length === (fold ? 3 : 2),'collection arity')
+    const source = expression(args[0],scope,reads)
+    check(vector(source.type),'collection input')
+    const initial = fold ? expression(args[1],scope,reads) : null
+    if (fold) check(primitive.has(initial.type),'fold seed')
+    const lambda = args.at(-1)
+    exact(lambda,['op','params','body'],'callback')
+    const params = list(lambda.params,'parameters')
+    check(lambda.op === 'lambda' && params.length === (fold ? 2 : 1),'callback arity')
+    const inner = new Map(scope)
+    inner.set(callback,true)
+    for (const [i,key] of params.entries()) {
+      if (key === '_') continue
+      check(typeof key === 'string' && key.length && !inner.has(key),'callback binding')
+      inner.set(key,{type:fold && i === 0 ? initial.type : source.type.slice(2),bound:true})
+    }
+    const body = expression(lambda.body,inner,reads)
+    if (fn === 'map') check(primitive.has(body.type),'map result')
+    else check(body.type === (fold ? initial.type : 'bool'),'callback result')
+    const type = fold ? initial.type : fn === 'map' ? '[]'+body.type :
+      fn === 'filter' ? source.type : fn === 'count' ? 'int' : 'bool'
+    return {type,get(env) {
+      const items = source.get(env)
+      const frame = new Map(env)
+      const item = params.at(-1)
+      function apply(value) {
+        if (item !== '_') frame.set(item,value)
+        return body.get(frame)
+      }
+      switch (fn) {
+        case 'map': return items.map(apply)
+        case 'filter': return items.filter(apply)
+        case 'any': return items.some(apply)
+        case 'all': return items.every(apply)
+        case 'count': return items.reduce((n,v)=>apply(v) ? n+1 : n,0)
+        case 'fold': return items.reduce((acc,v)=>{
+          if (params[0] !== '_') frame.set(params[0],acc)
+          return apply(v)
+        },initial.get(env))
+      }
+    }}
+  }
+
   function expression(node, scope, reads, expected) {
     switch (node?.op) {
       case 'lit': {
@@ -54,6 +101,7 @@ export function values(types) {
         return {type:field.type, get:env => env.get(node.name)}
       }
       case 'list': {
+        check(!scope.has(callback),'callback list literal')
         exact(node,['op','items'],'list literal')
         check(list(node.items,'list items').length <= limit,'list size')
         const items = node.items.map(item=>expression(item,scope,reads))
@@ -64,6 +112,8 @@ export function values(types) {
       case 'call': {
         exact(node,['op','fn','args'],'local call')
         const args = list(node.args,'arguments')
+        if (['map','filter','count','any','all','fold'].includes(node.fn))
+          return collection(node.fn,args,scope,reads)
         if (node.fn === 'length') {
           check(args.length === 1,'length arity')
           const arg = expression(args[0],scope,reads)
@@ -85,6 +135,7 @@ export function values(types) {
         exact(node,['op','left','right'],'integer expression')
         const lhs = expression(node.left,scope,reads)
         if (node.op === '+' && vector(lhs.type)) {
+          check(!scope.has(callback),'callback concatenation')
           const rhs = compile(node.right,lhs.type,scope,reads)
           return {type:lhs.type,get(env) {
             const a = lhs.get(env), b = rhs(env)
@@ -120,6 +171,7 @@ export function values(types) {
         const left = expression(node.left,scope,reads)
         const right = compile(node.right,left.type,scope,reads)
         if (node.op === '==' || node.op === '!=') {
+          check(!scope.has(callback) || !vector(left.type),'callback list equality')
           return {type:'bool',get(env) {
             const a = left.get(env), b = right(env)
             const same = vector(left.type) ? a.length === b.length && a.every((v,i)=>v === b[i]) : a === b

@@ -691,5 +691,14 @@ Base 367cdb4616bfc0e9e5acb3d8ae8abc55e376e470. Integers completed with two stabl
 - [x] Interpret flat scalar lists, typed equality, concatenation, length and integer min/max.
 - [x] Compare 108 histories against native expectations, including empty inputs, signed integers, order, duplicates and two restarts.
 - [x] Test isolation of records and answers, malformed trees and atomic refusal at the local list limit.
-- [ ] Independent acceptance with installed archives, browsers, pinned 0.38 and published 0.39.0 (format 0.38).
+- [x] Independent acceptance with installed archives, browsers, pinned 0.38 and published 0.39.0 (format 0.38).
 - [x] Record the previously verified public v0.39.0 tag in the reviewed inventory after reproducing the live new-tag refusal. The peeled SHA matches the isolated source archive used for Integers. Test missing and moved 0.39, annotated tags and unknown 0.40. Keep the 0.38 machine format and five strict CLI pins.
+
+## Callbacks 0.38
+
+Base f3ba1bd50ae70fed2844a79015f239dad631f538. Vectors completed with two stable reads.
+
+- [x] Compile typed list callbacks and ordered folds with scoped bindings.
+- [x] Exercise empty lists, predicate short circuit, overflow rollback and foreign checkpoints.
+- [x] Compare 108 histories on Totals, Tokens and Poll with pinned CLI 0.38.
+- [ ] Independent acceptance with public CLI 0.39, three browsers and installed archive rollback.

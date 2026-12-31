@@ -634,4 +634,12 @@ Local integers use safe JavaScript numbers at the API boundary. Arithmetic uses 
 
 Scores, Labels and Switches cover 108 generated histories with 648 steps. Each compares a start, two updates, two restarts and an answer against native expectations. Terminal restoration and malformed inputs are checked separately in the SDK. Single-field native input takes the value directly. The JS transition takes a named record.
 
-List values are homogeneous and limited to 65,536 elements in this SDK profile. Concatenation, literals, decoded fields and restored data enforce the same bound. Ordered equality includes duplicates. A typed empty data initializer or right operand is allowed. A bare empty answer is rejected (AL-85). Integer min and max take two operands. Length accepts one list. Enum lists, nested lists and higher-order functions remain outside this local profile.
+List values are homogeneous and limited to 65,536 elements in this SDK profile. Concatenation, literals, decoded fields and restored data enforce the same bound. Ordered equality includes duplicates. A typed empty data initializer or right operand is allowed. A bare empty answer is rejected (AL-85). Integer min and max take two operands. Length accepts one list. Enum lists and nested lists remain outside this local profile.
+
+### Local list callbacks
+
+Map returns a scalar list. Filter preserves order and duplicates. Count, any, all and filter require boolean predicates. Any and all stop at the first decisive item and return false and true respectively on empty input. Fold processes items from left to right with a scalar seed and an accumulator of the same type. On empty input it returns the seed.
+
+Chains are supported. A body can read outer values and list lengths. Named parameters cannot shadow bindings. The underscore discards an argument. Nested callbacks, list literals, concatenation and list equality inside a body are outside the profile. A failed operation leaves the previous checkpoint intact.
+
+Totals, Poll and Tokens exercise 108 histories with two restarts each in scripts/verify-local.mjs. The SDK takes a named values field where the native scenario supplies a single raw list.

@@ -53,7 +53,7 @@ export async function replayVectors({trees,cases},loader) {
   for(const [key,machine] of Object.entries(machines)){
     const run=machine.create()
     const saved=JSON.stringify(run.checkpoint())
-    for(const values of [null,{},[[]],[null],[key==='labels'?false:'invalid']]){
+    for(const values of [null,{},[[]],[null],[key==='labels'||key==='tokens'?false:'invalid']]){
       try {run.transition('add',{values})} catch(e) {if(!(e instanceof TypeError)) throw e; refused++}
       if(JSON.stringify(run.checkpoint())!==saved) throw Error('partial write')
     }

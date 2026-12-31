@@ -263,3 +263,77 @@ test('local lists require named fields and retain strict version and profile bou
   assert.throws(()=>run.transition('add',[1,2]),TypeError)
   assert.deepEqual(run.transition('finish').snapshot.answer,[])
 })
+
+import {callbackCases} from '../scripts/local-callbacks.mjs'
+import totals from './local/totals.alula.json' with {type:'json'}
+import tokens from './local/tokens.alula.json' with {type:'json'}
+import poll from './local/poll.alula.json' with {type:'json'}
+
+const foldOf=t=>t.ends.rows[1].answer.value.items[0].args[2]
+
+test('callbacks replay typed histories with ordered folds and two restarts',async()=>{
+  assert.deepEqual(await replayVectors({trees:{totals,tokens,poll},cases:callbackCases()},loadLocal),
+    {cases:108,steps:648,restarts:216,terminal:108,refused:15})
+})
+
+test('callback bodies and bindings are validated before the first event',()=>{
+  for(const change of [
+    t=>foldOf(t).params=['s','s'],
+    t=>foldOf(t).params=['items','v'],
+    t=>foldOf(t).params.pop(),
+    t=>foldOf(t).body={op:'lit',value:false},
+    t=>foldOf(t).body=t.ends.rows[1].answer.value.items[1],
+    t=>t.ends.rows[0].answer.value.fn='other',
+    t=>t.states[1].rows[1].cond.args[1].body={op:'lit',value:1},
+    t=>t.states[1].rows[1].cond.args[1].body={op:'==',left:{op:'name',name:'items'},right:{op:'name',name:'items'}}
+  ]) assert.throws(()=>loadLocal(edit(totals,change)),TypeError)
+})
+
+test('an overflowing fold leaves the draft usable',()=>{
+  const run=loadLocal(totals).create()
+  run.transition('add',{values:[Number.MAX_SAFE_INTEGER]})
+  const before=run.checkpoint()
+  assert.throws(()=>run.transition('finish'),/local integer/)
+  assert.deepEqual(run.checkpoint(),before)
+  run.transition('add',{values:[-1]})
+  assert.deepEqual(run.transition('finish').snapshot.answer,[1])
+})
+
+test('any and all stop at the decisive element',()=>{
+  for(const fn of ['any','all']){
+    const machine=loadLocal(edit(totals,t=>{
+      const cond=t.states[1].rows[1].cond
+      cond.fn=fn
+      cond.args[1].body={op:fn==='any'?'>':'<',left:{op:'/',left:{op:'lit',value:1},
+        right:{op:'name',name:'v'}},right:{op:'lit',value:0}}
+    }))
+    for(const values of [[1,0],[0,1]]){
+      const run=machine.create()
+      run.transition('add',{values})
+      if(values[0]) assert.equal(run.transition('finish').snapshot.state,fn==='any'?'Debit':'Credit')
+      else assert.throws(()=>run.transition('finish'),/zero divisor/)
+    }
+  }
+})
+
+test('fold captures the outer list across restart without leaking bindings',()=>{
+  const machine=loadLocal(edit(totals,t=>{
+    foldOf(t).body={op:'+',left:{op:'name',name:'s'},right:{op:'call',fn:'length',args:[{op:'name',name:'items'}]}}
+  }))
+  const run=machine.create()
+  run.transition('add',{values:[3,2]})
+  const saved=run.checkpoint()
+  assert.throws(()=>loadLocal(totals).resume(saved),TypeError)
+  const {snapshot}=machine.resume(saved).transition('finish')
+  assert.deepEqual(snapshot.data,{items:[3,2]})
+  assert.deepEqual(snapshot.answer,[11,2])
+})
+
+test('empty inputs preserve the seed, any is false and all is true',()=>{
+  for(const tree of [totals,poll]){
+    const machine=loadLocal(edit(tree,t=>t.states[1].rows[0].cond.right.value=-1))
+    const {snapshot}=machine.create().transition('finish')
+    assert.equal(snapshot.state,tree===totals?'Credit':'Debit')
+    assert.deepEqual(snapshot.answer,tree===totals?[7,0]:[0])
+  }
+})

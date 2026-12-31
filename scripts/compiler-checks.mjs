@@ -29,6 +29,8 @@ export function verifyCompiler(check, app, compiler, identity, label = '') {
       assert.equal(result.wrongIntegerRefused,true)
       assert.deepEqual(result.vectors,{cases:108,steps:648,restarts:216,terminal:108,refused:15})
       assert.equal(result.wrongVectorRefused,true)
+      assert.deepEqual(result.callbacks,{cases:108,steps:648,restarts:216,terminal:108,refused:15})
+      assert.equal(result.wrongCallbackRefused,true)
       assert.equal(result.restarts,266)
       assert.equal(result.wrongStateRefused,true)
       assert.equal(result.digest,'65dee42088fc3650fbec8f0b5cd0f05fecf987c332aa1193ccad232b33b1cf70')
