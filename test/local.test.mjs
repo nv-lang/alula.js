@@ -197,3 +197,69 @@ test('local integers check ordering and short circuit invalid right operands',()
     assert.equal(active.transition('finish').snapshot.answer,op.length===2?2:5)
   }
 })
+
+import scores from './local/scores.alula.json' with {type:'json'}
+import labels from './local/labels.alula.json' with {type:'json'}
+import switches from './local/switches.alula.json' with {type:'json'}
+import {vectorCases,replayVectors} from '../scripts/local-vectors.mjs'
+
+test('local lists replay all three primitive types',async()=>{
+  assert.deepEqual(await replayVectors({trees:{scores,labels,switches},cases:vectorCases()},loadLocal),
+    {cases:108,steps:648,restarts:216,terminal:108,refused:15})
+})
+
+test('list inputs, returned data, terminal answers and checkpoints have separate ownership',()=>{
+  const machine=loadLocal(labels)
+  const run=machine.create()
+  const values=['b','a']
+  run.transition('add',{values})
+  values.reverse()
+  const saved=run.checkpoint()
+  const resumed=machine.resume(saved)
+  saved.data.items.length=0
+  for(const instance of [run,resumed]){
+    const {snapshot}=instance.transition('finish')
+    snapshot.answer.push('changed')
+    snapshot.data.items.reverse()
+    assert.deepEqual(instance.snapshot(),{state:'Credit',data:{items:['b','a']},answer:['b','a']})
+  }
+  assert.deepEqual(machine.create().snapshot().data.items,[])
+})
+
+test('list checkpoints reject foreign trees and malformed values',()=>{
+  const machine=loadLocal(scores)
+  const saved=machine.create().checkpoint()
+  assert.throws(()=>loadLocal(labels).resume(saved),TypeError)
+  for(const items of [[false],[1.5],[[]],[2**53],new Array(2),[null]])
+    assert.throws(()=>machine.resume({...saved,data:{items}}),TypeError)
+})
+
+test('list expressions check empty answers, mixed types, arity and calls in unreachable branches',()=>{
+  for(const mutate of [
+    t=>t.ends.rows[0].answer.value.items=[],
+    t=>t.ends.rows[0].answer.value.items[1]={op:'lit',value:true},
+    t=>t.ends.rows[0].answer.value.items[0].args.pop(),
+    t=>t.ends.rows[0].answer.value.items[0].fn='other',
+    t=>t.states[1].rows[1].cond.left.args[0]={op:'lit',value:'text'},
+    t=>t.states[0].rows[0].actions[0].value.op='*',
+    t=>t.parties[0].signals[0].fields[0].type='[]str',
+    t=>t.data[0].type='[][]int'
+  ]) assert.throws(()=>loadLocal(edit(scores,mutate)),TypeError)
+})
+
+test('list growth stops atomically at the local size limit',()=>{
+  const run=loadLocal(scores).create()
+  run.transition('add',{values:Array(65536).fill(1)})
+  const before=run.checkpoint()
+  assert.throws(()=>run.transition('add',{values:[2]}),/list size/)
+  assert.deepEqual(run.checkpoint(),before)
+  assert.deepEqual(run.transition('finish').snapshot.answer,[5,65534])
+})
+
+test('local lists require named fields and retain strict version and profile boundaries',()=>{
+  for(const loader of [load,loadDecision,loadSession]) assert.throws(()=>loader(scores),TypeError)
+  assert.throws(()=>loadLocal({...scores,alula_version:'0.39'}),TypeError)
+  const run=loadLocal(scores).create()
+  assert.throws(()=>run.transition('add',[1,2]),TypeError)
+  assert.deepEqual(run.transition('finish').snapshot.answer,[])
+})

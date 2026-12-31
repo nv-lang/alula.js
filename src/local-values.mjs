@@ -1,16 +1,22 @@
-import {exact, requireShape as check} from './shape.mjs'
+import {exact, list, requireShape as check} from './shape.mjs'
 import {checkValue, variant} from './types.mjs'
 
-// Compiled values are primitives. Enum names are always paired with a
+// Lists hold immutable primitives internally. Enum names are paired with a
 // static type, never compared across types or exposed as untagged strings.
 export function values(types) {
   const primitive = new Map([['bool','boolean'],['str','string'],['int','number']])
-  for (const name of types.keys()) check(!primitive.has(name), 'reserved type')
+  const vector = type => typeof type === 'string' && type.startsWith('[]') && primitive.has(type.slice(2))
+  const limit = 65536
+  for (const name of types.keys()) check(!primitive.has(name) && !name.startsWith('[]'), 'reserved type')
   function declared(type) {
-    check(primitive.has(type) || types.has(type), 'local type')
+    check(primitive.has(type) || types.has(type) || vector(type), 'local type')
     return type
   }
   function decode(type, value) {
+    if (vector(type)) {
+      check(list(value,'local list').length <= limit,'list size')
+      return value.map(item=>decode(type.slice(2),item))
+    }
     if (types.has(type)) {
       checkValue(value,type,types,'enum value')
       return value.name
@@ -23,10 +29,11 @@ export function values(types) {
     return value
   }
   function encode(type, value) {
+    if (vector(type)) return value.slice()
     return types.has(type) ? {$variant:type,name:value} : value
   }
 
-  function expression(node, scope, reads) {
+  function expression(node, scope, reads, expected) {
     switch (node?.op) {
       case 'lit': {
         exact(node,['op','value'],'literal')
@@ -46,6 +53,28 @@ export function values(types) {
         if (!field.bound) reads.add(node.name)
         return {type:field.type, get:env => env.get(node.name)}
       }
+      case 'list': {
+        exact(node,['op','items'],'list literal')
+        check(list(node.items,'list items').length <= limit,'list size')
+        const items = node.items.map(item=>expression(item,scope,reads))
+        const type = items.length ? '[]'+items[0].type : expected
+        check(vector(type) && items.every(item=>item.type === type.slice(2)),'list type')
+        return {type,get:env=>items.map(item=>item.get(env))}
+      }
+      case 'call': {
+        exact(node,['op','fn','args'],'local call')
+        const args = list(node.args,'arguments')
+        if (node.fn === 'length') {
+          check(args.length === 1,'length arity')
+          const arg = expression(args[0],scope,reads)
+          check(vector(arg.type),'length input')
+          return {type:'int',get:env=>arg.get(env).length}
+        }
+        check((node.fn === 'min' || node.fn === 'max') && args.length === 2,'integer function')
+        const [a,b] = args.map(arg=>compile(arg,'int',scope,reads))
+        const fn = node.fn === 'min' ? Math.min : Math.max
+        return {type:'int',get:env=>fn(a(env),b(env))}
+      }
       case 'neg': {
         exact(node,['op','operand'],'negation')
         const get = compile(node.operand,'int',scope,reads)
@@ -54,7 +83,17 @@ export function values(types) {
       case '+': case '-': case '*': case '/': case '%':
       case '<': case '>': case '<=': case '>=': {
         exact(node,['op','left','right'],'integer expression')
-        const left = compile(node.left,'int',scope,reads)
+        const lhs = expression(node.left,scope,reads)
+        if (node.op === '+' && vector(lhs.type)) {
+          const rhs = compile(node.right,lhs.type,scope,reads)
+          return {type:lhs.type,get(env) {
+            const a = lhs.get(env), b = rhs(env)
+            check(a.length+b.length <= limit,'list size')
+            return a.concat(b)
+          }}
+        }
+        check(lhs.type === 'int','integer operand')
+        const left = lhs.get
         const right = compile(node.right,'int',scope,reads)
         const compare = ['<','>','<=','>='].includes(node.op)
         return {type:compare?'bool':'int',get(env) {
@@ -81,7 +120,11 @@ export function values(types) {
         const left = expression(node.left,scope,reads)
         const right = compile(node.right,left.type,scope,reads)
         if (node.op === '==' || node.op === '!=') {
-          return {type:'bool', get:env => (left.get(env) === right(env)) === (node.op === '==')}
+          return {type:'bool',get(env) {
+            const a = left.get(env), b = right(env)
+            const same = vector(left.type) ? a.length === b.length && a.every((v,i)=>v === b[i]) : a === b
+            return same === (node.op === '==')
+          }}
         }
         check(left.type === 'bool','logical operand')
         return {type:'bool', get:node.op === 'and'
@@ -92,7 +135,7 @@ export function values(types) {
     }
   }
   function compile(node, type, scope, reads) {
-    const expr = expression(node,scope,reads)
+    const expr = expression(node,scope,reads,type)
     check(expr.type === type, 'expression type')
     return expr.get
   }

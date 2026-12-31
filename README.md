@@ -132,6 +132,11 @@ division, remainder or a zero answer. An invalid arithmetic step leaves
 the previous checkpoint intact. Older SDKs can reject integer trees even
 when both packages have the same development version.
 
+[Local scalar lists](docs/canon.md#local-scalar-lists) support `[]int`, `[]str` and `[]bool`.
+For example, Scores appends `run.transition('add', {values:[4,7]})` to its
+list and branches on the length at finish. The SDK limits each list to
+65,536 elements. A rejected update leaves the last checkpoint intact.
+
 ## Verification
 
 Use Node 24 and npm. Set all five executables for the native comparisons.

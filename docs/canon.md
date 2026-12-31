@@ -42,8 +42,8 @@ the original entry points. L has the following independent acceptance rules.
 | Reference | L behaviour | Boundary |
 |---|---|---|
 | SPEC §§1, 6 | Explicit 0.38 machine, named states and parties | No absent version, source parsing, input or general metadata |
-| §2 | Safe integer, boolean, string and fieldless enum data, named signal fields | No floats, records as data, collections or optional values |
-| §3 | Literals, enum constructors, names, integer arithmetic and ordering, typed equality and inequality, `not`, `and`, `or` | Pure expressions only |
+| §2 | Safe integer, boolean, string and fieldless enum data, flat lists of int, bool or str, named signal fields | No floats, records as data, nested lists or optional values |
+| §3 | Literals, enum constructors, names, integer arithmetic and ordering, min, max, length, list concatenation, typed equality and inequality, `not`, `and`, `or` | Pure expressions only |
 | §§4.1–4.4 | Initial appeal, one row per globally unique signal per state, same-state actions and named bindings | Only free input and human signal declarations. Human counter names are checked, with no gate or counter execution |
 | §4.5 | Operation states rejected | No tools or host calls |
 | §4.6 | Acyclic immediate forks in row order, first matching condition and final else | No automatic cycles or automatic initial state |
@@ -629,3 +629,9 @@ The Product grid now derives the signed remainder from the mapped value. The vot
 Ledger and Balance exercise the local interpreter on two compiled programs. The test generator supplies 170 histories with two updates, two JSON restarts and a terminal transition each. It compares all 1,020 steps with native expectations and checks terminal recovery separately in the SDK. These cases are separate from the 113 examples. A wrong answer must fail in the native runner.
 
 Local integers use safe JavaScript numbers at the API boundary. Arithmetic uses BigInt, including signed division truncated toward zero and remainder with the dividend's sign. Each intermediate must fit the safe range. Division by zero and overflow raise TypeError when evaluated. Failed assignments, guards or final answers leave the pre-event state intact. This is a local SDK error contract, with no claim of native diagnostic equivalence or support for the full native integer width.
+
+### Local scalar lists
+
+Scores, Labels and Switches cover 108 generated histories with 648 steps. Each compares a start, two updates, two restarts and an answer against native expectations. Terminal restoration and malformed inputs are checked separately in the SDK. Single-field native input takes the value directly. The JS transition takes a named record.
+
+List values are homogeneous and limited to 65,536 elements in this SDK profile. Concatenation, literals, decoded fields and restored data enforce the same bound. Ordered equality includes duplicates. A typed empty data initializer or right operand is allowed. A bare empty answer is rejected (AL-85). Integer min and max take two operands. Length accepts one list. Enum lists, nested lists and higher-order functions remain outside this local profile.

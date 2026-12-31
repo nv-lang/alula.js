@@ -679,7 +679,16 @@ Base a8d1a9b4883bfd6bd127d79ca61b9f35f0fe015f. Continue from the accepted Trunca
 
 - [x] Interpret integer literals, signal bindings, arithmetic, ordering and results in the local interpreter without machine-specific branches.
 - [x] Generate 170 signed histories and exercise arithmetic failure before commit, checkpoint isolation and recovery.
-- [ ] Independent acceptance with pinned 0.38, isolated 0.39 RC (format 0.38), installed pair and three browsers.
+- [x] Independent acceptance with pinned 0.38, isolated 0.39 RC (format 0.38), installed pair and three browsers.
 - [ ] Extend the shared evaluator to composite data and built-ins with differential programs.
 - [ ] Close event protocol, journal and value codec gaps with native replay and failure coverage.
 - [ ] Run differential compatibility checks on every candidate compiler before any pin change.
+
+## Vectors 0.38
+
+Base 367cdb4616bfc0e9e5acb3d8ae8abc55e376e470. Integers completed with two stable reads.
+
+- [x] Interpret flat scalar lists, typed equality, concatenation, length and integer min/max.
+- [x] Compare 108 histories against native expectations, including empty inputs, signed integers, order, duplicates and two restarts.
+- [x] Test isolation of records and answers, malformed trees and atomic refusal at the local list limit.
+- [ ] Independent acceptance with installed archives, browsers, pinned 0.38 and published 0.39.0 (format 0.38).

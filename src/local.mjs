@@ -139,6 +139,7 @@ export function loadLocal(source) {
     exact(row.when,['op','value'],'answer condition')
     exact(row.answer,['kind','value'],'answer')
     check(row.when.op === 'lit' && row.when.value === true && row.answer.kind === 'answer','answer kind')
+    check(row.answer.value?.op !== 'list' || row.answer.value.items?.length,'untyped empty answer')
     answers.set(row.state,codec.compile(row.answer.value,result,data,readsByState.get(row.state)))
   }
   for (const [name,state] of states) {
