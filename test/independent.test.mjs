@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {loadNested} from 'alula/nested'
-import {productNames,productCases,productInvalid,finiteNames,finiteCases,finiteInvalid,domainNames,domainCases,domainInvalid,discNames,discCases,discInvalid,residueNames,residueCases,residueInvalid,divisorNames,divisorCases,divisorInvalid,rootNames,rootCases,rootInvalid,dependentNames,dependentCases,dependentInvalid,quadNames,quadCases,quadInvalid,linearNames,linearCases,linearInvalid,affineNames,affineCases,affineInvalid,offsetNames,offsetCases,offsetInvalid,repeatedNames,repeatedCases,repeatedInvalid,gapBoundNames,gapBoundCases,gapBoundInvalid,signedBoundNames,signedBoundCases,signedBoundInvalid,choiceBoundNames,choiceBoundCases,choiceBoundInvalid,predicateBoundNames,predicateBoundCases,predicateBoundInvalid,matchBoundNames,matchBoundCases,matchBoundInvalid,foldResultNames,foldResultCases,foldResultInvalid,rowBoundNames,rowBoundCases,rowBoundInvalid,listBoundNames,listBoundCases,listBoundInvalid,intFoldNames,intFoldCases,intFoldInvalid,typedJoinNames,typedJoinCases,typedJoinInvalid,listJoinNames,listJoinCases,listJoinInvalid,optionalEqualityNames,optionalEqualityCases,optionalEqualityInvalid,optionalMapNames,optionalMapCases,optionalMapInvalid,layerGuardNames,layerGuardCases,layerGuardInvalid,optionalReduceNames,optionalReduceCases,optionalReduceInvalid,optionalOpNames,optionalOpCases,optionalOpInvalid,optionalItemNames,optionalItemCases,optionalItemInvalid,emptyListNames,emptyListCases,emptyListInvalid,rowCompareNames,rowCompareCases,rowCompareInvalid,rowFoldNames,rowFoldCases,rowFoldInvalid,rowSearchNames,rowSearchCases,rowSearchInvalid,rowOpNames,rowOpCases,rowOpInvalid,rowNames,rowCases,rowInvalid,sequenceNames,sequenceCases,sequenceInvalid,equalityNames,equalityCases,equalityInvalid,coalesceNames,coalesceCases,coalesceInvalid,layerNames,layerCases,layerInvalid,presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
+import {truncNames,truncCases,truncInvalid,productNames,productCases,productInvalid,finiteNames,finiteCases,finiteInvalid,domainNames,domainCases,domainInvalid,discNames,discCases,discInvalid,residueNames,residueCases,residueInvalid,divisorNames,divisorCases,divisorInvalid,rootNames,rootCases,rootInvalid,dependentNames,dependentCases,dependentInvalid,quadNames,quadCases,quadInvalid,linearNames,linearCases,linearInvalid,affineNames,affineCases,affineInvalid,offsetNames,offsetCases,offsetInvalid,repeatedNames,repeatedCases,repeatedInvalid,gapBoundNames,gapBoundCases,gapBoundInvalid,signedBoundNames,signedBoundCases,signedBoundInvalid,choiceBoundNames,choiceBoundCases,choiceBoundInvalid,predicateBoundNames,predicateBoundCases,predicateBoundInvalid,matchBoundNames,matchBoundCases,matchBoundInvalid,foldResultNames,foldResultCases,foldResultInvalid,rowBoundNames,rowBoundCases,rowBoundInvalid,listBoundNames,listBoundCases,listBoundInvalid,intFoldNames,intFoldCases,intFoldInvalid,typedJoinNames,typedJoinCases,typedJoinInvalid,listJoinNames,listJoinCases,listJoinInvalid,optionalEqualityNames,optionalEqualityCases,optionalEqualityInvalid,optionalMapNames,optionalMapCases,optionalMapInvalid,layerGuardNames,layerGuardCases,layerGuardInvalid,optionalReduceNames,optionalReduceCases,optionalReduceInvalid,optionalOpNames,optionalOpCases,optionalOpInvalid,optionalItemNames,optionalItemCases,optionalItemInvalid,emptyListNames,emptyListCases,emptyListInvalid,rowCompareNames,rowCompareCases,rowCompareInvalid,rowFoldNames,rowFoldCases,rowFoldInvalid,rowSearchNames,rowSearchCases,rowSearchInvalid,rowOpNames,rowOpCases,rowOpInvalid,rowNames,rowCases,rowInvalid,sequenceNames,sequenceCases,sequenceInvalid,equalityNames,equalityCases,equalityInvalid,coalesceNames,coalesceCases,coalesceInvalid,layerNames,layerCases,layerInvalid,presenceNames,presenceCases,presenceInvalid,optionalNames,optionalCases,optionalInvalid,searchNames,searchCases,searchInvalid,foldNames,foldCases,foldInvalid,listNames,listCases,listInvalid,boundNames,boundCases,boundInvalid,blockNames,blockCases,blockInvalid,conditionalNames,conditionalCases,conditionalInvalid,arithmeticCases,arithmeticNames,arithmeticInvalid,arithmeticRefusals,dashboardControl,logicNames,logicCases,schemaNames,schemaCases,compositeNames,compositeCases,panelNames,panelCases,recordCases,recordChecks,childNames,childCases,resultCases,independentCases,nativeNested,nestedTrace,checkNested,groupCases} from '../scripts/nested-cases.mjs'
 const cli=process.env.ALULA_CLI_038
 
 test('Compile independent sources from scratch and reject an unbound name',{skip:!cli},async()=>{
@@ -13,7 +13,7 @@ test('Compile independent sources from scratch and reject an unbound name',{skip
   try {
     const compile=name=>spawnSync(resolve(cli),['compile',name+'.alula.md','-o',name+'.alula.json','--force'],{cwd,encoding:'utf8',timeout:30000})
     const root='test/independent'
-    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames,...layerNames,...coalesceNames,...equalityNames,...sequenceNames,...rowNames,...rowOpNames,...rowSearchNames,...rowFoldNames,...rowCompareNames,...emptyListNames,...optionalItemNames,...optionalOpNames,...optionalReduceNames,...layerGuardNames,...optionalMapNames,...optionalEqualityNames,...listJoinNames,...typedJoinNames,...intFoldNames,...listBoundNames,...rowBoundNames,...foldResultNames,...matchBoundNames,...predicateBoundNames,...choiceBoundNames,...signedBoundNames,...gapBoundNames,...repeatedNames,...offsetNames,...affineNames,...linearNames,...quadNames,...dependentNames,...rootNames,...divisorNames,...residueNames,...discNames,...domainNames,...finiteNames,...productNames]
+    const machines=['Caption','IndexCard','Rating','Consent','Inspect','Decide','Transcribe','Measure',...childNames,...panelNames,...compositeNames,...schemaNames,...logicNames,...arithmeticNames,...conditionalNames,...blockNames,...boundNames,...listNames,...foldNames,...searchNames,...optionalNames,...presenceNames,...layerNames,...coalesceNames,...equalityNames,...sequenceNames,...rowNames,...rowOpNames,...rowSearchNames,...rowFoldNames,...rowCompareNames,...emptyListNames,...optionalItemNames,...optionalOpNames,...optionalReduceNames,...layerGuardNames,...optionalMapNames,...optionalEqualityNames,...listJoinNames,...typedJoinNames,...intFoldNames,...listBoundNames,...rowBoundNames,...foldResultNames,...matchBoundNames,...predicateBoundNames,...choiceBoundNames,...signedBoundNames,...gapBoundNames,...repeatedNames,...offsetNames,...affineNames,...linearNames,...quadNames,...dependentNames,...rootNames,...divisorNames,...residueNames,...discNames,...domainNames,...finiteNames,...productNames,...truncNames]
     for(const f of ['libs','registry.md','journal.md',...machines.map(n=>n+'.alula.md')])
       cpSync(join(root,f),join(cwd,f),{recursive:true})
     for(const name of machines) {
@@ -1756,6 +1756,22 @@ test('Predicate bounds use both sides of a negated disjunction without widening 
   await assert.rejects(loadNested(suite.pair),TypeError)
 })
 
+test('Truncate checks in group results match CLI across restarts',{skip:!cli},async()=>{
+  for(const name of truncNames) {
+    const suite=truncCases(name)
+    const runs=await nestedTrace(suite,loadNested)
+    assert.equal(runs.flat().length,63)
+    const cases=checkNested(suite,runs)
+    nativeNested(cli,suite,cases)
+    cases[0].steps.at(-1).expect.outcome='answer:{}'
+    nativeNested(cli,suite,[cases[0]],/outcome:/)
+  }
+})
+
+test('Truncate checks with invalid operands are checked',async()=>{
+  assert.equal(await arithmeticRefusals(truncInvalid(),loadNested),16)
+})
+
 test('Product checks in group results match CLI across restarts',{skip:!cli},async()=>{
   for(const name of productNames) {
     const suite=productCases(name)
@@ -2788,7 +2804,7 @@ for(const [i,name] of productNames.entries()) test('Product divisor grid '+name,
   const literal=i>=2?d.left:d.right
   const possible=new Set()
   for(let v=-4;v<=4;v++) for(let a=0;a<3;a++) for(let b=0;b<2;b++)
-    for(let r=-1;r<=1;r++) possible.add(v**[2,3,4,2][i]+a+b+(i>=2?r:0))
+    possible.add(v**[2,3,4,2][i]+a+b+(i>=2?v%2:0))
   for(let n=-30;n<=30;n++){
     literal.value=n
     if(possible.has(n)) await assert.rejects(loadNested(pair),TypeError)
@@ -2804,5 +2820,27 @@ test('Product residue proof handles four inputs beyond the enumeration budget an
   d.left.value=15
   await loadNested(pair)
   d.left.value=16
+  await assert.rejects(loadNested(pair),TypeError)
+})
+
+for(const [i,name] of truncNames.entries()) test('Truncate signed target grid '+name,async()=>{
+  const {pair}=truncCases(name)
+  const d=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+  const literal=i>=2?d.left:d.right
+  const input=(i>=2?d.right:d.left).right
+  for(const divisor of [-5,-3,-2,-1,1,2,3,5]){
+    input.right.value=divisor
+    const possible=new Set()
+    for(let v=-4;v<=4;v++){
+      const term=i%2?Math.trunc(v/divisor):v%divisor
+      possible.add(i===1?v+term:v-term)
+    }
+    for(let n=-8;n<=8;n++){
+      literal.value=n
+      if(possible.has(n)) await assert.rejects(loadNested(pair),TypeError)
+      else await loadNested(pair)
+    }
+  }
+  input.right.value=0
   await assert.rejects(loadNested(pair),TypeError)
 })

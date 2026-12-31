@@ -663,4 +663,12 @@ Base 1ddbcfcc6070133f36a8a818519c419dd61e9a79. Resumed after Finite acceptance.
 
 - [x] Reproduce conservative refusals and verify three and four inputs across restarts against native 0.38.
 - [x] Compare 244 target values against direct enumeration. Check a modular proof beyond the finite budget and refuse reachable zeros.
+- [x] Independent acceptance of CLI traces, package, browsers and adjacent rollback.
+
+## Truncate 0.38
+
+Base 4210a9f687ba76c7d622180f451351240df0696c. Product completed with two stable queue reads.
+
+- [x] Reproduce four refusals and check signed quotients and remainders against CLI across restarts.
+- [x] Check 544 targets with signed divisors, reject zero intermediates and derive the Product remainder from the same input.
 - [ ] Independent acceptance of CLI traces, package, browsers and adjacent rollback.

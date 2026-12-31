@@ -348,44 +348,61 @@ function baseRange({scale,offset},{min,max}) {
 // all assignments, sharing a slot only for identical pure subexpressions.
 // Division, remainder and calls are opaque: truncation is not modular.
 function excludesZero(node,inferred) {
-  let budget=32
-  const slots=new Map()
-  const domains=[]
-  function compile(x) {
-    if(--budget<0) return null
-    if(x.op==='lit') {
-      const value=BigInt(x.value)
-      return (inputs,m)=>value%m
-    }
-    if(x.op==='neg') {
-      const child=compile(x.operand)
-      return child&&((inputs,m)=>-child(inputs,m))
-    }
-    if(['+','-','*'].includes(x.op)) {
-      const left=compile(x.left),right=compile(x.right)
-      if(!left||!right) return null
-      return (inputs,m)=>{
-        const l=left(inputs,m),r=right(inputs,m)
-        return (x.op==='+'?l+r:x.op==='-'?l-r:l*r)%m
+  let hasTruncation=false
+  return proveNonzero(false)||(hasTruncation&&proveNonzero(true))
+
+  function proveNonzero(expand) {
+    let budget=32
+    const slots=new Map()
+    const domains=[]
+    function compile(x) {
+      if(--budget<0) return null
+      if(x.op==='lit') {
+        const value=BigInt(x.value)
+        return (inputs,m)=>value%m
       }
+      if(x.op==='neg') {
+        const child=compile(x.operand)
+        return child&&((inputs,m)=>-child(inputs,m))
+      }
+      if(['+','-','*'].includes(x.op)) {
+        const left=compile(x.left),right=compile(x.right)
+        if(!left||!right) return null
+        return (inputs,m)=>{
+          const l=left(inputs,m),r=right(inputs,m)
+          return (x.op==='+'?l+r:x.op==='-'?l-r:l*r)%m
+        }
+      }
+      // Only expand direct local truncations in the exact pass. Neither
+      // division nor remainder commutes with modular reduction.
+      const truncation=(x.op==='/'||x.op==='%')&&x.left.op==='name'&&x.right.op==='lit'
+      if(truncation) hasTruncation=true
+      if(expand&&truncation) {
+        const divisor=BigInt(x.right.value)
+        if(!divisor||--budget<0) return null
+        const input=compile(x.left)
+        if(!input) return null
+        return x.op==='/'?values=>input(values)/divisor:values=>input(values)%divisor
+      }
+      const key=canonical(x)
+      if(!slots.has(key)) {
+        slots.set(key,slots.size)
+        domains.push(inferred.get(x))
+      }
+      const index=slots.get(key)
+      return inputs=>inputs[index]
     }
-    const key=canonical(x)
-    if(!slots.has(key)) {
-      slots.set(key,slots.size)
-      domains.push(inferred.get(x))
+    const evaluate=compile(node)
+    if(!evaluate) return false
+    if(expand) return finiteNonzero(domains,evaluate,1n<<53n)
+    for(const m of [4n,3n,5n,7n]) {
+      if(m**BigInt(slots.size)>256n) continue
+      const residues=Array.from({length:slots.size},()=>interval(0n,m-1n))
+      if(finiteNonzero(residues,evaluate,m)) return true
     }
-    const index=slots.get(key)
-    return inputs=>inputs[index]
+    if(slots.size===1&&noIntegerRoot(node,domains[0])) return true
+    return finiteNonzero(domains,evaluate,1n<<53n)
   }
-  const evaluate=compile(node)
-  if(!evaluate) return false
-  for(const m of [4n,3n,5n,7n]) {
-    if(m**BigInt(slots.size)>256n) continue
-    const residues=Array.from({length:slots.size},()=>interval(0n,m-1n))
-    if(finiteNonzero(residues,evaluate,m)) return true
-  }
-  if(slots.size===1&&noIntegerRoot(node,domains[0])) return true
-  return finiteNonzero(domains,evaluate,1n<<53n)
 }
 
 // Domains may be correlated. A proof must cover their full product.

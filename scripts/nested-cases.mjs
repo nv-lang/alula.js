@@ -2412,3 +2412,26 @@ export function productInvalid(){
     return pair
   }))
 }
+
+export const truncNames=['TruncRemainder','TruncDivision','TruncSigned','TruncReverse']
+export function truncCases(name){
+  const i=truncNames.indexOf(name)
+  return countCases(name,(ok,lost)=>{
+    const shares=[-4,-3,-2,-1,0,1,2,3,4,ok-2].filter(n=>n>=-4&&n<=4).map(n=>{
+      const v=BigInt(n)
+      const d=[v-v%3n-1n,v+v/2n-2n,-1n-(v-v%(-3n)),-2n-(v-v/(-2n))][i]
+      return Number(i%2?(v+17n)%d:(v+17n)/d)
+    })
+    return 'answer:'+JSON.stringify({$record:name.slice(5)+'Trunc',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function truncInvalid(){
+  return truncNames.flatMap((name,i)=>[-4,-1,0,4].map(v=>{
+    const {pair}=truncCases(name)
+    const d=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    const literal=i>=2?d.left:d.right
+    literal.value=i%2?v+Math.trunc(v/2):v-v%3
+    return pair
+  }))
+}

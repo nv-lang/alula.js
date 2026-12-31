@@ -954,3 +954,5 @@ For a filtered integer list the loader can also use [the inferred input interval
 For [small integer domains](docs/canon.md#finite-divisor-domains), division and remainder also support expressions such as `v * v * v - 29` on −4…4. The loader can check up to 256 combinations of bounded inputs. Earlier overflow and zero checks still apply to every intermediate.
 
 [Multi-input divisors](docs/canon.md#products-of-integer-domains) can combine mapped values with remainders of several collection lengths. Each proof is limited to 256 combinations.
+
+[Correlated division and remainder](docs/canon.md#correlated-integer-quotients-and-remainders) can prove that `v - v % 3 - 1` is a safe divisor on −4…4, including negative values.

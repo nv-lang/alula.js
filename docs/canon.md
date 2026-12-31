@@ -617,3 +617,9 @@ When earlier proofs are inconclusive, the loader checks at most 256 combinations
 ### Products of integer domains
 
 ProductSquare, ProductCube, ProductFourth and ProductReverse exercise three or four inputs, including independent vote and absence counts. Each has 11 histories and 63 steps. The loader tries complete residue products for moduli 4, 3, 5 and 7, skipping any product above 256 combinations. The final interval product has the same limit. Each proof must cover all combinations. A zero for an impossible combination can therefore still block loading. Identical expressions share their input slot. The 32-node budget, intermediate overflow checks and runtime arithmetic are unchanged.
+
+### Correlated integer quotients and remainders
+
+TruncDivision, TruncRemainder, TruncSigned and TruncReverse cover 44 histories and 252 steps. When the preceding checks are inconclusive, a second finite pass can evaluate a named integer divided by a nonzero integer literal, or its remainder, using the same input slot as the original variable. The pass uses BigInt truncation toward zero. It never evaluates division on modular residues. Both operands count toward the 32-node limit and the full product stays capped at 256 assignments per pass. Other forms remain opaque. Every intermediate must independently pass inference.
+
+The Product grid now derives the signed remainder from the mapped value. The vote and absence counts still vary independently. The Truncate grid checks 544 combinations of signed constants and targets plus four refusals of an inner zero divisor.
