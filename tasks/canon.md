@@ -654,5 +654,13 @@ Base 747c076647734171d26c8c901078e4870655896e. Two stable queue reads after merg
 
 - [x] Reproduce conservative refusals for cubic, quartic and two-input divisors.
 - [x] Check direct enumeration, correlated subexpressions, reachable zeros and the 256-combination budget.
-- [ ] Independent acceptance of CLI traces, package, browsers and adjacent rollback.
+- [x] Independent acceptance of CLI traces, package, browsers and adjacent rollback.
 - [x] Preserve two timed out attempts. Allow 480 seconds for source, package and browser suites, including up to 420 seconds for the installed tests.
+
+## Product 0.38
+
+Base 1ddbcfcc6070133f36a8a818519c419dd61e9a79. Resumed after Finite acceptance.
+
+- [x] Reproduce conservative refusals and verify three and four inputs across restarts against native 0.38.
+- [x] Compare 244 target values against direct enumeration. Check a modular proof beyond the finite budget and refuse reachable zeros.
+- [ ] Independent acceptance of CLI traces, package, browsers and adjacent rollback.

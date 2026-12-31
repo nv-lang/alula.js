@@ -951,4 +951,6 @@ The loader also checks [integer roots of quadratic divisors](docs/canon.md#integ
 
 For a filtered integer list the loader can also use [the inferred input intervals](docs/canon.md#restricted-domains-of-polynomial-divisors). On −4…4, the only integral root of `v * (2 * v + 3) - 35` is −5. Extending the input to include −5 makes that divisor unsafe.
 
-For [small integer domains](docs/canon.md#finite-divisor-domains), division and remainder also support expressions such as `v * v * v - 29` on −4…4. The loader can check up to 256 combinations of two bounded inputs. Earlier overflow and zero checks still apply to every intermediate.
+For [small integer domains](docs/canon.md#finite-divisor-domains), division and remainder also support expressions such as `v * v * v - 29` on −4…4. The loader can check up to 256 combinations of bounded inputs. Earlier overflow and zero checks still apply to every intermediate.
+
+[Multi-input divisors](docs/canon.md#products-of-integer-domains) can combine mapped values with remainders of several collection lengths. Each proof is limited to 256 combinations.

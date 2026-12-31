@@ -355,17 +355,17 @@ function excludesZero(node,inferred) {
     if(--budget<0) return null
     if(x.op==='lit') {
       const value=BigInt(x.value)
-      return (a,b,m)=>value%m
+      return (inputs,m)=>value%m
     }
     if(x.op==='neg') {
       const child=compile(x.operand)
-      return child&&((a,b,m)=>-child(a,b,m))
+      return child&&((inputs,m)=>-child(inputs,m))
     }
     if(['+','-','*'].includes(x.op)) {
       const left=compile(x.left),right=compile(x.right)
       if(!left||!right) return null
-      return (a,b,m)=>{
-        const l=left(a,b,m),r=right(a,b,m)
+      return (inputs,m)=>{
+        const l=left(inputs,m),r=right(inputs,m)
         return (x.op==='+'?l+r:x.op==='-'?l-r:l*r)%m
       }
     }
@@ -374,39 +374,41 @@ function excludesZero(node,inferred) {
       slots.set(key,slots.size)
       domains.push(inferred.get(x))
     }
-    if(slots.size>2) return null
-    return slots.get(key)===0?a=>a:(_,b)=>b
+    const index=slots.get(key)
+    return inputs=>inputs[index]
   }
   const evaluate=compile(node)
   if(!evaluate) return false
-  moduli: for(const m of [4n,3n,5n,7n]) {
-    for(let a=0n;a<m;a++) for(let b=0n;b<(slots.size===2?m:1n);b++)
-      if(evaluate(a,b,m)===0n) continue moduli
-    return true
+  for(const m of [4n,3n,5n,7n]) {
+    if(m**BigInt(slots.size)>256n) continue
+    const residues=Array.from({length:slots.size},()=>interval(0n,m-1n))
+    if(finiteNonzero(residues,evaluate,m)) return true
   }
   if(slots.size===1&&noIntegerRoot(node,domains[0])) return true
-  return finiteNonzero(domains,evaluate)
+  return finiteNonzero(domains,evaluate,1n<<53n)
 }
 
-// The inferred sets overapproximate actual values. Check their entire
-// Cartesian product, even when the two inputs might be correlated.
-// The same compiled expression can be used without loss: every validated
-// intermediate lies strictly between -2^53 and 2^53.
-function finiteNonzero(domains,evaluate) {
+// Domains may be correlated. A proof must cover their full product.
+// For the final check every validated intermediate has magnitude < 2^53.
+function finiteNonzero(domains,evaluate,modulus) {
   let size=1n
   for(const domain of domains) {
     if(domain?.type!=='int') return false
     size*=parts(domain).reduce((n,r)=>n+r.max-r.min+1n,0n)
     if(size>256n) return false
   }
-  function* values(domain) {
-    if(!domain) { yield 0n; return }
-    for(const {min,max} of parts(domain))
-      for(let v=min;v<=max;v++) yield v
+  const inputs=[]
+  function visit(index) {
+    if(index===domains.length) return evaluate(inputs,modulus)!==0n
+    for(const {min,max} of parts(domains[index])) {
+      for(let v=min;v<=max;v++) {
+        inputs[index]=v
+        if(!visit(index+1)) return false
+      }
+    }
+    return true
   }
-  for(const a of values(domains[0])) for(const b of values(domains[1]))
-    if(evaluate(a,b,1n<<53n)===0n) return false
-  return true
+  return visit(0)
 }
 
 // Called only after the residue walk verified one shared opaque integer

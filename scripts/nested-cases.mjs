@@ -2389,3 +2389,26 @@ export function finiteInvalid(){
     return pair
   }))
 }
+
+export const productNames=['ProductSquare','ProductCube','ProductFourth','ProductReverse']
+export function productCases(name){
+  const i=productNames.indexOf(name)
+  return countCases(name,(ok,lost)=>{
+    const shares=[-4,-3,-2,-1,0,1,2,3,4,ok-2].filter(n=>n>=-4&&n<=4).map(n=>{
+      const v=BigInt(n),r=BigInt(ok%3+lost%2)
+      const d=[v*v+r-13n,v**3n+r-19n,30n-v**4n-r-v%2n,14n-v*v-r-v%2n][i]
+      return Number(i%2?(v+17n)%d:(v+17n)/d)
+    })
+    return 'answer:'+JSON.stringify({$record:name.slice(7)+'Product',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function productInvalid(){
+  return productNames.flatMap((name,i)=>[0,1,2,4].map(v=>{
+    const {pair}=productCases(name)
+    const d=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    const literal=i>=2?d.left:d.right
+    literal.value=v**[2,3,4,2][i]+(i>=2?v%2:0)
+    return pair
+  }))
+}
