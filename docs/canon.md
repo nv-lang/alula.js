@@ -573,3 +573,9 @@ This extra analysis visits up to 64 nodes across the operands per comparison and
 QuadDist, QuadDiff, QuadSquare and QuadMixed cover 44 histories and 252 steps. When linear reasoning is inconclusive, the loader can distribute products of integer sums and differences. It compares exact coefficients of constant, single and paired terms. Calls, divisions and remainders remain opaque. Each original intermediate must be safe before any cancellation.
 
 This extra check permits up to 64 visited expression nodes including the comparison root and 64 term multiplications in total. It discards the proof on a larger expansion, a term with more than two variable factors or a product coefficient outside the safe integer range. Ordinary interval checks still apply. The limit can cause a conservative refusal.
+
+### Dependent integer factors in group summaries
+
+PairDelta, PairReverse, PairScaled and PairSkew cover 44 histories and 252 steps. When two affine factors share the same integer expression and both scales are nonzero, the loader intersects their inverse integer ranges for each pair of segments. It evaluates both endpoints and the integers around the quadratic vertex using BigInt. The original operands must pass every intermediate safety check. Inputs with unrelated bases retain independent bounds.
+
+For integers from −4 through 4, (v + a)(v − a) fits at a = 94906265 and exceeds the safe range at 94906266. The shifted product (v + a)(v − a + 1) still fits at 94906266. Tests enumerate every input and compare 36 signed coefficient combinations against exhaustive extrema. A range can still include unattainable intermediate values.

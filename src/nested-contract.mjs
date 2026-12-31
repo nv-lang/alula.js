@@ -333,6 +333,33 @@ function affine(node) {
   }
   return {base:canonical(node),scale,offset}
 }
+// Invert each factor's already validated range over the shared integer
+// base. BigInt division truncates toward zero, so compute floor and ceiling explicitly.
+function floorRatio(n,d) {
+  if(d<0n) return floorRatio(-n,-d)
+  return n/d-(n%d<0n?1n:0n)
+}
+function baseRange({scale,offset},{min,max}) {
+  const low=(scale>0n?min:max)-offset
+  const high=(scale>0n?max:min)-offset
+  return {min:-floorRatio(-low,scale),max:floorRatio(high,scale)}
+}
+function dependentProduct(left,right,a,b) {
+  const quadratic=left.scale*right.scale
+  const linear=left.scale*right.offset+right.scale*left.offset
+  const vertex=floorRatio(-linear,2n*quadratic)
+  const ranges=[]
+  for(const x of parts(a)) for(const y of parts(b)) {
+    const l=baseRange(left,x),r=baseRange(right,y)
+    const min=l.min>r.min?l.min:r.min
+    const max=l.max<r.max?l.max:r.max
+    if(min>max) continue
+    const values=[min,max,vertex,vertex+1n].filter(v=>v>=min&&v<=max)
+      .map(v=>(left.scale*v+left.offset)*(right.scale*v+right.offset))
+    ranges.push(interval(values.reduce((p,q)=>p<q?p:q),values.reduce((p,q)=>p>q?p:q)))
+  }
+  return ranges.length?combine(ranges):bounds('*',a,b)
+}
 // Prove a constant sum or difference without rewriting the runtime tree.
 // Budget exhaustion discards the entire proof, including partial cancellations.
 function linearConstant(left,right,add) {
@@ -834,6 +861,8 @@ function summaryReads(schema,value,collections,t) {
           if(x.op==='+'&&left.scale===-right.scale) return interval(left.offset+right.offset)
           if(['*','/','%'].includes(x.op)&&left.scale===right.scale&&left.offset===right.offset)
             return repeatedBounds(x.op,a)
+          if(x.op==='*'&&left.scale!==0n&&right.scale!==0n)
+            return dependentProduct(left,right,a,b)
         }
         const constant=linearConstant(x.left,x.right,x.op==='+')??quadraticConstant(x.left,x.right,x.op==='+')
         if(constant!==null) {

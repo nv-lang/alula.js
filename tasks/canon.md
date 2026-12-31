@@ -598,4 +598,12 @@ Base 6aed977f2f4567342cace03342b13118f989113f. Both queue reads stable.
 
 - [x] Check bounded products of sums, differences of squares, cross terms and signed products.
 - [x] Exercise lost terms, signs, overflow, zero divisors, the 64/65 product boundary, CLI replay and changed checkpoint identity.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Dependent 0.38
+
+Base df9e8197d9b01893e7c7f14ad97715fae936e682. Both queue reads stable.
+
+- [x] Reproduce the conservative refusal on the previous SDK. Check both factor orders for 94906265 and 94906266 over all integers from -4 through 4.
+- [x] Verify signed slopes, interior vertices, gaps, unrelated bases, safe skewed products, changed checkpoints and native replay.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

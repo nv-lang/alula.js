@@ -938,3 +938,5 @@ The nested loader also recognizes [literal shifts](docs/canon.md#literal-shifts-
 For [sums with multiple integer terms](docs/canon.md#multiple-integer-terms-in-group-summaries), the loader can prove that `2 * (v + n) - (2 * v + n * 2)` equals zero. Using that expression as a divisor fails before dispatch.
 
 The nested loader checks [bounded products of sums](docs/canon.md#products-of-sums-in-group-summaries). For example, `(v + 1) * (v - 1) - (v * v - 1)` is zero. Using this difference as a divisor fails before dispatch.
+
+For [dependent factors](docs/canon.md#dependent-integer-factors-in-group-summaries) such as `(v + a) * (v - a)` with a literal integer substituted for `a`, the loader accounts for the shared value of `v` when checking overflow.

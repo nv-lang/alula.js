@@ -2229,3 +2229,30 @@ export function quadInvalid(){
     return pair
   }))
 }
+
+export const dependentNames=['PairDelta','PairReverse','PairScaled','PairSkew']
+export function dependentCases(name){
+  return countCases(name,(ok,lost)=>{
+    const a=94906265n
+    const shares=[-4,-3,-2,-1,0,1,2,3,4,ok-2].filter(n=>n>=-4&&n<=4).map(n=>{
+      const v=BigInt(n)
+      const delta=v*v-a*a
+      return Number({PairDelta:delta,PairReverse:-delta,PairScaled:4n*v*v-a*a,PairSkew:delta+v+a}[name])
+    })
+    return 'answer:'+JSON.stringify({$record:name.slice(4)+'Products',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function dependentInvalid(){
+  return dependentNames.flatMap(name=>[0,1,2,3].map(index=>{
+    const {pair}=dependentCases(name)
+    const product=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body
+    const replace=value=>JSON.parse(JSON.stringify(product),(_,v)=>v===94906265?value:v)
+    if(index===0) Object.assign(product,replace(name==='PairSkew'?94906267:94906266))
+    if(index===1) Object.assign(product,replace(false))
+    if(index===2) Object.assign(product,replace(Number.MAX_SAFE_INTEGER))
+    if(index===3) product.right=JSON.parse(JSON.stringify(product.right),(_,v)=>
+      v?.op==='name'&&v.name==='v'?{op:'lit',value:name==='PairReverse'?4:-4}:v)
+    return pair
+  }))
+}
