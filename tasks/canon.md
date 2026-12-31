@@ -606,4 +606,12 @@ Base df9e8197d9b01893e7c7f14ad97715fae936e682. Both queue reads stable.
 
 - [x] Reproduce the conservative refusal on the previous SDK. Check both factor orders for 94906265 and 94906266 over all integers from -4 through 4.
 - [x] Verify signed slopes, interior vertices, gaps, unrelated bases, safe skewed products, changed checkpoints and native replay.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Roots 0.38
+
+Base d5c9e75be862890ff02d3b9c6cee386ff2adddba. Both queue reads stable.
+
+- [x] Separate integer roots from changes of sign between integers for dependent products and quotients.
+- [x] Check reachable endpoints, filtered gaps, signed truncation, changed poles, CLI replay and exhaustive bounds over 64 coefficient combinations.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

@@ -940,3 +940,5 @@ For [sums with multiple integer terms](docs/canon.md#multiple-integer-terms-in-g
 The nested loader checks [bounded products of sums](docs/canon.md#products-of-sums-in-group-summaries). For example, `(v + 1) * (v - 1) - (v * v - 1)` is zero. Using this difference as a divisor fails before dispatch.
 
 For [dependent factors](docs/canon.md#dependent-integer-factors-in-group-summaries) such as `(v + a) * (v - a)` with a literal integer substituted for `a`, the loader accounts for the shared value of `v` when checking overflow.
+
+The loader checks [integer roots](docs/canon.md#discrete-roots-and-dependent-quotients) when both operands share a variable. For example, `(v + 17) / (2 * v + 1)` has no integer pole. Intermediate values must still be safe.

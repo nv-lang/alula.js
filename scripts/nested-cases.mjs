@@ -2256,3 +2256,27 @@ export function dependentInvalid(){
     return pair
   }))
 }
+
+export const rootNames=['RootOdd','RootSplit','RootRatio','RootReverse']
+export function rootCases(name,ratioOffset=1n){
+  return countCases(name,(ok,lost)=>{
+    const shares=[-4,-3,-2,-1,0,1,2,3,4,ok-2].filter(n=>n>=-4&&n<=4).map(n=>{
+      const v=BigInt(n)
+      return Number({RootOdd:73n/((2n*v+1n)*(v+5n)),RootSplit:73n/((3n*v-1n)*(2n*v+3n)),
+        RootRatio:(v+17n)/(2n*v+ratioOffset),RootReverse:(3n*v-8n)/(1n-3n*v)}[name])
+    })
+    return 'answer:'+JSON.stringify({$record:name.slice(4)+'Roots',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function rootInvalid(){
+  return rootNames.flatMap(name=>[-1,0,1,2].map(root=>{
+    const {pair}=rootCases(name)
+    const divisor=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    if(name==='RootOdd') divisor.left.right.value=-2*root
+    if(name==='RootSplit') divisor.right.right.value=-2*root
+    if(name==='RootRatio') divisor.right.value=-2*root
+    if(name==='RootReverse') divisor.left.value=3*root
+    return pair
+  }))
+}

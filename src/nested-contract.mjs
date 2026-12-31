@@ -344,7 +344,16 @@ function baseRange({scale,offset},{min,max}) {
   const high=(scale>0n?max:min)-offset
   return {min:-floorRatio(-low,scale),max:floorRatio(high,scale)}
 }
-function dependentProduct(left,right,a,b) {
+function dependentBounds(op,left,right,a,b) {
+  // Isolate each integral root and split at the first integer above
+  // a fractional root. Never fill a sign gap with an invented zero.
+  const cuts=new Set()
+  for(const {scale,offset} of [left,right]) {
+    const root=floorRatio(-offset,scale)
+    if(scale*root+offset===0n) cuts.add(root)
+    cuts.add(root+1n)
+  }
+  const starts=[...cuts].sort((p,q)=>p<q?-1:p>q?1:0)
   const quadratic=left.scale*right.scale
   const linear=left.scale*right.offset+right.scale*left.offset
   const vertex=floorRatio(-linear,2n*quadratic)
@@ -354,11 +363,22 @@ function dependentProduct(left,right,a,b) {
     const min=l.min>r.min?l.min:r.min
     const max=l.max<r.max?l.max:r.max
     if(min>max) continue
-    const values=[min,max,vertex,vertex+1n].filter(v=>v>=min&&v<=max)
-      .map(v=>(left.scale*v+left.offset)*(right.scale*v+right.offset))
-    ranges.push(interval(values.reduce((p,q)=>p<q?p:q),values.reduce((p,q)=>p>q?p:q)))
+    const points=[min,...starts.filter(v=>min<v&&v<=max),max+1n]
+    for(let i=1;i<points.length;i++){
+      const lo=points[i-1],hi=points[i]-1n
+      // A ratio of affine terms is monotone on each side of its pole.
+      // Truncation toward zero preserves that ordering.
+      const candidates=op==='/'?[lo,hi]:[lo,hi,vertex,vertex+1n]
+      const values=candidates.filter(v=>v>=lo&&v<=hi).map(v=>{
+        const p=left.scale*v+left.offset,q=right.scale*v+right.offset
+        if(op==='*') return p*q
+        check(q!==0n,'possible zero divisor')
+        return p/q
+      })
+      ranges.push(interval(values.reduce((p,q)=>p<q?p:q),values.reduce((p,q)=>p>q?p:q)))
+    }
   }
-  return ranges.length?combine(ranges):bounds('*',a,b)
+  return ranges.length?combine(ranges):bounds(op,a,b)
 }
 // Prove a constant sum or difference without rewriting the runtime tree.
 // Budget exhaustion discards the entire proof, including partial cancellations.
@@ -861,8 +881,8 @@ function summaryReads(schema,value,collections,t) {
           if(x.op==='+'&&left.scale===-right.scale) return interval(left.offset+right.offset)
           if(['*','/','%'].includes(x.op)&&left.scale===right.scale&&left.offset===right.offset)
             return repeatedBounds(x.op,a)
-          if(x.op==='*'&&left.scale!==0n&&right.scale!==0n)
-            return dependentProduct(left,right,a,b)
+          if((x.op==='*'||x.op==='/')&&left.scale!==0n&&right.scale!==0n)
+            return dependentBounds(x.op,left,right,a,b)
         }
         const constant=linearConstant(x.left,x.right,x.op==='+')??quadraticConstant(x.left,x.right,x.op==='+')
         if(constant!==null) {

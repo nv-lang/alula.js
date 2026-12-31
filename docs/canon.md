@@ -579,3 +579,9 @@ This extra check permits up to 64 visited expression nodes including the compari
 PairDelta, PairReverse, PairScaled and PairSkew cover 44 histories and 252 steps. When two affine factors share the same integer expression and both scales are nonzero, the loader intersects their inverse integer ranges for each pair of segments. It evaluates both endpoints and the integers around the quadratic vertex using BigInt. The original operands must pass every intermediate safety check. Inputs with unrelated bases retain independent bounds.
 
 For integers from −4 through 4, (v + a)(v − a) fits at a = 94906265 and exceeds the safe range at 94906266. The shifted product (v + a)(v − a + 1) still fits at 94906266. Tests enumerate every input and compare 36 signed coefficient combinations against exhaustive extrema. A range can still include unattainable intermediate values.
+
+### Discrete roots and dependent quotients
+
+RootOdd, RootSplit, RootRatio and RootReverse cover 44 histories and 252 steps. For two affine expressions with a shared integer base and nonzero scales, the loader splits each common range at the integer roots and immediately above each root. On each resulting segment the quotient is monotone wherever defined. Truncation toward zero preserves this ordering. The loader checks both endpoints and rejects reachable denominator zeros. Products retain the vertex checks above.
+
+A sign change between consecutive integers need not cross an attainable zero. Conversely, a nonzero numerator can still yield a zero quotient after truncation. Inputs with unrelated bases retain conservative bounds. The segment limit still applies.
