@@ -344,14 +344,55 @@ function baseRange({scale,offset},{min,max}) {
   const high=(scale>0n?max:min)-offset
   return {min:-floorRatio(-low,scale),max:floorRatio(high,scale)}
 }
+// A real integer zero would give residue zero for every modulus. Enumerate
+// all assignments, sharing a slot only for identical pure subexpressions.
+// Division, remainder and calls are opaque: truncation is not modular.
+function excludesZero(node) {
+  let budget=32
+  const slots=new Map()
+  function compile(x) {
+    if(--budget<0) return null
+    if(x.op==='lit') {
+      const value=BigInt(x.value)
+      return (a,b,m)=>value%m
+    }
+    if(x.op==='neg') {
+      const child=compile(x.operand)
+      return child&&((a,b,m)=>-child(a,b,m))
+    }
+    if(['+','-','*'].includes(x.op)) {
+      const left=compile(x.left),right=compile(x.right)
+      if(!left||!right) return null
+      return (a,b,m)=>{
+        const l=left(a,b,m),r=right(a,b,m)
+        return (x.op==='+'?l+r:x.op==='-'?l-r:l*r)%m
+      }
+    }
+    const key=canonical(x)
+    if(!slots.has(key)) slots.set(key,slots.size)
+    if(slots.size>2) return null
+    return slots.get(key)===0?a=>a:(_,b)=>b
+  }
+  const evaluate=compile(node)
+  if(!evaluate) return false
+  moduli: for(const m of [4n,3n,5n,7n]) {
+    for(let a=0n;a<m;a++) for(let b=0n;b<(slots.size===2?m:1n);b++)
+      if(evaluate(a,b,m)===0n) continue moduli
+    return true
+  }
+  return false
+}
 // Every value of scale*v + offset has the same residue modulo |scale|.
 // A nonzero residue leaves a gap around zero regardless of the dividend.
-function divisorRange(range,{scale,offset}) {
+function divisorRange(range,{scale,offset},node) {
   const step=scale<0n?-scale:scale
-  if(step<=1n) return range
-  const positive=((offset%step)+step)%step
-  if(positive===0n) return range
-  const negative=positive-step
+  let positive=step>1n?((offset%step)+step)%step:0n
+  let negative=positive-step
+  if(positive===0n) {
+    if(!parts(range).some(x=>x.min<=0n&&x.max>=0n)||!excludesZero(node)) return range
+    positive=1n
+    negative=-1n
+  }
   const segments=[]
   for(const {min,max} of parts(range)) {
     if(min<=negative) segments.push(interval(min,max<negative?max:negative))
@@ -892,7 +933,7 @@ function summaryReads(schema,value,collections,t) {
         // Both children have already passed type, overflow and divisor checks.
         const left=affine(x.left),right=affine(x.right)
         const division=x.op==='/'||x.op==='%'
-        const divisor=division?divisorRange(b,right):b
+        const divisor=division?divisorRange(b,right,x.right):b
         const equalRange=division&&parts(divisor).every(x=>x.min>0n||x.max<0n)?divisor:a
         if(left.base===right.base) {
           if(x.op==='-'&&left.scale===right.scale) return interval(left.offset-right.offset)

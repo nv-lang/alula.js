@@ -591,3 +591,9 @@ A sign change between consecutive integers need not cross an attainable zero. Co
 DivFixed, DivRemainder, DivCount and DivSigned cover 44 histories and 252 steps. The loader can exclude zero from a divisor of the form m × v + b when the integer offset is not divisible by the nonzero integer scale. It splits the validated range at the nearest possible values on each side of zero. This applies to division and remainder even with a constant or unrelated dividend.
 
 The check cannot rule out every zero for nonlinear divisors. A valid divisor also gives no guarantee that the resulting quotient or remainder can safely serve as another divisor. The changed RootRatio test compares 17 / (2 × v + 1) and 17 / (2 × v + 3) against the CLI after restart.
+
+### Nonlinear integer divisors
+
+ModSquare, ModSign, ModConsecutive and ModTwo cover 44 histories and 252 steps. When a divisor range includes zero, the loader can try residues modulo 4, 3, 5 and 7. It excludes zero only if one modulus rules it out for every assignment. Repeated occurrences of the same expression share a value. Distinct expressions vary independently. Only integer literals, addition, subtraction, multiplication and negation are evaluated directly. Calls, quotients and remainders are opaque integer inputs.
+
+The extra check stops at 32 visited nodes or more than two distinct inputs. Ordinary range checks remain in force when the proof is inconclusive. For example, 21 is a square residue for all four moduli, so this check cannot exclude zero from v × v − 21. Overflow and invalid child expressions still fail before cancellation.

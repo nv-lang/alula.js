@@ -944,3 +944,5 @@ For [dependent factors](docs/canon.md#dependent-integer-factors-in-group-summari
 The loader checks [integer roots](docs/canon.md#discrete-roots-and-dependent-quotients) when both operands share a variable. For example, `(v + 17) / (2 * v + 1)` has no integer pole. Intermediate values must still be safe.
 
 [Independent dividends](docs/canon.md#independent-integer-dividends) are supported too. With integer `v`, both `17 / (2 * v + 1)` and `-17 % (2 * v + 1)` have a nonzero divisor. The usual intermediate overflow checks still apply.
+
+For some [nonlinear divisors](docs/canon.md#nonlinear-integer-divisors), the loader can rule out zero even when the range spans both signs. For example, an integer square leaves remainder zero or one on division by four, so `v * v - 2` cannot be zero.

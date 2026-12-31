@@ -622,4 +622,12 @@ Base ee6e4a9fbf328efa80a880cad0432dfe322c48a4. Both queue reads stable.
 
 - [x] Reproduce the RootRatio refusal with a constant numerator. Compare changed trees and checkpoints against CLI.
 - [x] Exercise independent dividends, signed remainder, overflow, nested zero, endpoints and 42 signed coefficient combinations.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Residues 0.38
+
+Base 3781f1a46a277f6efbea2ebda7e58ddcfcb60f34. Both queue reads stable.
+
+- [x] Check nonlinear integer divisors with bounded residue enumeration after validating every intermediate.
+- [x] Exercise square offsets, consecutive integers, two independent inputs, opaque quotient and remainder, reachable zeros, conservative refusal, CLI replay and changed checkpoint identity.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

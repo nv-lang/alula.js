@@ -2302,3 +2302,25 @@ export function divisorInvalid(){
     return pair
   }))
 }
+
+export const residueNames=['ModSquare','ModSign','ModConsecutive','ModTwo']
+export function residueCases(name,squareOffset=2n){
+  return countCases(name,(ok,lost)=>{
+    const shares=[-4,-3,-2,-1,0,1,2,3,4,ok-2].filter(n=>n>=-4&&n<=4).map(n=>{
+      const v=BigInt(n),u=BigInt(ok%5)
+      return Number({ModSquare:17n/(v*v-squareOffset),ModSign:-17n%(3n-v*v),
+        ModConsecutive:(BigInt(ok)+17n)/(v*(v+1n)-1n),ModTwo:(BigInt(ok)-17n)%(v*v+u*u-3n)}[name])
+    })
+    return 'answer:'+JSON.stringify({$record:name.slice(3)+'Modulus',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function residueInvalid(){
+  return residueNames.flatMap(name=>[0,1,2,3].map(v=>{
+    const {pair}=residueCases(name)
+    const divisor=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    const literal=name==='ModSign'?divisor.left:divisor.right
+    literal.value=name==='ModConsecutive'?v*(v+1):v*v
+    return pair
+  }))
+}
