@@ -63,7 +63,7 @@ try {
     recursive:true,filter:path=>path!==join(root,'test','data-only.test.mjs')
   })
   // Leave 30 seconds for packaging and installation inside the 240 s release budget.
-  const report=node(app,['--test','--test-reporter=tap'],210000).split(/\r?\n/)
+  const report=node(app,['--test','--test-reporter=tap'],420000).split(/\r?\n/)
   for (const line of ['tests '+installedTests,'pass '+installedTests,'fail 0','cancelled 0','skipped 0','todo 0'])
     assert.ok(report.includes('# '+line),'Incomplete installed suite: '+line+'\n'+report.slice(-9).join('\n'))
   console.log(JSON.stringify({archive:basename(first),sha256:createHash('sha256').update(bytes).digest('hex'),

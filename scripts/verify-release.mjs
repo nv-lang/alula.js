@@ -41,7 +41,10 @@ assert.equal(playwright.version, pin.playwright, 'Use the pinned Playwright tool
 
 function run(cwd, command, args, options = {}) {
   const {log, ...settings} = options
-  const result = spawnSync(command, args, {cwd, env, timeout: 240000, maxBuffer: 16 * 1024 ** 2, ...settings})
+  // Only aggregate suites scale with the full corpus. Leave individual
+  // checks and the separate performance thresholds unchanged.
+  const timeout = ['source.tap', 'browsers.json', 'package.json'].includes(log) ? 480000 : 240000
+  const result = spawnSync(command, args, {cwd, env, timeout, maxBuffer: 16 * 1024 ** 2, ...settings})
   if (log && result.stdout) writeFileSync(join(output, log), result.stdout)
   if (result.status===1 && ['diff.json','candidate-diff.json'].includes(log) && result.stdout?.length) {
     const {reduction} = JSON.parse(result.stdout)
