@@ -360,6 +360,45 @@ function linearConstant(left,right,add) {
   if(collect(left,1n)&&collect(right,add?1n:-1n)&&!terms.size) return offset
   return null
 }
+// A second, bounded proof for products of sums. Treat calls, names and
+// integer division/remainder as indivisible expressions in this scope.
+function quadraticConstant(left,right,add) {
+  let nodes=64,pairs=64
+  function expand(node) {
+    if(--nodes<0) return null
+    const {op}=node
+    if(op==='lit') return [{factor:BigInt(node.value),atoms:[]}]
+    if(op==='neg') return expand(node.operand)?.map(({factor,atoms})=>({factor:-factor,atoms}))
+    if(!['+','-','*'].includes(op)) return [{factor:1n,atoms:[canonical(node)]}]
+    const a=expand(node.left)
+    if(!a) return null
+    const b=expand(node.right)
+    if(!b) return null
+    if(op==='+') return a.concat(b)
+    if(op==='-') return a.concat(b.map(({factor,atoms})=>({factor:-factor,atoms})))
+    pairs-=a.length*b.length
+    if(pairs<0) return null
+    const product=[]
+    for(const x of a) for(const y of b) {
+      const factor=x.factor*y.factor
+      if(x.atoms.length+y.atoms.length>2||factor>9007199254740991n||factor< -9007199254740991n) return null
+      product.push({factor,atoms:x.atoms.concat(y.atoms).sort()})
+    }
+    return product
+  }
+  const expanded=expand({op:add?'+':'-',left,right})
+  if(!expanded||pairs===64) return null
+  const terms=new Map()
+  let offset=0n
+  for(const {factor,atoms} of expanded) {
+    if(!atoms.length) offset+=factor
+    else {
+      const key=JSON.stringify(atoms)
+      terms.set(key,(terms.get(key)??0n)+factor)
+    }
+  }
+  return [...terms.values()].every(value=>value===0n)?offset:null
+}
 function segmentBounds(op,a,b) {
   if(op==='+') return interval(a.min+b.min,a.max+b.max)
   if(op==='-') return interval(a.min-b.max,a.max-b.min)
@@ -796,7 +835,7 @@ function summaryReads(schema,value,collections,t) {
           if(['*','/','%'].includes(x.op)&&left.scale===right.scale&&left.offset===right.offset)
             return repeatedBounds(x.op,a)
         }
-        const constant=linearConstant(x.left,x.right,x.op==='+')
+        const constant=linearConstant(x.left,x.right,x.op==='+')??quadraticConstant(x.left,x.right,x.op==='+')
         if(constant!==null) {
           if(x.op==='+'||x.op==='-') return interval(constant)
           if(constant===0n) return repeatedBounds(x.op,a)

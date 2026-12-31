@@ -2207,3 +2207,25 @@ export function linearInvalid(){
     return pair
   }))
 }
+
+export const quadNames=['QuadDist','QuadDiff','QuadSquare','QuadMixed']
+export function quadCases(name){
+  return countCases(name,(ok,lost)=>{
+    const share={QuadDist:36,QuadDiff:24,QuadSquare:18,QuadMixed:14}[name]
+    const shares=[-4,ok-2,4].filter(n=>n>=-4&&n<=4).map(()=>share)
+    return 'answer:'+JSON.stringify({$record:name.slice(4)+'Report',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function quadInvalid(){
+  const lit=value=>({op:'lit',value})
+  return quadNames.flatMap(name=>[0,1,2,3].map(index=>{
+    const {pair}=quadCases(name)
+    const d=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    if(index===0) d.left.right.value=0
+    if(index===1) d.left.right.value=false
+    if(index===2) d.left.left={op:'*',left:d.left.left,right:lit(Number.MAX_SAFE_INTEGER)}
+    if(index===3) d.right={op:'+',left:d.right,right:lit(d.left.right.value)}
+    return pair
+  }))
+}

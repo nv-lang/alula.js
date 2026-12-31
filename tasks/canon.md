@@ -590,4 +590,12 @@ Base 096f1448383a3947f31ea50778e0ed1ef85e70f4. Both queue reads stable.
 
 - [x] Check cancellation across multiple integer terms and commuted products after validating the original operations.
 - [x] Exercise lost terms, signs, changed coefficients, overflow, zero divisors, exhausted analysis budget and checkpoint identity.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Quadratic 0.38
+
+Base 6aed977f2f4567342cace03342b13118f989113f. Both queue reads stable.
+
+- [x] Check bounded products of sums, differences of squares, cross terms and signed products.
+- [x] Exercise lost terms, signs, overflow, zero divisors, the 64/65 product boundary, CLI replay and changed checkpoint identity.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

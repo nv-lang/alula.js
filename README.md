@@ -936,3 +936,5 @@ The nested loader also recognizes [literal shifts](docs/canon.md#literal-shifts-
 [Literal factors](docs/canon.md#literal-factors-in-group-summaries) also work on either side. The loader can prove that `2 * (v + 1) - v * 2` equals two after checking that the addition and both products are safe.
 
 For [sums with multiple integer terms](docs/canon.md#multiple-integer-terms-in-group-summaries), the loader can prove that `2 * (v + n) - (2 * v + n * 2)` equals zero. Using that expression as a divisor fails before dispatch.
+
+The nested loader checks [bounded products of sums](docs/canon.md#products-of-sums-in-group-summaries). For example, `(v + 1) * (v - 1) - (v * v - 1)` is zero. Using this difference as a divisor fails before dispatch.

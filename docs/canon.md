@@ -566,4 +566,10 @@ When the coefficient would exceed the safe integer range, the loader stops decom
 
 LinearOrder, LinearExpand, LinearSigns and LinearProduct cover 44 histories and 252 steps. After checking both original operands the loader collects signed terms across sums, differences, negation and multiplication by literals. A product of two variable expressions remains one term with interchangeable integer factors. Matching terms must cancel exactly to prove a constant. Equal operands for division or remainder still require a nonzero divisor.
 
-This extra analysis visits up to 64 nodes across the operands per comparison and limits each propagated coefficient to the safe integer range. If either limit is exceeded the partial proof is discarded and interval checks apply. The loader does not expand products of sums or assume a relationship between different variables.
+This extra analysis visits up to 64 nodes across the operands per comparison and limits each propagated coefficient to the safe integer range. If either limit is exceeded the partial proof is discarded and interval checks apply. Linear analysis leaves products of sums to the bounded quadratic check below.
+
+### Products of sums in group summaries
+
+QuadDist, QuadDiff, QuadSquare and QuadMixed cover 44 histories and 252 steps. When linear reasoning is inconclusive, the loader can distribute products of integer sums and differences. It compares exact coefficients of constant, single and paired terms. Calls, divisions and remainders remain opaque. Each original intermediate must be safe before any cancellation.
+
+This extra check permits up to 64 visited expression nodes including the comparison root and 64 term multiplications in total. It discards the proof on a larger expansion, a term with more than two variable factors or a product coefficient outside the safe integer range. Ordinary interval checks still apply. The limit can cause a conservative refusal.
