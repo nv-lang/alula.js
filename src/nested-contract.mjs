@@ -344,6 +344,21 @@ function baseRange({scale,offset},{min,max}) {
   const high=(scale>0n?max:min)-offset
   return {min:-floorRatio(-low,scale),max:floorRatio(high,scale)}
 }
+// Every value of scale*v + offset has the same residue modulo |scale|.
+// A nonzero residue leaves a gap around zero regardless of the dividend.
+function divisorRange(range,{scale,offset}) {
+  const step=scale<0n?-scale:scale
+  if(step<=1n) return range
+  const positive=((offset%step)+step)%step
+  if(positive===0n) return range
+  const negative=positive-step
+  const segments=[]
+  for(const {min,max} of parts(range)) {
+    if(min<=negative) segments.push(interval(min,max<negative?max:negative))
+    if(max>=positive) segments.push(interval(min>positive?min:positive,max))
+  }
+  return segments.length?combine(segments):range
+}
 function dependentBounds(op,left,right,a,b) {
   // Isolate each integral root and split at the first integer above
   // a fractional root. Never fill a sign gap with an invented zero.
@@ -876,20 +891,23 @@ function summaryReads(schema,value,collections,t) {
         if(['>=','>','<=','<'].includes(x.op)) return {type:'bool'}
         // Both children have already passed type, overflow and divisor checks.
         const left=affine(x.left),right=affine(x.right)
+        const division=x.op==='/'||x.op==='%'
+        const divisor=division?divisorRange(b,right):b
+        const equalRange=division&&parts(divisor).every(x=>x.min>0n||x.max<0n)?divisor:a
         if(left.base===right.base) {
           if(x.op==='-'&&left.scale===right.scale) return interval(left.offset-right.offset)
           if(x.op==='+'&&left.scale===-right.scale) return interval(left.offset+right.offset)
           if(['*','/','%'].includes(x.op)&&left.scale===right.scale&&left.offset===right.offset)
-            return repeatedBounds(x.op,a)
+            return repeatedBounds(x.op,equalRange)
           if((x.op==='*'||x.op==='/')&&left.scale!==0n&&right.scale!==0n)
             return dependentBounds(x.op,left,right,a,b)
         }
         const constant=linearConstant(x.left,x.right,x.op==='+')??quadraticConstant(x.left,x.right,x.op==='+')
         if(constant!==null) {
           if(x.op==='+'||x.op==='-') return interval(constant)
-          if(constant===0n) return repeatedBounds(x.op,a)
+          if(constant===0n) return repeatedBounds(x.op,equalRange)
         }
-        return bounds(x.op,a,b)
+        return bounds(x.op,a,divisor)
       }
       default: check(false,'summary expression')
     }

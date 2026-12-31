@@ -585,3 +585,9 @@ For integers from −4 through 4, (v + a)(v − a) fits at a = 94906265 and exce
 RootOdd, RootSplit, RootRatio and RootReverse cover 44 histories and 252 steps. For two affine expressions with a shared integer base and nonzero scales, the loader splits each common range at the integer roots and immediately above each root. On each resulting segment the quotient is monotone wherever defined. Truncation toward zero preserves this ordering. The loader checks both endpoints and rejects reachable denominator zeros. Products retain the vertex checks above.
 
 A sign change between consecutive integers need not cross an attainable zero. Conversely, a nonzero numerator can still yield a zero quotient after truncation. Inputs with unrelated bases retain conservative bounds. The segment limit still applies.
+
+### Independent integer dividends
+
+DivFixed, DivRemainder, DivCount and DivSigned cover 44 histories and 252 steps. The loader can exclude zero from a divisor of the form m × v + b when the integer offset is not divisible by the nonzero integer scale. It splits the validated range at the nearest possible values on each side of zero. This applies to division and remainder even with a constant or unrelated dividend.
+
+The check cannot rule out every zero for nonlinear divisors. A valid divisor also gives no guarantee that the resulting quotient or remainder can safely serve as another divisor. The changed RootRatio test compares 17 / (2 × v + 1) and 17 / (2 × v + 3) against the CLI after restart.

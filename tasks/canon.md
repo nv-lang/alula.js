@@ -614,4 +614,12 @@ Base d5c9e75be862890ff02d3b9c6cee386ff2adddba. Both queue reads stable.
 
 - [x] Separate integer roots from changes of sign between integers for dependent products and quotients.
 - [x] Check reachable endpoints, filtered gaps, signed truncation, changed poles, CLI replay and exhaustive bounds over 64 coefficient combinations.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Divisor 0.38
+
+Base ee6e4a9fbf328efa80a880cad0432dfe322c48a4. Both queue reads stable.
+
+- [x] Reproduce the RootRatio refusal with a constant numerator. Compare changed trees and checkpoints against CLI.
+- [x] Exercise independent dividends, signed remainder, overflow, nested zero, endpoints and 42 signed coefficient combinations.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

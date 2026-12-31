@@ -2280,3 +2280,25 @@ export function rootInvalid(){
     return pair
   }))
 }
+
+export const divisorNames=['DivFixed','DivRemainder','DivCount','DivSigned']
+export function divisorCases(name,offset=1n){
+  return countCases(name,(ok,lost)=>{
+    const shares=[-4,-3,-2,-1,0,1,2,3,4,ok-2].filter(n=>n>=-4&&n<=4).map(n=>{
+      const v=BigInt(n),d=2n*v+offset
+      return Number({DivFixed:17n/d,DivRemainder:-17n%d,DivCount:(BigInt(ok)+17n)/d,
+        DivSigned:(BigInt(ok)-17n)%(2n-5n*v)}[name])
+    })
+    return 'answer:'+JSON.stringify({$record:name.slice(3)+'Divisor',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function divisorInvalid(){
+  return divisorNames.flatMap(name=>[-4,-1,0,4].map(root=>{
+    const {pair}=divisorCases(name)
+    const divisor=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    if(name==='DivSigned') divisor.left.value=5*root
+    else divisor.right.value=-2*root
+    return pair
+  }))
+}
