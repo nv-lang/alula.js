@@ -948,3 +948,5 @@ The loader checks [integer roots](docs/canon.md#discrete-roots-and-dependent-quo
 For some [nonlinear divisors](docs/canon.md#nonlinear-integer-divisors), the loader can rule out zero even when the range spans both signs. For example, an integer square leaves remainder zero or one on division by four, so `v * v - 2` cannot be zero.
 
 The loader also checks [integer roots of quadratic divisors](docs/canon.md#integer-roots-of-quadratic-divisors). For example, `v * (2 * v + 3) - 12` has discriminant 105, so it cannot be zero for an integer `v`.
+
+For a filtered integer list the loader can also use [the inferred input intervals](docs/canon.md#restricted-domains-of-polynomial-divisors). On −4…4, the only integral root of `v * (2 * v + 3) - 35` is −5. Extending the input to include −5 makes that divisor unsafe.

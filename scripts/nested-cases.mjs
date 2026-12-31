@@ -2345,3 +2345,24 @@ export function discInvalid(){
     return pair
   }))
 }
+
+export const domainNames=['DomainPlus','DomainMinus','DomainNeg','DomainReverse']
+export function domainCases(name,sign=[1,-1,1,-1][domainNames.indexOf(name)],inverse=domainNames.indexOf(name)>=2,op=['/','%','%','/'][domainNames.indexOf(name)]){
+  return countCases(name,(ok,lost)=>{
+    const shares=[-4,-3,-2,-1,0,1,2,3,4,ok-2].filter(n=>n>=-4&&n<=4&&(!inverse||n!==sign)).map(n=>{
+      const v=BigInt(n),d=(2n*v*v+BigInt(sign)*3n*v-(inverse?5n:35n))*(inverse?-1n:1n)
+      return Number(op==='/'?(v+17n)/d:(v+17n)%d)
+    })
+    return 'answer:'+JSON.stringify({$record:name.slice(6)+'Domain',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function domainInvalid(){
+  return domainNames.flatMap((name,i)=>[-4,i%2?1:-1,0,4].map(v=>{
+    const {pair}=domainCases(name)
+    const divisor=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    const literal=i>=2?divisor.left:divisor.right
+    literal.value=v*(2*v+(i%2?-3:3))
+    return pair
+  }))
+}

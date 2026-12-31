@@ -638,4 +638,12 @@ Base 2f08ad2d12be7e4383d152ee3c17c2f2b546c9f4. Both queue reads stable.
 
 - [x] Reproduce all eight RootRatio refusals on the base. Check division and remainder for both linear signs and both divisor signs after restart against CLI.
 - [x] Check fractional, integral and double roots, negative coefficients, large discriminants, unrelated inputs and intermediate overflow.
-- [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Domain 0.38
+
+Base 07f53a6417db00f4c09867940562fcc676533b17. Two stable queue reads after merge.
+
+- [x] Reproduce four conservative refusals and compare independent programs with CLI across restarts.
+- [x] Check filtered gaps, exterior roots and reachable roots against direct enumeration.
+- [ ] Independent acceptance of installed archives, browsers, CLI and rollback.

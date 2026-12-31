@@ -347,9 +347,10 @@ function baseRange({scale,offset},{min,max}) {
 // A real integer zero would give residue zero for every modulus. Enumerate
 // all assignments, sharing a slot only for identical pure subexpressions.
 // Division, remainder and calls are opaque: truncation is not modular.
-function excludesZero(node) {
+function excludesZero(node,locals) {
   let budget=32
   const slots=new Map()
+  let domain
   function compile(x) {
     if(--budget<0) return null
     if(x.op==='lit') {
@@ -369,7 +370,10 @@ function excludesZero(node) {
       }
     }
     const key=canonical(x)
-    if(!slots.has(key)) slots.set(key,slots.size)
+    if(!slots.has(key)) {
+      slots.set(key,slots.size)
+      if(x.op==='name') domain=locals.get(x.name)
+    }
     if(slots.size>2) return null
     return slots.get(key)===0?a=>a:(_,b)=>b
   }
@@ -380,12 +384,12 @@ function excludesZero(node) {
       if(evaluate(a,b,m)===0n) continue moduli
     return true
   }
-  return slots.size===1&&noIntegerRoot(node)
+  return slots.size===1&&noIntegerRoot(node,domain)
 }
 
 // Called only after the residue walk verified one shared opaque integer
 // expression and at most 32 nodes. Coefficients are ordered by degree.
-function noIntegerRoot(node) {
+function noIntegerRoot(node,domain) {
   function coefficients(x) {
     if(x.op==='lit') return [BigInt(x.value),0n,0n]
     if(x.op==='neg') return coefficients(x.operand)?.map(v=>-v)
@@ -404,7 +408,14 @@ function noIntegerRoot(node) {
   const poly=coefficients(node)
   if(!poly) return false
   const [c,b,a]=poly
-  if(a===0n) return b===0n?c!==0n:c%b!==0n
+  // Only a named local carries a validated domain. Opaque expressions
+  // retain the conservative assumption that every integer is possible.
+  function excluded(n,d) {
+    if(n%d!==0n) return true
+    const root=n/d
+    return domain!==undefined&&parts(domain).every(({min,max})=>root<min||root>max)
+  }
+  if(a===0n) return b===0n?c!==0n:excluded(-c,b)
   const delta=b*b-4n*a*c
   if(delta<0n) return true
   // Exact floor square root, including the double-root case.
@@ -414,16 +425,16 @@ function noIntegerRoot(node) {
     if(mid*mid<=delta) low=mid
     else high=mid
   }
-  return low*low!==delta||((-b+low)%(2n*a)!==0n&&(-b-low)%(2n*a)!==0n)
+  return low*low!==delta||(excluded(-b+low,2n*a)&&excluded(-b-low,2n*a))
 }
 // Every value of scale*v + offset has the same residue modulo |scale|.
 // A nonzero residue leaves a gap around zero regardless of the dividend.
-function divisorRange(range,{scale,offset},node) {
+function divisorRange(range,{scale,offset},node,locals) {
   const step=scale<0n?-scale:scale
   let positive=step>1n?((offset%step)+step)%step:0n
   let negative=positive-step
   if(positive===0n) {
-    if(!parts(range).some(x=>x.min<=0n&&x.max>=0n)||!excludesZero(node)) return range
+    if(!parts(range).some(x=>x.min<=0n&&x.max>=0n)||!excludesZero(node,locals)) return range
     positive=1n
     negative=-1n
   }
@@ -967,7 +978,7 @@ function summaryReads(schema,value,collections,t) {
         // Both children have already passed type, overflow and divisor checks.
         const left=affine(x.left),right=affine(x.right)
         const division=x.op==='/'||x.op==='%'
-        const divisor=division?divisorRange(b,right,x.right):b
+        const divisor=division?divisorRange(b,right,x.right,locals):b
         const equalRange=division&&parts(divisor).every(x=>x.min>0n||x.max<0n)?divisor:a
         if(left.base===right.base) {
           if(x.op==='-'&&left.scale===right.scale) return interval(left.offset-right.offset)

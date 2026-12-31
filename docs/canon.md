@@ -602,4 +602,8 @@ The extra check stops at 32 visited nodes or more than two distinct inputs. Ordi
 
 DiscPlus, DiscMinus, DiscNeg and DiscReverse cover 44 histories and 252 steps. The RootRatio test also changes the original tree in eight ways, covering division and remainder with both signs of the linear term and both signs of the whole divisor. Each variant rejects the original checkpoint and replays against CLI.
 
-If residue enumeration is inconclusive, a single integer input can be checked as a polynomial of degree at most two within the same 32-node budget. Exact BigInt coefficients and the integer square root of the discriminant distinguish non-square discriminants, fractional roots and either integral root. A root outside the actual input domain can still cause a conservative refusal. Distinct inputs remain separate, and each original intermediate still has to be safe.
+If residue enumeration is inconclusive, a single integer input can be checked as a polynomial of degree at most two within the same 32-node budget. Exact BigInt coefficients and the integer square root of the discriminant distinguish non-square discriminants, fractional roots and either integral root. For a named local, each integral root must lie outside every inferred interval. Widened domains and opaque inputs can still cause conservative refusals. Distinct inputs remain separate, and each original intermediate still has to be safe.
+
+### Restricted domains of polynomial divisors
+
+DomainPlus and DomainMinus use roots just beyond −4…4. DomainNeg and DomainReverse exclude an interior root with a filter. The four programs exercise division and remainder in 44 histories and 252 steps. The test grid compares 336 polynomial variants with direct enumeration, including repeated roots and both endpoints. A single reachable root blocks loading even if the other root lies outside the domain. Narrowing uses the local binding at the operation, without inferring constraints for arbitrary calls.
