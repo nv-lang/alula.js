@@ -158,8 +158,11 @@ export function loadLocal(source) {
     function record() {
       return Object.fromEntries([...data].map(([key,{type}])=>[key,codec.encode(type,env.get(key))]))
     }
+    const answerAt = (cursor,values) => answers.has(cursor)
+      ? answers.get(cursor)(values) : null
+    let answer = answerAt(state,env)
     function snapshot() {
-      return {state,data:record(),answer:answers.has(state)?codec.encode(result,answers.get(state)(env)):null}
+      return {state,data:record(),answer:answer === null ? null : codec.encode(result,answer)}
     }
     function transition(signal,fields={}) {
       check(signals.has(signal),'unknown signal')
@@ -177,6 +180,8 @@ export function loadLocal(source) {
           cursor = row.to
           row = forks.get(cursor)?.find(item => item.guard(next))
         }
+        // Answer evaluation can fail. Commit only after the entire chain succeeds.
+        answer = answerAt(cursor,next)
         env = next
         state = cursor
       }

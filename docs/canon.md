@@ -42,8 +42,8 @@ the original entry points. L has the following independent acceptance rules.
 | Reference | L behaviour | Boundary |
 |---|---|---|
 | SPEC §§1, 6 | Explicit 0.38 machine, named states and parties | No absent version, source parsing, input or general metadata |
-| §2 | Boolean, string and fieldless enum data, named signal fields | No numbers, records as data, collections or optional values |
-| §3 | Literals, enum constructors, names, typed equality and inequality, `not`, `and`, `or` | Pure expressions only |
+| §2 | Safe integer, boolean, string and fieldless enum data, named signal fields | No floats, records as data, collections or optional values |
+| §3 | Literals, enum constructors, names, integer arithmetic and ordering, typed equality and inequality, `not`, `and`, `or` | Pure expressions only |
 | §§4.1–4.4 | Initial appeal, one row per globally unique signal per state, same-state actions and named bindings | Only free input and human signal declarations. Human counter names are checked, with no gate or counter execution |
 | §4.5 | Operation states rejected | No tools or host calls |
 | §4.6 | Acyclic immediate forks in row order, first matching condition and final else | No automatic cycles or automatic initial state |
@@ -623,3 +623,9 @@ ProductSquare, ProductCube, ProductFourth and ProductReverse exercise three or f
 TruncDivision, TruncRemainder, TruncSigned and TruncReverse cover 44 histories and 252 steps. When the preceding checks are inconclusive, a second finite pass can evaluate a named integer divided by a nonzero integer literal, or its remainder, using the same input slot as the original variable. The pass uses BigInt truncation toward zero. It never evaluates division on modular residues. Both operands count toward the 32-node limit and the full product stays capped at 256 assignments per pass. Other forms remain opaque. Every intermediate must independently pass inference.
 
 The Product grid now derives the signed remainder from the mapped value. The vote and absence counts still vary independently. The Truncate grid checks 544 combinations of signed constants and targets plus four refusals of an inner zero divisor.
+
+### Local integer expressions
+
+Ledger and Balance exercise the local interpreter on two compiled programs. The test generator supplies 170 histories with two updates, two JSON restarts and a terminal transition each. It compares all 1,020 steps with native expectations and checks terminal recovery separately in the SDK. These cases are separate from the 113 examples. A wrong answer must fail in the native runner.
+
+Local integers use safe JavaScript numbers at the API boundary. Arithmetic uses BigInt, including signed division truncated toward zero and remainder with the dividend's sign. Each intermediate must fit the safe range. Division by zero and overflow raise TypeError when evaluated. Failed assignments, guards or final answers leave the pre-event state intact. This is a local SDK error contract, with no claim of native diagnostic equivalence or support for the full native integer width.

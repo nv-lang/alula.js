@@ -25,6 +25,8 @@ export function verifyCompiler(check, app, compiler, identity, label = '') {
       assert.deepEqual(result,{ok:true,official:4,generated:101,faults:3,wrongRefused:true,js:'replayed'})
     } else if (stage === 'local') {
       assert.equal(result.scenarios,71)
+      assert.deepEqual(result.integers,{cases:170,steps:1020,restarts:340,terminal:170,refused:5})
+      assert.equal(result.wrongIntegerRefused,true)
       assert.equal(result.restarts,266)
       assert.equal(result.wrongStateRefused,true)
       assert.equal(result.digest,'65dee42088fc3650fbec8f0b5cd0f05fecf987c332aa1193ccad232b33b1cf70')

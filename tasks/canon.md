@@ -671,4 +671,15 @@ Base 4210a9f687ba76c7d622180f451351240df0696c. Product completed with two stable
 
 - [x] Reproduce four refusals and check signed quotients and remainders against CLI across restarts.
 - [x] Check 544 targets with signed divisors, reject zero intermediates and derive the Product remainder from the same input.
-- [ ] Independent acceptance of CLI traces, package, browsers and adjacent rollback.
+- [x] Independent acceptance of CLI traces, package, browsers and adjacent rollback.
+
+## Integers 0.38 and parity roadmap
+
+Base a8d1a9b4883bfd6bd127d79ca61b9f35f0fe015f. Continue from the accepted Truncate batch.
+
+- [x] Interpret integer literals, signal bindings, arithmetic, ordering and results in the local interpreter without machine-specific branches.
+- [x] Generate 170 signed histories and exercise arithmetic failure before commit, checkpoint isolation and recovery.
+- [ ] Independent acceptance with pinned 0.38, isolated 0.39 RC (format 0.38), installed pair and three browsers.
+- [ ] Extend the shared evaluator to composite data and built-ins with differential programs.
+- [ ] Close event protocol, journal and value codec gaps with native replay and failure coverage.
+- [ ] Run differential compatibility checks on every candidate compiler before any pin change.

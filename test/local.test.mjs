@@ -130,3 +130,70 @@ test('reject an automatic cycle even when all ends remain reachable',()=>{
   const invalid=edit(flags,v=>v.states[1].rows[0].to='@same')
   assert.throws(()=>loadLocal(invalid),TypeError)
 })
+
+import ledger from './local/ledger.alula.json' with {type:'json'}
+import balance from './local/balance.alula.json' with {type:'json'}
+import {integerCases,replayIntegers} from '../scripts/local-integers.mjs'
+
+test('local integers replay generated inputs and terminal records',async()=>{
+  assert.deepEqual(await replayIntegers({trees:{ledger,balance},cases:integerCases()},loadLocal),
+    {cases:170,steps:1020,restarts:340,terminal:170,refused:5})
+})
+
+test('local integers reject malformed code and preserve version boundaries',()=>{
+  for(const change of [t=>t.alula_version='0.39',t=>t.data[0].initial.expr.value=1.5,
+    t=>t.ends.rows[0].answer.value.right={op:'lit',value:false},
+    t=>t.ends.rows[0].answer.value.extra=true,t=>t.states[1].rows[1].cond.op='*'])
+    assert.throws(()=>loadLocal(edit(ledger,change)),TypeError)
+  for(const loader of [load,loadDecision,loadSession]) assert.throws(()=>loader(ledger),TypeError)
+})
+
+test('local integers reject unsafe intermediates before cancellation',()=>{
+  const run=loadLocal(balance).create()
+  run.transition('add',{amount:-(2**51),scale:1})
+  const saved=run.checkpoint()
+  assert.throws(()=>run.transition('add',{amount:2**52,scale:2}),TypeError)
+  assert.deepEqual(run.checkpoint(),saved)
+})
+
+test('local integers reject failing answers without moving the cursor',()=>{
+  for(const op of ['/','%','+']){
+    const tree=edit(ledger,t=>t.ends.rows[2].answer.value={op,left:{op:'lit',value:Number.MAX_SAFE_INTEGER},
+      right:{op:'lit',value:op==='+'?1:0}})
+    const machine=loadLocal(tree)
+    const run=machine.create()
+    run.transition('add',{amount:4,scale:0})
+    const saved=run.checkpoint()
+    assert.throws(()=>run.transition('finish'),TypeError)
+    assert.deepEqual(run.checkpoint(),saved)
+    assert.throws(()=>machine.resume({...saved,state:'Empty'}),TypeError)
+    run.transition('add',{amount:1,scale:2})
+    assert.equal(run.transition('finish').snapshot.answer,2)
+  }
+})
+
+test('local integers preserve signed boundaries and reject foreign records',()=>{
+  const machine=loadLocal(ledger)
+  for(const amount of [Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER]){
+    const run=machine.create()
+    run.transition('add',{amount,scale:-3})
+    const saved=run.checkpoint()
+    assert.throws(()=>loadLocal(balance).resume(saved),TypeError)
+    assert.throws(()=>machine.resume(edit(saved,t=>t.data.total=2**53)),TypeError)
+    const result=machine.resume(copy(saved)).transition('finish').snapshot
+    assert.equal(result.answer,Number(amount<0?BigInt(amount)%-3n:BigInt(amount)/-3n))
+  }
+})
+
+test('local integers check ordering and short circuit invalid right operands',()=>{
+  for(const op of ['>','>=','<','<=']){
+    const tree=copy(balance)
+    tree.states[1].rows[0].cond.right.op=op
+    const run=loadLocal(tree).create()
+    run.transition('add',{amount:0,scale:0})
+    assert.equal(run.transition('finish').snapshot.answer,0)
+    const active=loadLocal(tree).create()
+    active.transition('add',{amount:-2,scale:2})
+    assert.equal(active.transition('finish').snapshot.answer,op.length===2?2:5)
+  }
+})

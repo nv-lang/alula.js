@@ -126,6 +126,12 @@ the selected rows in order. Checkpoints use `alula/local/1` and cannot be
 exchanged with `alula/session/1`, even for the same tree. Keep the original
 SDK, tree and record for rollback.
 
+The local interpreter also supports [safe integer expressions](docs/canon.md#local-integer-expressions).
+For example, Ledger accumulates signed amounts, then uses a fork to select
+division, remainder or a zero answer. An invalid arithmetic step leaves
+the previous checkpoint intact. Older SDKs can reject integer trees even
+when both packages have the same development version.
+
 ## Verification
 
 Use Node 24 and npm. Set all five executables for the native comparisons.
