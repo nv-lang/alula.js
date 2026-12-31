@@ -1,4 +1,5 @@
 import {callbackCases} from './local-callbacks.mjs'
+import {rangeCases} from './local-ranges.mjs'
 import {vectorCases,replayVectors} from './local-vectors.mjs'
 // Three independent checks: source compilation, native scenario runner and
 // the installed JS package, each compared with explicit expected results.
@@ -142,8 +143,11 @@ try {
   report.vectors=await replayVectors({trees:vectors.trees,cases:vectorCases()},loadLocal)
   report.wrongVectorRefused=true
   const callbacks=checkLists(['totals','tokens','poll'],callbackCases(),vectors.expected)
+  const ranges=checkLists(['window','fence','offsets'],rangeCases(),callbacks.expected)
   report.callbacks=await replayVectors({trees:callbacks.trees,cases:callbackCases()},loadLocal)
+  report.ranges=await replayVectors({trees:ranges.trees,cases:rangeCases()},loadLocal)
   report.wrongCallbackRefused=true
+  report.wrongRangeRefused=true
   report.ok=true
 } catch(error) {report.error=error.stack;process.exitCode=1}
 finally {rmSync(dir,{recursive:true,force:true})}

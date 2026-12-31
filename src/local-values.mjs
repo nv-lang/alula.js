@@ -114,6 +114,19 @@ export function values(types) {
         const args = list(node.args,'arguments')
         if (['map','filter','count','any','all','fold'].includes(node.fn))
           return collection(node.fn,args,scope,reads)
+        if (node.fn === 'range') {
+          check(!scope.has(callback),'callback range')
+          check(args.length === 2,'range arity')
+          const [start,end] = args.map(arg=>compile(arg,'int',scope,reads))
+          return {type:'[]int',get(env) {
+            // The compiler lowers an inclusive end to checked addition.
+            const lo = start(env), hi = end(env)
+            if (hi <= lo) return []
+            const size = BigInt(hi)-BigInt(lo)
+            check(size <= 10000n,'range size')
+            return Array.from({length:Number(size)},(_,i)=>lo+i)
+          }}
+        }
         if (node.fn === 'length') {
           check(args.length === 1,'length arity')
           const arg = expression(args[0],scope,reads)

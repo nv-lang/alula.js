@@ -643,3 +643,9 @@ Map returns a scalar list. Filter preserves order and duplicates. Count, any, al
 Chains are supported. A body can read outer values and list lengths. Named parameters cannot shadow bindings. The underscore discards an argument. Nested callbacks, list literals, concatenation and list equality inside a body are outside the profile. A failed operation leaves the previous checkpoint intact.
 
 Totals, Poll and Tokens exercise 108 histories with two restarts each in scripts/verify-local.mjs. The SDK takes a named values field where the native scenario supplies a single raw list.
+
+### Local integer ranges
+
+Both endpoints must be safe integers. The compiler lowers an inclusive upper bound to addition of one, which must also stay safe. A half-open range is empty when its upper bound is at or below its lower bound. The SDK checks the exact span before allocating. It uses the native range budget of 10,000 elements. The existing 65,536 limit for other local list operations remains a separate SDK limit and can exceed the native budget.
+
+Ranges can feed callbacks and use folds as endpoints. Constructing a range inside a callback is outside this profile. Window, Fence and Offsets cover 108 histories with restart, including reversed and equal bounds. The local tests cover the budget boundary, overflow and atomic refusal.

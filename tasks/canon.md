@@ -701,4 +701,12 @@ Base f3ba1bd50ae70fed2844a79015f239dad631f538. Vectors completed with two stable
 - [x] Compile typed list callbacks and ordered folds with scoped bindings.
 - [x] Exercise empty lists, predicate short circuit, overflow rollback and foreign checkpoints.
 - [x] Compare 108 histories on Totals, Tokens and Poll with pinned CLI 0.38.
-- [ ] Independent acceptance with public CLI 0.39, three browsers and installed archive rollback.
+- [x] Independent acceptance with public CLI 0.39, three browsers and installed archive rollback.
+
+## Ranges 0.38
+
+Base ec57a433368a3ffd0276f283f0cada24926301fa. Callbacks completed with two stable reads.
+
+- [x] Interpret half-open and inclusive integer ranges including empty and reversed bounds.
+- [x] Check callback chains, size limits, overflow and atomic failure across restarts.
+- [ ] Compare independent machines with both CLIs, browsers and installed archive rollback.

@@ -337,3 +337,64 @@ test('empty inputs preserve the seed, any is false and all is true',()=>{
     assert.deepEqual(snapshot.answer,tree===totals?[7,0]:[0])
   }
 })
+
+import {rangeCases} from '../scripts/local-ranges.mjs'
+import windowTree from './local/window.alula.json' with {type:'json'}
+import fence from './local/fence.alula.json' with {type:'json'}
+import offsets from './local/offsets.alula.json' with {type:'json'}
+
+test('range histories restore both inputs and the terminal answer',async()=>{
+  assert.deepEqual(await replayVectors({trees:{window:windowTree,fence,offsets},cases:rangeCases()},loadLocal),
+    {cases:108,steps:648,restarts:216,terminal:108,refused:15})
+})
+
+function rangeDraft(tree,value){
+  const machine=loadLocal(tree)
+  const run=machine.create()
+  run.transition('add',{values:[value]})
+  return machine.resume(JSON.parse(JSON.stringify(run.checkpoint())))
+}
+
+test('the native range budget includes exactly ten thousand elements',()=>{
+  for(const [tree,value,first,last] of [[windowTree,-9997,-9997,2],[fence,9997,-2,9997]]){
+    const {snapshot:{answer}}=rangeDraft(tree,value).transition('finish')
+    assert.equal(answer.length,10000)
+    assert.equal(answer[0],first)
+    assert.equal(answer.at(-1),last)
+  }
+})
+
+test('range allocation fails atomically and the bounds can be corrected',()=>{
+  for(const [tree,value] of [[windowTree,-9998],[fence,9998],[windowTree,Number.MIN_SAFE_INTEGER]]){
+    const run=rangeDraft(tree,value)
+    const saved=run.checkpoint()
+    assert.throws(()=>run.transition('finish'),/range size/)
+    assert.deepEqual(run.checkpoint(),saved)
+    run.transition('add',{values:[-value]})
+    assert.deepEqual(run.transition('finish').snapshot.answer,tree===fence?[-2,-1,0]:[0,1,2])
+  }
+})
+
+test('inclusive upper bound addition cannot round past the safe integer limit',()=>{
+  const run=rangeDraft(fence,Number.MAX_SAFE_INTEGER)
+  const before=run.checkpoint()
+  assert.throws(()=>run.transition('finish'),/local integer/)
+  assert.deepEqual(run.checkpoint(),before)
+})
+
+test('range endpoints stay exact near both safe integer limits',()=>{
+  const m=Number.MAX_SAFE_INTEGER
+  for(const [lo,hi,expected] of [[m,-m,[]],[-m,-m+2,[-m,-m+1]],[m-2,m,[m-2,m-1]]]){
+    const tree=edit(windowTree,t=>t.ends.rows[lo<0?0:1].answer.value.args[1]={op:'lit',value:hi})
+    assert.deepEqual(rangeDraft(tree,lo).transition('finish').snapshot.answer,expected)
+  }
+})
+
+test('range arguments are checked even on untaken branches and inside lambdas',()=>{
+  for(const args of [[],[{op:'lit',value:1}], [true,1].map(value=>({op:'lit',value})),
+    [1,'2'].map(value=>({op:'lit',value}))])
+    assert.throws(()=>loadLocal(edit(windowTree,t=>t.ends.rows[0].answer.value.args=args)),TypeError)
+  assert.throws(()=>loadLocal(edit(totals,t=>{
+    foldOf(t).body={op:'call',fn:'length',args:[windowTree.ends.rows[0].answer.value]}
+  })),/callback range/)
+})

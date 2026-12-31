@@ -141,6 +141,9 @@ For example, Totals folds [1,2] from 7 with s*2+v to get 32. Reversing the input
 See [callback limits](docs/canon.md#local-list-callbacks).
 
 
+[Integer ranges](docs/canon.md#local-integer-ranges) produce at most 10,000 elements.
+For example, `-1..1` yields [-1,0] and `-1..=1` also includes 1.
+
 ## Verification
 
 Use Node 24 and npm. Set all five executables for the native comparisons.
