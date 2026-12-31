@@ -946,3 +946,5 @@ The loader checks [integer roots](docs/canon.md#discrete-roots-and-dependent-quo
 [Independent dividends](docs/canon.md#independent-integer-dividends) are supported too. With integer `v`, both `17 / (2 * v + 1)` and `-17 % (2 * v + 1)` have a nonzero divisor. The usual intermediate overflow checks still apply.
 
 For some [nonlinear divisors](docs/canon.md#nonlinear-integer-divisors), the loader can rule out zero even when the range spans both signs. For example, an integer square leaves remainder zero or one on division by four, so `v * v - 2` cannot be zero.
+
+The loader also checks [integer roots of quadratic divisors](docs/canon.md#integer-roots-of-quadratic-divisors). For example, `v * (2 * v + 3) - 12` has discriminant 105, so it cannot be zero for an integer `v`.

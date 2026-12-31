@@ -630,4 +630,12 @@ Base 3781f1a46a277f6efbea2ebda7e58ddcfcb60f34. Both queue reads stable.
 
 - [x] Check nonlinear integer divisors with bounded residue enumeration after validating every intermediate.
 - [x] Exercise square offsets, consecutive integers, two independent inputs, opaque quotient and remainder, reachable zeros, conservative refusal, CLI replay and changed checkpoint identity.
+- [x] Independent acceptance of CLI, installed package, browsers and adjacent rollback.
+
+## Discriminant 0.38
+
+Base 2f08ad2d12be7e4383d152ee3c17c2f2b546c9f4. Both queue reads stable.
+
+- [x] Reproduce all eight RootRatio refusals on the base. Check division and remainder for both linear signs and both divisor signs after restart against CLI.
+- [x] Check fractional, integral and double roots, negative coefficients, large discriminants, unrelated inputs and intermediate overflow.
 - [ ] Independent acceptance of CLI, installed package, browsers and adjacent rollback.

@@ -4,7 +4,7 @@ import {receiptWindow} from './receipt-window.mjs'
 import {timerReceipts} from './timer-receipts.mjs'
 import {timerWriters} from './timer-writers.mjs'
 import {timerHost} from './timer-host.mjs'
-import {residueNames,residueCases,divisorNames,divisorCases,rootNames,rootCases,dependentNames,dependentCases,quadNames,quadCases,linearNames,linearCases,affineNames,affineCases,offsetNames,offsetCases,repeatedNames,repeatedCases,gapBoundNames,gapBoundCases,signedBoundNames,signedBoundCases,choiceBoundCases,choiceBoundNames,predicateBoundCases,predicateBoundNames,matchBoundCases,matchBoundNames,foldResultCases,foldResultNames,rowBoundCases,rowBoundNames,listBoundCases,listBoundNames,intFoldCases,intFoldNames,typedJoinCases,typedJoinNames,listJoinCases,listJoinNames,optionalEqualityCases,optionalEqualityNames,optionalMapCases,optionalMapNames,layerGuardCases,layerGuardNames,optionalReduceCases,optionalReduceNames,optionalOpCases,optionalOpNames,optionalItemCases,optionalItemNames,emptyListCases,emptyListNames,rowCompareCases,rowCompareNames,rowFoldCases,rowFoldNames,rowSearchCases,rowSearchNames,rowOpCases,rowOpNames,rowCases,rowNames,sequenceCases,sequenceNames,equalityCases,equalityNames,coalesceCases,coalesceNames,layerCases,layerNames,presenceCases,presenceNames,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,childCases,childNames,resultCases,independentCases,groupCases,nestedCases} from './nested-cases.mjs'
+import {discNames,discCases,residueNames,residueCases,divisorNames,divisorCases,rootNames,rootCases,dependentNames,dependentCases,quadNames,quadCases,linearNames,linearCases,affineNames,affineCases,offsetNames,offsetCases,repeatedNames,repeatedCases,gapBoundNames,gapBoundCases,signedBoundNames,signedBoundCases,choiceBoundCases,choiceBoundNames,predicateBoundCases,predicateBoundNames,matchBoundCases,matchBoundNames,foldResultCases,foldResultNames,rowBoundCases,rowBoundNames,listBoundCases,listBoundNames,intFoldCases,intFoldNames,typedJoinCases,typedJoinNames,listJoinCases,listJoinNames,optionalEqualityCases,optionalEqualityNames,optionalMapCases,optionalMapNames,layerGuardCases,layerGuardNames,optionalReduceCases,optionalReduceNames,optionalOpCases,optionalOpNames,optionalItemCases,optionalItemNames,emptyListCases,emptyListNames,rowCompareCases,rowCompareNames,rowFoldCases,rowFoldNames,rowSearchCases,rowSearchNames,rowOpCases,rowOpNames,rowCases,rowNames,sequenceCases,sequenceNames,equalityCases,equalityNames,coalesceCases,coalesceNames,layerCases,layerNames,presenceCases,presenceNames,optionalCases,optionalNames,searchCases,searchNames,foldCases,foldNames,listCases,listNames,boundCases,boundNames,blockCases,blockNames,conditionalCases,conditionalNames,arithmeticCases,arithmeticNames,logicCases,logicNames,schemaCases,schemaNames,compositeCases,compositeNames,panelCases,panelNames,childCases,childNames,resultCases,independentCases,groupCases,nestedCases} from './nested-cases.mjs'
 import {pausableCases} from './pausable-cases.mjs'
 import {gateCases} from './gate-cases.mjs'
 import {lensesCases} from './lenses-cases.mjs'
@@ -139,6 +139,22 @@ async function verify(previousDir, candidateDir) {
   assert.equal(card.snapshot().parent.outcome,'answer:blue8')
   assert.deepEqual(card.snapshot().parent.queue,[])
   report.independent={oldRefused:true,restored:true}
+  report.disc=[]
+  for(const name of discNames) {
+    const suite=discCases(name)
+    const factory=await loadNested(suite.pair)
+    const run=factory.create()
+    const commands=suite.cases[0].steps.map(({expect,also,...command})=>command)
+    for(const step of commands.slice(0,3)) run.step(step)
+    const point=JSON.stringify(run.checkpoint())
+    assert.throws(()=>previous.loadSession(trees['0.38']).resume(JSON.parse(point)),TypeError)
+    const restored=factory.restore(JSON.parse(point))
+    assert.deepEqual(restored.snapshot().parent.queue,['send a-1','send b-1','in answer'])
+    for(const step of commands.slice(3)) restored.step(step)
+    const outcome=restored.snapshot().parent.outcome
+    assert.equal(outcome,suite.cases[0].steps.find(s=>s.expect?.outcome).expect.outcome)
+    report.disc.push({name,outcome,restored:true})
+  }
   report.residue=[]
   for(const name of residueNames) {
     const suite=residueCases(name)

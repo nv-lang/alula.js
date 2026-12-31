@@ -2324,3 +2324,24 @@ export function residueInvalid(){
     return pair
   }))
 }
+
+export const discNames=['DiscPlus','DiscMinus','DiscNeg','DiscReverse']
+export function discCases(name,sign=[1,-1,1,-1][discNames.indexOf(name)],inverse=discNames.indexOf(name)>=2,op=['/','%','%','/'][discNames.indexOf(name)]){
+  return countCases(name,(ok,lost)=>{
+    const shares=[-4,-3,-2,-1,0,1,2,3,4,ok-2].filter(n=>n>=-4&&n<=4).map(n=>{
+      const v=BigInt(n),d=(2n*v*v+BigInt(sign)*3n*v-12n)*(inverse?-1n:1n)
+      return Number(op==='/'?(v+17n)/d:(v+17n)%d)
+    })
+    return 'answer:'+JSON.stringify({$record:name.slice(4)+'Disc',fields:{missed:lost,shares}})
+  },true)
+}
+
+export function discInvalid(){
+  return discNames.flatMap((name,i)=>[-4,-1,0,4].map(v=>{
+    const {pair}=discCases(name)
+    const divisor=pair.parent.ends.rows[0].answer.value.fields.shares.args[1].body.right
+    const literal=i>=2?divisor.left:divisor.right
+    literal.value=v*(2*v+(i%2?-3:3))
+    return pair
+  }))
+}

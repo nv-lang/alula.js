@@ -597,3 +597,9 @@ The check cannot rule out every zero for nonlinear divisors. A valid divisor als
 ModSquare, ModSign, ModConsecutive and ModTwo cover 44 histories and 252 steps. When a divisor range includes zero, the loader can try residues modulo 4, 3, 5 and 7. It excludes zero only if one modulus rules it out for every assignment. Repeated occurrences of the same expression share a value. Distinct expressions vary independently. Only integer literals, addition, subtraction, multiplication and negation are evaluated directly. Calls, quotients and remainders are opaque integer inputs.
 
 The extra check stops at 32 visited nodes or more than two distinct inputs. Ordinary range checks remain in force when the proof is inconclusive. For example, 21 is a square residue for all four moduli, so this check cannot exclude zero from v × v − 21. Overflow and invalid child expressions still fail before cancellation.
+
+### Integer roots of quadratic divisors
+
+DiscPlus, DiscMinus, DiscNeg and DiscReverse cover 44 histories and 252 steps. The RootRatio test also changes the original tree in eight ways, covering division and remainder with both signs of the linear term and both signs of the whole divisor. Each variant rejects the original checkpoint and replays against CLI.
+
+If residue enumeration is inconclusive, a single integer input can be checked as a polynomial of degree at most two within the same 32-node budget. Exact BigInt coefficients and the integer square root of the discriminant distinguish non-square discriminants, fractional roots and either integral root. A root outside the actual input domain can still cause a conservative refusal. Distinct inputs remain separate, and each original intermediate still has to be safe.

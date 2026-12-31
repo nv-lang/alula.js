@@ -380,7 +380,41 @@ function excludesZero(node) {
       if(evaluate(a,b,m)===0n) continue moduli
     return true
   }
-  return false
+  return slots.size===1&&noIntegerRoot(node)
+}
+
+// Called only after the residue walk verified one shared opaque integer
+// expression and at most 32 nodes. Coefficients are ordered by degree.
+function noIntegerRoot(node) {
+  function coefficients(x) {
+    if(x.op==='lit') return [BigInt(x.value),0n,0n]
+    if(x.op==='neg') return coefficients(x.operand)?.map(v=>-v)
+    if(!['+','-','*'].includes(x.op)) return [0n,1n,0n]
+    const l=coefficients(x.left),r=coefficients(x.right)
+    if(!l||!r) return null
+    if(x.op!=='*') return l.map((v,i)=>x.op==='+'?v+r[i]:v-r[i])
+    const product=[0n,0n,0n]
+    for(let i=0;i<3;i++) for(let j=0;j<3;j++){
+      if(!l[i]||!r[j]) continue
+      if(i+j>2) return null
+      product[i+j]+=l[i]*r[j]
+    }
+    return product
+  }
+  const poly=coefficients(node)
+  if(!poly) return false
+  const [c,b,a]=poly
+  if(a===0n) return b===0n?c!==0n:c%b!==0n
+  const delta=b*b-4n*a*c
+  if(delta<0n) return true
+  // Exact floor square root, including the double-root case.
+  let low=0n,high=delta+1n
+  while(high-low>1n) {
+    const mid=(low+high)/2n
+    if(mid*mid<=delta) low=mid
+    else high=mid
+  }
+  return low*low!==delta||((-b+low)%(2n*a)!==0n&&(-b-low)%(2n*a)!==0n)
 }
 // Every value of scale*v + offset has the same residue modulo |scale|.
 // A nonzero residue leaves a gap around zero regardless of the dividend.
